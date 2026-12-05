@@ -36,6 +36,23 @@ Hand this file to Claude in a new chat together with this zip and say
    matches, 30s auto refresh, draggable search button (fx/fy saved in settings.fabPos),
    search (recents, playing today, competitions, Teams and Matches results).
    MatchTile has an `onTap` hook that step B wires to the match detail screen.
+7. Step B done: match page (lib/screens/match_screen.dart, lib/widgets/match_tabs.dart,
+   lib/match_detail.dart). Tap any match tile to open. Tabs Summary (pulse built from key
+   events, key events list), Lineups (pitch from rosters + substitutes), Table (own
+   standings feed, both teams highlighted), Stats (possession + boxscore rows).
+   api.summary() tries the league feed then the "all" feed. Added test/match_detail_test.dart.
+8. Step C done: Highlights screen (lib/screens/highlights_screen.dart, lib/highlights.dart).
+   Feed is https://raw.githubusercontent.com/Kavotechhuboffical/grabit-feed/main/highlights.json
+   (public; items have id, title, competition, thumbnail, url, date, videos[]). Vertical PageView,
+   competition chips from the feed, banner ad placeholder on page 1, up/down pill with counter,
+   tap opens the ScoreBat link with url_launcher. Competition chips here are NOT tied to
+   Settings picks (feed uses names, picks use ESPN codes).
+9. Fixes after first APK test: team logos and highlight thumbnails use cached_network_image
+   (memory + disk cache, no flash on scroll). api.fixturesByDate now finds each event's
+   competition from the event links, then league/uid (l:ID) against the feed's `leagues`
+   list (before, many matches landed under one "Football" group). UNVERIFIED against live
+   ESPN data: if groups still say "Football", ask the owner for one raw event from
+   https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard
 
 ## REMAINING (do in this order, one per "next")
 A. (DONE, see 6 above) Scores screen rewrite (lib/screens/scores_screen.dart, widgets/match_tile.dart):
@@ -47,10 +64,10 @@ A. (DONE, see 6 above) Scores screen rewrite (lib/screens/scores_screen.dart, wi
    search bar (recent searches, "Playing today" team chips, competition chips;
    results split into Teams and Matches; PopScope closes search first).
    Use C.* colours (old files use Theme.of(context).colorScheme; recolour them).
-B. Match detail screen (tap a match): tabs Summary (match pulse sound-wave
+B. (DONE, see 7 above) Match detail screen (tap a match): tabs Summary (match pulse sound-wave
    CustomPainter + key events from summary keyEvents), Lineups (pitch from
    rosters), Table, Stats (boxscore.teams stats). Favorite star for teams.
-C. Highlights screen: vertical PageView, one clip per page, first page has a big
+C. (DONE, see 8 above) Highlights screen: vertical PageView, one clip per page, first page has a big
    banner ad slot (dashed border placeholder), up/down chevron pill with counter,
    swipe scroll, open clip with url_launcher. Source repo:
    https://github.com/Kavotechhuboffical/grabit-feed.git - NOT readable by Claude;
