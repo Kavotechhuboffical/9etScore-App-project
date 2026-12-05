@@ -11,7 +11,11 @@ void main() {
       'url': 'https://example.com/v',
       'date': '2026-11-27T20:15:00+00:00',
       'videos': [
-        {'title': 'Highlights'},
+        {
+          'title': 'Highlights',
+          'embed':
+              "<iframe src='https://example.com/embed/v/abc/?token=t&utm_source=api'></iframe>",
+        },
         {'title': 'Goal'},
       ],
     });
@@ -19,6 +23,9 @@ void main() {
     expect(h!.label, 'Champions League');
     expect(h.country, 'Europe');
     expect(h.clips, 2);
+    expect(h.videos.length, 1);
+    expect(h.videos.first.src,
+        'https://example.com/embed/v/abc/?token=t&utm_source=api');
   });
 
   test('skips an entry without a link', () {
