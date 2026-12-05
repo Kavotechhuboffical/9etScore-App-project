@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../highlights.dart';
 import '../theme.dart';
 import '../widgets/skeleton.dart';
 
-/// Plays a highlight inside the app (the clip's own player page in a web view).
+/// Plays a highlight inside the app. Nothing here ever opens another app or
+/// the browser: every page the player goes to (including YouTube) loads in
+/// this same view, and links to other apps are ignored.
 class HighlightPlayerScreen extends StatefulWidget {
   final Highlight item;
   const HighlightPlayerScreen(this.item, {super.key});
@@ -23,13 +24,21 @@ class _HighlightPlayerScreenState extends State<HighlightPlayerScreen> {
   bool _loading = true;
   bool _failed = false;
   bool _wide = false;
-  String _requested = '';
+
+  /// True when the player moved on to another site (for example YouTube): the
+  /// page then gets the whole screen instead of the small video box.
+  bool _tall = false;
 
   List<HighlightVideo> get _videos => widget.item.videos;
 
   /// The page to show: the chosen clip, or the match page if the feed had none.
   String get _address =>
       _videos.isNotEmpty ? _videos[_clip].src : widget.item.url;
+
+  static bool _isPlayerSite(String url) {
+    final host = Uri.tryParse(url)?.host ?? '';
+    return host.isEmpty || host.endsWith('scorebat.com');
+  }
 
   @override
   void initState() {
@@ -39,8 +48,12 @@ class _HighlightPlayerScreenState extends State<HighlightPlayerScreen> {
       ..setBackgroundColor(Colors.black)
       ..setNavigationDelegate(
         NavigationDelegate(
-          onPageFinished: (_) {
-            if (mounted) setState(() => _loading = false);
+          onPageFinished: (url) {
+            if (!mounted) return;
+            setState(() {
+              _loading = false;
+              _tall = !_isPlayerSite(url);
+            });
           },
           onWebResourceError: (e) {
             if ((e.isForMainFrame ?? true) && mounted) {
@@ -51,19 +64,21 @@ class _HighlightPlayerScreenState extends State<HighlightPlayerScreen> {
             }
           },
           onNavigationRequest: (r) {
-            // Ads and links that leave the player open in the browser instead.
-            final host = Uri.tryParse(r.url)?.host ?? '';
-            final ours = r.url == _requested || host.endsWith('scorebat.com');
-            if (r.isMainFrame && host.isNotEmpty && !ours) {
-              launchUrl(Uri.parse(r.url), mode: LaunchMode.externalApplication);
+            final scheme = Uri.tryParse(r.url)?.scheme ?? '';
+            final isWeb = scheme == 'http' || scheme == 'https';
+            // Links that would open another app (youtube://, intent:// ...)
+            // are ignored, so the person is never taken out of the app.
+            if (r.isMainFrame && !isWeb && scheme != 'about') {
               return NavigationDecision.prevent;
+            }
+            if (r.isMainFrame && isWeb && mounted) {
+              setState(() => _tall = !_isPlayerSite(r.url));
             }
             return NavigationDecision.navigate;
           },
         ),
       );
-    _requested = _address;
-    _web.loadRequest(Uri.parse(_requested));
+    _web.loadRequest(Uri.parse(_address));
   }
 
   @override
@@ -73,12 +88,12 @@ class _HighlightPlayerScreenState extends State<HighlightPlayerScreen> {
   }
 
   void _loadClip() {
-    _requested = _address;
     setState(() {
       _loading = true;
       _failed = false;
+      _tall = false;
     });
-    _web.loadRequest(Uri.parse(_requested));
+    _web.loadRequest(Uri.parse(_address));
   }
 
   void _pickClip(int i) {
@@ -104,6 +119,20 @@ class _HighlightPlayerScreenState extends State<HighlightPlayerScreen> {
   void _exitWide() {
     _restoreScreen();
     setState(() => _wide = false);
+  }
+
+  /// Back: leave full screen first, then go back inside the player, then
+  /// close the player.
+  Future<void> _back() async {
+    if (_wide) {
+      _exitWide();
+      return;
+    }
+    if (await _web.canGoBack()) {
+      await _web.goBack();
+      return;
+    }
+    if (mounted) Navigator.of(context).pop();
   }
 
   Widget _player() {
@@ -149,13 +178,75 @@ class _HighlightPlayerScreenState extends State<HighlightPlayerScreen> {
     );
   }
 
+  Widget _topBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Back',
+            onPressed: _back,
+            icon: Icon(Icons.arrow_back, color: C.ink),
+          ),
+          Expanded(
+            child: Text(widget.item.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 14, fontWeight: FontWeight.w600, color: C.muted)),
+          ),
+          IconButton(
+            tooltip: 'Full screen',
+            onPressed: _enterWide,
+            icon: Icon(Icons.fullscreen, color: C.ink),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _clipChips() {
+    return SizedBox(
+      height: 40,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        children: [
+          for (var i = 0; i < _videos.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: GestureDetector(
+                onTap: () => _pickClip(i),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: i == _clip ? C.primarySoft : Colors.transparent,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                        color: i == _clip ? C.primary : C.border),
+                  ),
+                  child: Text(_videos[i].title,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: i == _clip ? C.primary : C.ink,
+                      )),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
     return PopScope(
-      canPop: !_wide,
+      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _wide) _exitWide();
+        if (!didPop) _back();
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: overlayStyle(dark: C.dark),
@@ -188,98 +279,33 @@ class _HighlightPlayerScreenState extends State<HighlightPlayerScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
-                        child: Row(
-                          children: [
-                            IconButton(
-                              tooltip: 'Back',
-                              onPressed: () => Navigator.of(context).maybePop(),
-                              icon: Icon(Icons.arrow_back, color: C.ink),
-                            ),
-                            Expanded(
-                              child: Text(item.label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                      color: C.muted)),
-                            ),
-                            IconButton(
-                              tooltip: 'Full screen',
-                              onPressed: _enterWide,
-                              icon: Icon(Icons.fullscreen, color: C.ink),
-                            ),
-                            IconButton(
-                              tooltip: 'Open in browser',
-                              onPressed: () => launchUrl(Uri.parse(item.url),
-                                  mode: LaunchMode.externalApplication),
-                              icon: Icon(Icons.open_in_new, color: C.ink),
-                            ),
-                          ],
+                      _topBar(),
+                      if (_tall)
+                        Expanded(child: _player())
+                      else ...[
+                        AspectRatio(aspectRatio: 16 / 9, child: _player()),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                          child: Text(item.title,
+                              style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                  color: C.ink)),
                         ),
-                      ),
-                      AspectRatio(aspectRatio: 16 / 9, child: _player()),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-                        child: Text(item.title,
-                            style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                                color: C.ink)),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Text(
-                          [
-                            if (item.country.isNotEmpty) item.country,
-                            item.ago(),
-                          ].join(' · '),
-                          style: TextStyle(fontSize: 13, color: C.muted),
-                        ),
-                      ),
-                      if (_videos.length > 1) ...[
-                        const SizedBox(height: 16),
-                        SizedBox(
-                          height: 40,
-                          child: ListView(
-                            scrollDirection: Axis.horizontal,
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            children: [
-                              for (var i = 0; i < _videos.length; i++)
-                                Padding(
-                                  padding: const EdgeInsets.only(right: 8),
-                                  child: GestureDetector(
-                                    onTap: () => _pickClip(i),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 14),
-                                      alignment: Alignment.center,
-                                      decoration: BoxDecoration(
-                                        color: i == _clip
-                                            ? C.primarySoft
-                                            : Colors.transparent,
-                                        borderRadius: BorderRadius.circular(10),
-                                        border: Border.all(
-                                            color: i == _clip
-                                                ? C.primary
-                                                : C.border),
-                                      ),
-                                      child: Text(_videos[i].title,
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                            color: i == _clip
-                                                ? C.primary
-                                                : C.ink,
-                                          )),
-                                    ),
-                                  ),
-                                ),
-                            ],
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Text(
+                            [
+                              if (item.country.isNotEmpty) item.country,
+                              item.ago(),
+                            ].join(' · '),
+                            style: TextStyle(fontSize: 13, color: C.muted),
                           ),
                         ),
+                        if (_videos.length > 1) ...[
+                          const SizedBox(height: 16),
+                          _clipChips(),
+                        ],
                       ],
                     ],
                   ),

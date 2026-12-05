@@ -3,8 +3,12 @@ import 'package:flutter/material.dart';
 import '../config.dart';
 import '../models.dart';
 import '../services.dart';
+import '../theme.dart';
 import '../widgets/match_tile.dart';
+import '../widgets/skeleton.dart';
+import '../widgets/standings_table.dart';
 
+/// League tables. The chips follow "My picks" from Settings when it is on.
 class TablesScreen extends StatefulWidget {
   const TablesScreen({super.key});
 
@@ -13,146 +17,196 @@ class TablesScreen extends StatefulWidget {
 }
 
 class _TablesScreenState extends State<TablesScreen> {
-  LeagueInfo _league = leagues.first;
-  late Future<List<StandingRow>> _future;
+  String? _code;
+  final Map<String, List<StandingRow>> _data = {};
+  bool _loading = false;
+  String? _error;
+  int _req = 0;
 
   @override
   void initState() {
     super.initState();
-    _future = api.standings(_league);
+    settings.addListener(_onSettings);
+    _ensureSelection();
   }
 
-  void _select(LeagueInfo l) {
+  @override
+  void dispose() {
+    settings.removeListener(_onSettings);
+    super.dispose();
+  }
+
+  void _onSettings() {
+    if (!mounted) return;
+    final before = _code;
+    setState(_ensureSelection);
+    if (_code != before) _load(_code!);
+  }
+
+  List<LeagueInfo> get _options {
+    if (settings.picksOnly && settings.picks.isNotEmpty) {
+      final known = {
+        for (final l in [...leagues, ...popularCompetitions]) l.code: l,
+      };
+      return [
+        for (final c in settings.picks)
+          known[c] ?? LeagueInfo(c, api.leagueName(c), api.leagueName(c)),
+      ];
+    }
+    return [...leagues];
+  }
+
+  /// Keep the selected chip valid when the list of chips changes.
+  void _ensureSelection() {
+    final options = _options;
+    if (options.isEmpty) return;
+    if (_code == null || !options.any((l) => l.code == _code)) {
+      _code = options.first.code;
+      if (!_started) {
+        _started = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _code != null) _load(_code!);
+        });
+      }
+    }
+  }
+
+  bool _started = false;
+
+  Future<void> _load(String code, {bool force = false}) async {
+    final req = ++_req;
+    var quiet = _data.containsKey(code);
+    if (!quiet) {
+      final saved = await api.cachedStandings(code);
+      if (!mounted || req != _req) return;
+      if (saved != null && saved.isNotEmpty) {
+        setState(() => _data[code] = saved);
+        quiet = true;
+      }
+    }
     setState(() {
-      _league = l;
-      _future = api.standings(l);
+      _loading = !quiet;
+      _error = null;
     });
+    try {
+      final fresh = await api.standingsByCode(code, force: force);
+      if (!mounted || req != _req) return;
+      setState(() {
+        _data[code] = fresh;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted || req != _req) return;
+      setState(() {
+        _loading = false;
+        if (!_data.containsKey(code)) _error = '$e';
+      });
+    }
+  }
+
+  void _select(String code) {
+    if (code == _code) return;
+    setState(() => _code = code);
+    _load(code);
   }
 
   @override
   Widget build(BuildContext context) {
+    final options = _options;
     return Column(
       children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text('Tables',
+                style: TextStyle(
+                    fontSize: 28, fontWeight: FontWeight.w800, color: C.ink)),
+          ),
+        ),
         SizedBox(
-          height: 52,
+          height: 60,
           child: ListView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             children: [
-              for (final l in leagues)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(l.shortName),
-                    selected: _league.code == l.code,
-                    onSelected: (_) => _select(l),
-                  ),
-                ),
+              for (final l in options) _chip(l),
             ],
           ),
         ),
-        const Divider(height: 1),
-        Expanded(
-          child: FutureBuilder<List<StandingRow>>(
-            future: _future,
-            builder: (context, snap) {
-              if (snap.connectionState != ConnectionState.done) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              if (snap.hasError) {
-                return ErrorView('${snap.error}', onRetry: () => _select(_league));
-              }
-              final rows = snap.data ?? [];
-              if (rows.isEmpty) {
-                return const Center(child: Text('No table available yet'));
-              }
-              return ListView(
-                children: [
-                  const _HeaderRow(),
-                  for (final r in rows) _Row(r),
-                ],
-              );
-            },
-          ),
-        ),
+        Expanded(child: _body()),
       ],
     );
   }
-}
 
-class _HeaderRow extends StatelessWidget {
-  const _HeaderRow();
-
-  @override
-  Widget build(BuildContext context) {
-    const s = TextStyle(fontWeight: FontWeight.w600, fontSize: 12);
-    return const Padding(
-      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        children: [
-          SizedBox(width: 28, child: Text('#', style: s)),
-          Expanded(child: Text('Team', style: s)),
-          SizedBox(width: 28, child: Text('P', style: s)),
-          SizedBox(width: 28, child: Text('W', style: s)),
-          SizedBox(width: 28, child: Text('D', style: s)),
-          SizedBox(width: 28, child: Text('L', style: s)),
-          SizedBox(width: 34, child: Text('GD', style: s)),
-          SizedBox(width: 34, child: Text('Pts', style: s)),
-        ],
+  Widget _chip(LeagueInfo l) {
+    final on = l.code == _code;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: GestureDetector(
+        onTap: () => _select(l.code),
+        child: Container(
+          height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: on ? C.primarySoft : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: on ? C.primary : C.border),
+          ),
+          child: Text(l.shortName,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: on ? C.primary : C.ink,
+              )),
+        ),
       ),
     );
   }
-}
 
-class _Row extends StatelessWidget {
-  final StandingRow r;
-  const _Row(this.r);
-
-  Color? _zoneColor() {
-    final d = (r.note ?? '').toLowerCase();
-    if (d.contains('champions league') || d.contains('promotion')) {
-      return Colors.green;
+  Widget _body() {
+    final code = _code;
+    if (code == null) {
+      return Center(
+        child: Text('Choose a competition in Settings.',
+            style: TextStyle(color: C.muted, fontWeight: FontWeight.w600)),
+      );
     }
-    if (d.contains('europa') || d.contains('conference')) return Colors.blue;
-    if (d.contains('relegation')) return Colors.red;
-    return null;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final fav = favorites.isFavorite(r.team.id);
-    final zone = _zoneColor();
-    return InkWell(
-      onLongPress: () => favorites.toggle(r.team),
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border(
-            left: BorderSide(color: zone ?? Colors.transparent, width: 4),
-          ),
+    final rows = _data[code];
+    if (rows == null) {
+      if (_error != null) {
+        return ErrorView(_error!, onRetry: () => _load(code, force: true));
+      }
+      return const TableSkeleton();
+    }
+    if (rows.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Text('The table is not available for this competition.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: C.muted, fontWeight: FontWeight.w600)),
         ),
-        padding: const EdgeInsets.fromLTRB(12, 8, 16, 8),
-        child: Row(
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: () => _load(code, force: true),
+      child: ListenableBuilder(
+        listenable: favorites,
+        builder: (context, _) => ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
           children: [
-            SizedBox(width: 28, child: Text('${r.rank}')),
-            TeamLogo(r.team.logo, size: 20),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                r.team.name,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontWeight: fav ? FontWeight.bold : FontWeight.normal),
-              ),
+            StandingsTable(
+              rows: rows,
+              highlight: favorites.teams.keys.toSet(),
+              onLongPress: (r) => favorites.toggle(r.team),
             ),
-            SizedBox(width: 28, child: Text('${r.played}')),
-            SizedBox(width: 28, child: Text('${r.won}')),
-            SizedBox(width: 28, child: Text('${r.drawn}')),
-            SizedBox(width: 28, child: Text('${r.lost}')),
-            SizedBox(width: 34, child: Text('${r.goalDiff}')),
-            SizedBox(
-              width: 34,
-              child: Text('${r.points}',
-                  style: const TextStyle(fontWeight: FontWeight.bold)),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text('Long press a team to follow it.',
+                  style: TextStyle(fontSize: 12, color: C.muted)),
             ),
           ],
         ),
