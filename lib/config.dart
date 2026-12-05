@@ -1,5 +1,7 @@
 /// Free public ESPN feeds. No API key, no account.
 const String espnSite = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
+const String espnCore =
+    'https://sports.core.api.espn.com/v2/sports/soccer/leagues';
 const String espnV2 = 'https://site.api.espn.com/apis/v2/sports/soccer';
 
 class LeagueInfo {
@@ -29,4 +31,16 @@ LeagueInfo? leagueByCode(String code) {
     if (l.code == code) return l;
   }
   return null;
+}
+
+/// Finds the competition code (e.g. eng.1) of one ESPN scoreboard event.
+/// The "all" scoreboard does not say it directly, but the event links do.
+String leagueCodeOf(Map<String, dynamic> event) {
+  final re = RegExp(r'/league/([a-z0-9._]+)');
+  for (final l in (event['links'] as List?) ?? const []) {
+    final href = (l is Map ? l['href'] : null)?.toString() ?? '';
+    final m = re.firstMatch(href);
+    if (m != null) return m.group(1)!;
+  }
+  return '';
 }

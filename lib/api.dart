@@ -49,34 +49,60 @@ class ApiClient {
       '${d.month.toString().padLeft(2, '0')}'
       '${d.day.toString().padLeft(2, '0')}';
 
-  Future<List<MatchItem>> _scoreboard(
-      LeagueInfo league, DateTime date, bool force) async {
-    final json = await _get(
-      '$espnSite/${league.code}/scoreboard?dates=${_ymd(date)}',
-      ttl: force ? Duration.zero : const Duration(seconds: 30),
-    );
-    if (json == null) return [];
-    return ((json['events'] as List?) ?? const [])
-        .map((e) => MatchItem.fromEspn(e as Map<String, dynamic>, league.code))
-        .toList();
+  /// ESPN league code -> display name, filled in as leagues are met.
+  final Map<String, String> leagueNames = {
+    for (final l in leagues) l.code: l.name,
+  };
+
+  /// Name for a league code, or a readable fallback while it is unknown.
+  String leagueName(String code) {
+    final known = leagueNames[code];
+    if (known != null) return known;
+    if (code.isEmpty) return 'Football';
+    return code.toUpperCase();
   }
 
-  /// Matches for one day across all supported leagues.
-  Future<List<MatchItem>> fixturesByDate(DateTime date,
-      {bool forceRefresh = false}) async {
-    final results = await Future.wait(leagues.map((l) async {
+  /// Looks up names for league codes we have not seen yet (best effort).
+  Future<void> resolveLeagueNames(Iterable<String> codes) async {
+    final missing = codes.where((c) => c.isNotEmpty && !leagueNames.containsKey(c));
+    await Future.wait(missing.map((c) async {
       try {
-        return await _scoreboard(l, date, forceRefresh);
+        final json = await _get(
+          '$espnCore/$c?lang=en&region=us',
+          ttl: const Duration(days: 1),
+        );
+        final name = (json?['name'] ?? json?['shortName'])?.toString();
+        if (name != null && name.isNotEmpty) leagueNames[c] = name;
       } catch (_) {
-        return null; // one league failing should not hide the others
+        // keep the fallback name
       }
     }));
-    if (results.every((r) => r == null)) {
+  }
+
+  /// Every match on one day, from all competitions.
+  Future<List<MatchItem>> fixturesByDate(DateTime date,
+      {bool forceRefresh = false}) async {
+    final Map<String, dynamic>? json;
+    try {
+      json = await _get(
+        '$espnSite/all/scoreboard?dates=${_ymd(date)}',
+        ttl: forceRefresh ? Duration.zero : const Duration(seconds: 30),
+      );
+    } on ApiException {
+      rethrow;
+    } catch (_) {
       throw ApiException(
           'Could not reach the scores feed. Check your connection and try again.');
     }
-    return results.expand((r) => r ?? <MatchItem>[]).toList()
-      ..sort((a, b) => a.kickoff.compareTo(b.kickoff));
+    if (json == null) return [];
+    final items = <MatchItem>[];
+    for (final e in (json['events'] as List?) ?? const []) {
+      final map = e as Map<String, dynamic>;
+      items.add(MatchItem.fromEspn(map, leagueCodeOf(map)));
+    }
+    await resolveLeagueNames(items.map((m) => m.leagueCode).toSet());
+    items.sort((a, b) => a.kickoff.compareTo(b.kickoff));
+    return items;
   }
 
   Future<List<StandingRow>> standings(LeagueInfo league) async {

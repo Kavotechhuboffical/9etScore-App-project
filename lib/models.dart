@@ -82,6 +82,9 @@ class MatchItem {
   bool get isFinished => state == 'post';
   bool get notStarted => state == 'pre';
 
+  /// Live match that is currently at half time.
+  bool get isHalfTime => isLive && statusLabel == 'HT';
+
   bool get _oddStatus {
     final d = detail.toLowerCase();
     return d.contains('postponed') ||
