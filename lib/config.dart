@@ -4,6 +4,10 @@ const String espnCore =
     'https://sports.core.api.espn.com/v2/sports/soccer/leagues';
 const String espnV2 = 'https://site.api.espn.com/apis/v2/sports/soccer';
 
+/// Public highlights feed (updated by the grabit-feed GitHub Action).
+const String highlightsFeedUrl =
+    'https://raw.githubusercontent.com/Kavotechhuboffical/grabit-feed/main/highlights.json';
+
 class LeagueInfo {
   /// ESPN league code, e.g. eng.1
   final String code;

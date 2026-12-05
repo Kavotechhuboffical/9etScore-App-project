@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'config.dart';
+import 'highlights.dart';
 import 'models.dart';
 
 class ApiException implements Exception {
@@ -67,8 +68,10 @@ class ApiClient {
     final missing = codes.where((c) => c.isNotEmpty && !leagueNames.containsKey(c));
     await Future.wait(missing.map((c) async {
       try {
+        final idMatch = RegExp(r'^l(\d+)$').firstMatch(c);
+        final ref = idMatch != null ? idMatch.group(1)! : c;
         final json = await _get(
-          '$espnCore/$c?lang=en&region=us',
+          '$espnCore/$ref?lang=en&region=us',
           ttl: const Duration(days: 1),
         );
         final name = (json?['name'] ?? json?['shortName'])?.toString();
@@ -77,6 +80,42 @@ class ApiClient {
         // keep the fallback name
       }
     }));
+  }
+
+  /// Competition code of one event. Tries the event links first, then the
+  /// league id inside the event's uid (looked up in the feed's league list).
+  String _leagueCodeFor(
+      Map<String, dynamic> event, Map<String, Map<String, dynamic>> index) {
+    final fromLinks = leagueCodeOf(event);
+    if (fromLinks.isNotEmpty) return fromLinks;
+
+    String? slug;
+    String? name;
+    final direct = event['league'];
+    if (direct is Map<String, dynamic>) {
+      slug = '${direct['slug'] ?? ''}';
+      name = '${direct['name'] ?? ''}';
+    }
+    if (slug == null || slug.isEmpty) {
+      final comps = event['competitions'];
+      final comp = comps is List && comps.isNotEmpty && comps.first is Map
+          ? comps.first as Map
+          : const {};
+      final uid = '${event['uid'] ?? ''} ${comp['uid'] ?? ''}';
+      final m = RegExp(r'l:(\d+)').firstMatch(uid);
+      if (m == null) return '';
+      final id = m.group(1)!;
+      final info = index[id];
+      slug = '${info?['slug'] ?? ''}';
+      name = '${info?['name'] ?? ''}';
+      if (slug.isEmpty) slug = 'l$id';
+    }
+    final code = slug!;
+    final label = name;
+    if (label != null && label.isNotEmpty) {
+      leagueNames.putIfAbsent(code, () => label);
+    }
+    return code;
   }
 
   /// Every match on one day, from all competitions.
@@ -95,18 +134,79 @@ class ApiClient {
           'Could not reach the scores feed. Check your connection and try again.');
     }
     if (json == null) return [];
+    // The "all" feed lists its competitions at the top; events point to them.
+    final index = <String, Map<String, dynamic>>{};
+    for (final l in (json['leagues'] as List?) ?? const []) {
+      if (l is Map<String, dynamic>) {
+        final id = '${l['id'] ?? ''}';
+        if (id.isNotEmpty) index[id] = l;
+      }
+    }
     final items = <MatchItem>[];
     for (final e in (json['events'] as List?) ?? const []) {
       final map = e as Map<String, dynamic>;
-      items.add(MatchItem.fromEspn(map, leagueCodeOf(map)));
+      items.add(MatchItem.fromEspn(map, _leagueCodeFor(map, index)));
     }
     await resolveLeagueNames(items.map((m) => m.leagueCode).toSet());
     items.sort((a, b) => a.kickoff.compareTo(b.kickoff));
     return items;
   }
 
-  Future<List<StandingRow>> standings(LeagueInfo league) async {
-    final json = await _get('$espnV2/${league.code}/standings',
+  /// Latest football highlights, newest first.
+  Future<List<Highlight>> highlights({bool force = false}) async {
+    if (highlightsFeedUrl.isEmpty) return [];
+    final Map<String, dynamic>? json;
+    try {
+      json = await _get(
+        highlightsFeedUrl,
+        ttl: force ? Duration.zero : const Duration(minutes: 10),
+      );
+    } catch (_) {
+      throw ApiException(
+          'Could not load highlights. Check your connection and try again.');
+    }
+    final list = <Highlight>[];
+    for (final e in (json?['items'] as List?) ?? const []) {
+      if (e is Map<String, dynamic>) {
+        final h = Highlight.fromJson(e);
+        if (h != null) list.add(h);
+      }
+    }
+    list.sort((a, b) => b.date.compareTo(a.date));
+    return list;
+  }
+
+  /// Full match data (key events, lineups, stats). Tries the league's own
+  /// feed first, then the general one.
+  Future<Map<String, dynamic>?> summary(String eventId,
+      {String leagueCode = '', bool force = false}) async {
+    final ttl = force ? Duration.zero : const Duration(seconds: 20);
+    final urls = [
+      if (leagueCode.isNotEmpty)
+        '$espnSite/$leagueCode/summary?event=$eventId',
+      '$espnSite/all/summary?event=$eventId',
+    ];
+    Object? lastError;
+    for (final u in urls) {
+      try {
+        final json = await _get(u, ttl: ttl);
+        if (json != null) return json;
+      } catch (e) {
+        lastError = e;
+      }
+    }
+    if (lastError != null) {
+      throw ApiException(
+          'Could not load this match. Check your connection and try again.');
+    }
+    return null;
+  }
+
+  Future<List<StandingRow>> standings(LeagueInfo league) =>
+      standingsByCode(league.code);
+
+  Future<List<StandingRow>> standingsByCode(String code) async {
+    final json = await _get('$espnV2/$code/standings',
         ttl: const Duration(minutes: 10));
     if (json == null) return [];
 
