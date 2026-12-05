@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models.dart';
 import '../services.dart';
+import '../theme.dart';
 
 class TeamLogo extends StatelessWidget {
   final String? url;
@@ -10,53 +11,79 @@ class TeamLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (url == null) {
-      return Icon(Icons.shield_outlined, size: size);
-    }
+    final fallback = Icon(Icons.shield_outlined, size: size, color: C.muted);
+    if (url == null || url!.isEmpty) return SizedBox(width: size, height: size, child: fallback);
     return Image.network(
       url!,
       width: size,
       height: size,
-      errorBuilder: (_, __, ___) => Icon(Icons.shield_outlined, size: size),
+      errorBuilder: (_, __, ___) =>
+          SizedBox(width: size, height: size, child: fallback),
     );
   }
 }
 
+/// One match row: status on the left, both teams with their scores.
 class MatchTile extends StatelessWidget {
   final MatchItem match;
-  const MatchTile(this.match, {super.key});
+
+  /// Opens the match page. Wired up when the match detail screen is added.
+  final VoidCallback? onTap;
+
+  /// Optional text above the row, e.g. "Premier League · Today" in search.
+  final String? caption;
+
+  const MatchTile(this.match, {super.key, this.onTap, this.caption});
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final live = match.isLive;
     return ListenableBuilder(
       listenable: favorites,
       builder: (context, _) {
+        final live = match.isLive;
         return InkWell(
+          onTap: onTap,
           onLongPress: () => _showFollowSheet(context),
-          child: Padding(
+          child: Container(
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: C.border)),
+            ),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(
-                  width: 48,
-                  child: Text(
-                    match.statusLabel,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: live ? Colors.red : scheme.onSurfaceVariant,
+                if (caption != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(caption!,
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: C.muted)),
+                  ),
+                Row(
+                  children: [
+                    SizedBox(
+                      width: 52,
+                      child: Text(
+                        match.statusLabel,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: live ? C.danger : C.muted,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                Expanded(
-                  child: Column(
-                    children: [
-                      _teamRow(match.home, match.homeScore, context),
-                      const SizedBox(height: 6),
-                      _teamRow(match.away, match.awayScore, context),
-                    ],
-                  ),
+                    Expanded(
+                      child: Column(
+                        children: [
+                          _teamRow(match.home, match.homeScore),
+                          const SizedBox(height: 8),
+                          _teamRow(match.away, match.awayScore),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -66,7 +93,7 @@ class MatchTile extends StatelessWidget {
     );
   }
 
-  Widget _teamRow(Team team, String? goals, BuildContext context) {
+  Widget _teamRow(Team team, String? goals) {
     final fav = favorites.isFavorite(team.id);
     return Row(
       children: [
@@ -77,17 +104,21 @@ class MatchTile extends StatelessWidget {
             team.name,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-                fontWeight: fav ? FontWeight.bold : FontWeight.normal),
+              fontSize: 15,
+              fontWeight: fav ? FontWeight.w700 : FontWeight.w500,
+              color: C.ink,
+            ),
           ),
         ),
         if (fav)
-          const Padding(
-            padding: EdgeInsets.only(right: 8),
-            child: Icon(Icons.star, size: 16, color: Colors.amber),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Icon(Icons.star, size: 16, color: C.gold),
           ),
         Text(
           match.notStarted ? '' : (goals ?? ''),
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          style: TextStyle(
+              fontSize: 15, fontWeight: FontWeight.w700, color: C.ink),
         ),
       ],
     );
@@ -102,13 +133,25 @@ class MatchTile extends StatelessWidget {
           builder: (ctx, _) => Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('Follow a team',
+                      style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: C.ink)),
+                ),
+              ),
               for (final t in [match.home, match.away])
                 ListTile(
                   leading: TeamLogo(t.logo),
                   title: Text(t.name),
-                  trailing: Icon(favorites.isFavorite(t.id)
-                      ? Icons.star
-                      : Icons.star_border),
+                  trailing: Icon(
+                    favorites.isFavorite(t.id) ? Icons.star : Icons.star_border,
+                    color: favorites.isFavorite(t.id) ? C.gold : C.muted,
+                  ),
                   onTap: () => favorites.toggle(t),
                 ),
             ],
@@ -119,7 +162,7 @@ class MatchTile extends StatelessWidget {
   }
 }
 
-/// Shared helpers for loading / error states.
+/// Shared error state with a retry button.
 class ErrorView extends StatelessWidget {
   final String message;
   final VoidCallback onRetry;
@@ -132,11 +175,13 @@ class ErrorView extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.cloud_off, size: 40),
+              Icon(Icons.cloud_off, size: 40, color: C.muted),
               const SizedBox(height: 12),
-              Text(message, textAlign: TextAlign.center),
+              Text(message,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: C.ink)),
               const SizedBox(height: 12),
-              FilledButton(onPressed: onRetry, child: const Text('Retry')),
+              FilledButton(onPressed: onRetry, child: const Text('Try again')),
             ],
           ),
         ),
