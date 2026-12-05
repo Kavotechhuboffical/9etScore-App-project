@@ -9,6 +9,7 @@ import '../services.dart';
 import '../theme.dart';
 import '../widgets/match_tabs.dart';
 import '../widgets/match_tile.dart';
+import '../widgets/skeleton.dart';
 
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _months = [
@@ -35,7 +36,9 @@ class _MatchScreenState extends State<MatchScreen> {
   int _tab = 0;
   int _req = 0;
   Timer? _timer;
-  Future<List<StandingRow>>? _table;
+  List<StandingRow>? _rows;
+  String? _tableError;
+  bool _tableStarted = false;
 
   @override
   void initState() {
@@ -57,7 +60,28 @@ class _MatchScreenState extends State<MatchScreen> {
 
   Future<void> _load({bool force = false, bool silent = false}) async {
     final req = ++_req;
-    if (!silent) {
+    var quiet = silent;
+    // Saved details first: the page fills in at once, then refreshes quietly.
+    if (!silent && _detail == null) {
+      final saved = await api.cachedSummary(widget.match.id,
+          leagueCode: widget.match.leagueCode);
+      if (!mounted || req != _req) return;
+      if (saved != null) {
+        try {
+          final d = MatchDetail.fromEspn(saved, widget.match);
+          setState(() {
+            _detail = d;
+            _m = d.match;
+            _loading = false;
+            _error = null;
+          });
+          quiet = true;
+        } catch (_) {
+          // Unreadable saved copy: load fresh below.
+        }
+      }
+    }
+    if (!quiet) {
       setState(() {
         _loading = true;
         _error = null;
@@ -87,7 +111,36 @@ class _MatchScreenState extends State<MatchScreen> {
       if (!mounted || req != _req) return;
       setState(() {
         _loading = false;
-        if (!silent && _detail == null) _error = '$e';
+        if (_detail == null) _error = '$e';
+      });
+    }
+  }
+
+  Future<void> _loadTable({bool force = false}) async {
+    final code = _m.leagueCode;
+    if (code.isEmpty) {
+      setState(() => _rows = const []);
+      return;
+    }
+    if (_rows == null) {
+      final saved = await api.cachedStandings(code);
+      if (!mounted) return;
+      if (saved != null && saved.isNotEmpty) setState(() => _rows = saved);
+    }
+    try {
+      final fresh = await api.standingsByCode(code, force: force);
+      if (!mounted) return;
+      setState(() {
+        _rows = fresh;
+        _tableError = null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        if (_rows == null) {
+          _tableError =
+              'Could not load the table. Check your connection and try again.';
+        }
       });
     }
   }
@@ -262,7 +315,10 @@ class _MatchScreenState extends State<MatchScreen> {
                 behavior: HitTestBehavior.opaque,
                 onTap: () => setState(() {
                   _tab = i;
-                  if (i == 2) _table ??= api.standingsByCode(_m.leagueCode);
+                  if (i == 2 && !_tableStarted) {
+                    _tableStarted = true;
+                    _loadTable();
+                  }
                 }),
                 child: Container(
                   height: 44,
@@ -293,20 +349,21 @@ class _MatchScreenState extends State<MatchScreen> {
     // The table has its own feed, so it works even without match details.
     if (_tab == 2) {
       return RefreshIndicator(
-        onRefresh: () async {
-          setState(() => _table = api.standingsByCode(_m.leagueCode));
-        },
+        onRefresh: () => _loadTable(force: true),
         child: TableTab(
           match: _m,
-          future: _table,
-          onRetry: () =>
-              setState(() => _table = api.standingsByCode(_m.leagueCode)),
+          rows: _rows,
+          error: _tableError,
+          onRetry: () {
+            setState(() => _tableError = null);
+            _loadTable(force: true);
+          },
         ),
       );
     }
     final d = _detail;
     if (d == null) {
-      if (_loading) return const Center(child: CircularProgressIndicator());
+      if (_loading) return const MatchPageSkeleton();
       return ErrorView(_error ?? 'Could not load this match.',
           onRetry: () => _load(force: true));
     }

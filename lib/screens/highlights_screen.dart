@@ -1,11 +1,12 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../highlights.dart';
 import '../services.dart';
 import '../theme.dart';
 import '../widgets/match_tile.dart';
+import '../widgets/skeleton.dart';
+import 'highlight_player_screen.dart';
 
 /// Vertical pager of highlight clips, one per page. The first page also has a
 /// big banner ad slot (placeholder until an ad network is added).
@@ -37,24 +38,41 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
   }
 
   Future<void> _load({bool force = false}) async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    var quiet = false;
+    if (_all.isEmpty) {
+      final saved = await api.cachedHighlights();
+      if (!mounted) return;
+      if (saved != null && saved.isNotEmpty) {
+        setState(() {
+          _all = saved;
+          _loading = false;
+          _error = null;
+        });
+        quiet = true;
+      }
+    }
+    if (!quiet) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final list = await api.highlights(force: force);
       if (!mounted) return;
       setState(() {
         _all = list;
         _loading = false;
-        _filter = null;
-        _page = 0;
+        _error = null;
+        // Keep the person's place unless the list changed under them.
+        if (_filter != null && !list.any((h) => h.key == _filter)) _filter = null;
+        if (_page >= _shown.length) _page = 0;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = '$e';
+        if (_all.isEmpty) _error = '$e';
       });
     }
   }
@@ -97,19 +115,10 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
     if (_pager.hasClients) _pager.jumpToPage(0);
   }
 
-  Future<void> _open(Highlight h) async {
-    var ok = false;
-    try {
-      ok = await launchUrl(Uri.parse(h.url),
-          mode: LaunchMode.externalApplication);
-    } catch (_) {
-      ok = false;
-    }
-    if (!ok && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open this highlight.')),
-      );
-    }
+  void _open(Highlight h) {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => HighlightPlayerScreen(h)),
+    );
   }
 
   void _go(int delta, int count) {
@@ -179,7 +188,7 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
   }
 
   Widget _body() {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) return const HighlightsSkeleton();
     if (_error != null) {
       return ErrorView(_error!, onRetry: () => _load(force: true));
     }
