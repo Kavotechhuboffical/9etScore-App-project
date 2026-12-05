@@ -93,6 +93,10 @@ Hand this file to Claude in a new chat together with this zip and say
 17. Splash screen (lib/screens/splash_screen.dart) copied from Grabit's style: Flutter screen, C.bg,
    104px rounded logo tile (FT drawn by a painter, no image asset), name, tagline, sliding bar,
    1.5 s minimum; main.dart _Root shows it and warms today's scores in the background.
+18. Highlight player: tapping ScoreBat's "Play on YouTube" is caught (onNavigationRequest), the video
+   id is read from the address and played in youtube-nocookie.com/embed inside the same WebView
+   (loadHtmlString with baseUrl scorebat.com so YouTube accepts the embed). If the owner blocks
+   embedding, the full YouTube page opens in the same view (still in the app).
 
 ## REMAINING (do in this order, one per "next")
 A. (DONE, see 6 above) Scores screen rewrite (lib/screens/scores_screen.dart, widgets/match_tile.dart):
