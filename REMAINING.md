@@ -78,6 +78,21 @@ Hand this file to Claude in a new chat together with this zip and say
    data, not the whole answer; 3 min cap) so slow-but-steady connections finish. Failure messages
    now say why (slow / no internet). Scores retries by itself twice (3s apart) before showing
    the error.
+15. Step E done + fixes: Tables (lib/screens/tables_screen.dart, lib/widgets/standings_table.dart)
+   follows My picks, stale-first + skeleton, favourites tinted gold, long press follows. Favorites
+   screen rebuilt (logo chips, Next 3 days with captions, stale-first, skeleton). Screens own
+   their titles now (HomeShell no longer adds one). THEME BUG fixed: colours come from static C.*,
+   so main.dart marks every element dirty (_repaintAll) when settings or the phone theme change.
+   DNS: api._fetch falls back to DNS-over-HTTPS (1.1.1.1 then 8.8.8.8) plus HttpClient
+   connectionFactory when the phone says "Failed host lookup" (errno 7 seen on owner's network).
+   Standings errors are friendly text. UNVERIFIED: connectionFactory TLS upgrade for https.
+16. RULE (owner has repeated it many times): the app must NEVER send users out of the app. Highlight
+   player has no open-in-browser button; pages (incl. YouTube, reached via ScoreBat's "Play on
+   YouTube") load inside the same WebView, app links (intent://, youtube://) are blocked, back button
+   goes back inside the player first. url_launcher was removed from pubspec. Do not add launchUrl.
+17. Splash screen (lib/screens/splash_screen.dart) copied from Grabit's style: Flutter screen, C.bg,
+   104px rounded logo tile (FT drawn by a painter, no image asset), name, tagline, sliding bar,
+   1.5 s minimum; main.dart _Root shows it and warms today's scores in the background.
 
 ## REMAINING (do in this order, one per "next")
 A. (DONE, see 6 above) Scores screen rewrite (lib/screens/scores_screen.dart, widgets/match_tile.dart):
@@ -102,7 +117,7 @@ D. (DONE, see 10 above) Settings screen: Competitions segmented (All available /
    competitions" grid screen (search, Select all/Clear, star toggles, "Save
    picks"), live refresh switch, theme (system/light/dark), version. Do NOT show
    technical rows like "Scores data: ESPN" or "Highlights feed".
-E. Tables and Favorites screens: recolour with C.*, remove temporary titles in
+E. (DONE, see 15 above) Tables and Favorites screens: recolour with C.*, remove temporary titles in
    main.dart (_titles) once each screen owns its header; Tables should list all
    competitions (use settings picks) and handle standings feed gaps.
 F. Update test/models_test.dart if model signatures change; update README.md;
