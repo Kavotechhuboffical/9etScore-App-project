@@ -1,0 +1,841 @@
+import 'package:flutter/material.dart';
+
+import '../match_detail.dart';
+import '../models.dart';
+import '../theme.dart';
+import 'match_tile.dart';
+
+Color get _homeColor => C.primary;
+Color get _awayColor => C.gold;
+
+Widget _card({required Widget child, EdgeInsets? padding}) {
+  return Container(
+    width: double.infinity,
+    padding: padding ?? const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: C.surface,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: C.border),
+    ),
+    child: child,
+  );
+}
+
+Widget _emptyNote(String text) {
+  return Padding(
+    padding: const EdgeInsets.fromLTRB(32, 80, 32, 0),
+    child: Text(text,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+            color: C.muted, fontWeight: FontWeight.w600, height: 1.4)),
+  );
+}
+
+// ------------------------------------------------------------------ Summary
+
+class SummaryTab extends StatelessWidget {
+  final MatchItem match;
+  final MatchDetail detail;
+  const SummaryTab({super.key, required this.match, required this.detail});
+
+  @override
+  Widget build(BuildContext context) {
+    if (match.notStarted) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [_emptyNote('The match has not started yet.\nGoals, cards and key moments will show here.')],
+      );
+    }
+    final pulse = computePulse(detail);
+    final events = detail.events;
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(16),
+      children: [
+        _card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text('Match pulse',
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: C.ink)),
+                  const Spacer(),
+                  _legend(_homeColor, match.home.name),
+                  const SizedBox(width: 12),
+                  _legend(_awayColor, match.away.name),
+                ],
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 140,
+                width: double.infinity,
+                child: CustomPaint(
+                  painter: _PulsePainter(
+                    pulse: pulse,
+                    home: _homeColor,
+                    away: _awayColor,
+                    line: C.border,
+                    marker: C.onPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  for (final l in ["0'", "15'", "30'", 'HT', "60'", "75'", "90'"])
+                    Text(l, style: TextStyle(fontSize: 11, color: C.muted)),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+          child: Text('Key events',
+              style: TextStyle(
+                  fontSize: 14, fontWeight: FontWeight.w600, color: C.ink)),
+        ),
+        if (events.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Text('No key events yet.',
+                style: TextStyle(color: C.muted, fontSize: 14)),
+          )
+        else
+          for (final e in events) _eventRow(e),
+      ],
+    );
+  }
+
+  Widget _legend(Color c, String name) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 90),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(name,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: C.muted)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _teamName(String id) {
+    if (id == match.home.id) return match.home.name;
+    if (id == match.away.id) return match.away.name;
+    return '';
+  }
+
+  Widget _eventRow(MatchEvent e) {
+    Widget icon;
+    String title;
+    String sub = '';
+    switch (e.kind) {
+      case EventKind.goal:
+        icon = Icon(Icons.sports_soccer, size: 18, color: C.ink);
+        title = e.ownGoal ? 'Own goal' : (e.penalty ? 'Penalty goal' : 'Goal');
+        sub = [
+          _teamName(e.teamId),
+          if (e.player.isNotEmpty)
+            e.assist.isNotEmpty ? '${e.player}, assist ${e.assist}' : e.player,
+        ].where((s) => s.isNotEmpty).join(' · ');
+      case EventKind.yellow:
+        icon = _cardIcon(const Color(0xFFF2D24A));
+        title = 'Yellow card';
+        sub = [_teamName(e.teamId), e.player]
+            .where((s) => s.isNotEmpty)
+            .join(' · ');
+      case EventKind.red:
+        icon = _cardIcon(C.danger);
+        title = 'Red card';
+        sub = [_teamName(e.teamId), e.player]
+            .where((s) => s.isNotEmpty)
+            .join(' · ');
+      case EventKind.sub:
+        icon = Icon(Icons.swap_vert, size: 18, color: C.muted);
+        title = 'Substitution';
+        sub = e.text.isNotEmpty
+            ? e.text
+            : [_teamName(e.teamId), e.player]
+                .where((s) => s.isNotEmpty)
+                .join(' · ');
+      case EventKind.halftime:
+        icon = Container(width: 18, height: 2, color: C.muted);
+        title = 'Half time';
+        sub = '';
+      case EventKind.fulltime:
+        icon = Container(width: 18, height: 2, color: C.muted);
+        title = 'Full time';
+        sub = '';
+      case EventKind.other:
+        icon = Icon(Icons.circle, size: 8, color: C.muted);
+        title = e.typeText.isNotEmpty ? e.typeText : 'Event';
+        sub = e.text == e.typeText ? '' : e.text;
+    }
+    final minute = e.kind == EventKind.halftime
+        ? 'HT'
+        : (e.kind == EventKind.fulltime ? 'FT' : e.clock);
+    return Container(
+      constraints: const BoxConstraints(minHeight: 44),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: C.border)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          SizedBox(
+            width: 44,
+            child: Text(minute,
+                style: TextStyle(
+                    fontSize: 13, fontWeight: FontWeight.w600, color: C.muted)),
+          ),
+          SizedBox(width: 28, child: Align(alignment: Alignment.centerLeft, child: icon)),
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                      text: title,
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  if (sub.isNotEmpty)
+                    TextSpan(text: '  $sub', style: TextStyle(color: C.muted)),
+                ],
+              ),
+              style: TextStyle(fontSize: 14, height: 1.3, color: C.ink),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _cardIcon(Color c) => Container(
+        width: 11,
+        height: 15,
+        margin: const EdgeInsets.only(left: 3),
+        decoration:
+            BoxDecoration(color: c, borderRadius: BorderRadius.circular(2)),
+      );
+}
+
+/// Bars up for the home side, bars down for the away side, goals as dots.
+class _PulsePainter extends CustomPainter {
+  final PulseData pulse;
+  final Color home;
+  final Color away;
+  final Color line;
+  final Color marker;
+  const _PulsePainter({
+    required this.pulse,
+    required this.home,
+    required this.away,
+    required this.line,
+    required this.marker,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const n = 90;
+    final cy = size.height / 2;
+    final maxBar = cy - 26;
+    final slot = size.width / n;
+    final barW = slot * 0.62;
+
+    final linePaint = Paint()
+      ..color = line
+      ..strokeWidth = 1;
+    canvas.drawLine(Offset(0, cy), Offset(size.width, cy), linePaint);
+
+    // Dashed half time line.
+    final midX = size.width / 2;
+    for (double y = 18; y < size.height - 18; y += 8) {
+      canvas.drawLine(Offset(midX, y), Offset(midX, y + 4), linePaint);
+    }
+
+    final homePaint = Paint()..color = home;
+    final awayPaint = Paint()..color = away;
+    for (var i = 0; i < n; i++) {
+      if (i >= pulse.elapsed) break;
+      final x = i * slot + (slot - barW) / 2;
+      final hh = 3 + maxBar * pulse.home[i];
+      final ah = 3 + maxBar * pulse.away[i];
+      canvas.drawRRect(
+        RRect.fromRectAndCorners(
+          Rect.fromLTWH(x, cy - 1 - hh, barW, hh),
+          topLeft: const Radius.circular(2),
+          topRight: const Radius.circular(2),
+        ),
+        homePaint,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndCorners(
+          Rect.fromLTWH(x, cy + 1, barW, ah),
+          bottomLeft: const Radius.circular(2),
+          bottomRight: const Radius.circular(2),
+        ),
+        awayPaint,
+      );
+    }
+
+    for (final g in pulse.goals) {
+      final x = (g.minute - 0.5) * slot;
+      final y = g.home ? 11.0 : size.height - 11;
+      canvas.drawCircle(Offset(x, y), 9, Paint()..color = g.home ? home : away);
+      canvas.drawCircle(Offset(x, y), 3.2, Paint()..color = marker);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PulsePainter old) => true;
+}
+
+// ------------------------------------------------------------------ Lineups
+
+class LineupsTab extends StatelessWidget {
+  final MatchItem match;
+  final MatchDetail detail;
+  const LineupsTab({super.key, required this.match, required this.detail});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!detail.hasLineups) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          _emptyNote(
+              'Lineups are not available yet.\nThey usually appear about an hour before kickoff.'),
+        ],
+      );
+    }
+    final home = detail.homeLineup;
+    final away = detail.awayLineup;
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(16),
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Text(_title(match.home.name, home),
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: _homeColor)),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(_title(match.away.name, away),
+                  textAlign: TextAlign.right,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: _awayColor)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        _Pitch(
+          home: home == null ? const [] : layoutLineup(home, top: true),
+          away: away == null ? const [] : layoutLineup(away, top: false),
+        ),
+        const SizedBox(height: 16),
+        if ((home?.subs.isNotEmpty ?? false) || (away?.subs.isNotEmpty ?? false))
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: _subs(home, _homeColor)),
+              const SizedBox(width: 12),
+              Expanded(child: _subs(away, _awayColor)),
+            ],
+          ),
+      ],
+    );
+  }
+
+  String _title(String name, Lineup? l) {
+    final f = l?.formation ?? '';
+    return f.isEmpty ? name : '$name · $f';
+  }
+
+  Widget _subs(Lineup? l, Color color) {
+    final subs = l?.subs ?? const <LineupPlayer>[];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Substitutes',
+            style: TextStyle(
+                fontSize: 12, fontWeight: FontWeight.w700, color: color)),
+        const SizedBox(height: 6),
+        for (final p in subs)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 24,
+                  child: Text(p.jersey,
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: C.muted)),
+                ),
+                Expanded(
+                  child: Text(p.name,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13, color: C.ink)),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _Pitch extends StatelessWidget {
+  final List<PitchSpot> home;
+  final List<PitchSpot> away;
+  const _Pitch({required this.home, required this.away});
+
+  @override
+  Widget build(BuildContext context) {
+    return AspectRatio(
+      aspectRatio: 0.62,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final w = box.maxWidth;
+            final h = box.maxHeight;
+            Widget spot(PitchSpot s, Color fill) {
+              return Positioned(
+                left: s.x / 100 * w - 32,
+                top: s.y / 100 * h - 16,
+                width: 64,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 30,
+                      height: 30,
+                      alignment: Alignment.center,
+                      decoration:
+                          BoxDecoration(color: fill, shape: BoxShape.circle),
+                      child: Text(s.player.jersey,
+                          style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: C.onPrimary)),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(s.player.shortName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: Colors.white)),
+                  ],
+                ),
+              );
+            }
+
+            return Stack(
+              children: [
+                Positioned.fill(child: CustomPaint(painter: _PitchPainter())),
+                for (final s in home) spot(s, _homeColor),
+                for (final s in away) spot(s, _awayColor),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _PitchPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF163A27));
+    final p = Paint()
+      ..color = const Color(0xFF3C7554)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    canvas.drawRect(Offset.zero & size, p);
+    canvas.drawLine(
+        Offset(0, size.height / 2), Offset(size.width, size.height / 2), p);
+    canvas.drawCircle(Offset(size.width / 2, size.height / 2), 36, p);
+    final bw = size.width * 0.5;
+    final bh = size.height * 0.12;
+    canvas.drawRect(Rect.fromLTWH((size.width - bw) / 2, 0, bw, bh), p);
+    canvas.drawRect(
+        Rect.fromLTWH((size.width - bw) / 2, size.height - bh, bw, bh), p);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter old) => false;
+}
+
+// -------------------------------------------------------------------- Table
+
+class TableTab extends StatelessWidget {
+  final MatchItem match;
+  final Future<List<StandingRow>>? future;
+  final VoidCallback onRetry;
+  const TableTab(
+      {super.key,
+      required this.match,
+      required this.future,
+      required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<StandingRow>>(
+      future: future,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snap.hasError) {
+          return ErrorView(
+              'Could not load the table. Check your connection and try again.',
+              onRetry: onRetry);
+        }
+        var rows = snap.data ?? const <StandingRow>[];
+        if (rows.isEmpty) {
+          return ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [_emptyNote('The table is not available for this competition.')],
+          );
+        }
+        // Cup groups: keep only the group(s) of these two teams.
+        if (rows.any((r) => r.group != null)) {
+          final groups = rows
+              .where((r) =>
+                  r.team.id == match.home.id || r.team.id == match.away.id)
+              .map((r) => r.group)
+              .toSet();
+          if (groups.isNotEmpty) {
+            rows = rows.where((r) => groups.contains(r.group)).toList();
+          }
+        }
+        return _table(rows);
+      },
+    );
+  }
+
+  Color _zone(StandingRow r) {
+    final n = (r.note ?? '').toLowerCase();
+    if (n.isEmpty) return Colors.transparent;
+    if (n.contains('relegat')) return C.danger;
+    return C.primary;
+  }
+
+  Widget _table(List<StandingRow> rows) {
+    final notes = <String, Color>{};
+    for (final r in rows) {
+      final n = r.note;
+      if (n != null && n.isNotEmpty) notes.putIfAbsent(n, () => _zone(r));
+    }
+    String? lastGroup;
+    final children = <Widget>[];
+    for (final r in rows) {
+      if (r.group != null && r.group != lastGroup) {
+        lastGroup = r.group;
+        children.add(Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+          child: Text(r.group!,
+              style: TextStyle(
+                  fontSize: 12, fontWeight: FontWeight.w700, color: C.muted)),
+        ));
+      }
+      children.add(_row(r));
+    }
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(16),
+      children: [
+        Container(
+          decoration: BoxDecoration(
+            color: C.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: C.border),
+          ),
+          clipBehavior: Clip.antiAlias,
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(children: [_headRow(), ...children]),
+        ),
+        const SizedBox(height: 12),
+        for (final e in notes.entries)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+            child: Row(
+              children: [
+                Container(width: 4, height: 14, color: e.value),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(e.key,
+                      style: TextStyle(fontSize: 12, color: C.muted)),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _headRow() {
+    TextStyle s = TextStyle(
+        fontSize: 12, fontWeight: FontWeight.w600, color: C.muted);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 4, 12, 8),
+      child: Row(
+        children: [
+          SizedBox(width: 36, child: Center(child: Text('#', style: s))),
+          Expanded(child: Text('Team', style: s)),
+          SizedBox(width: 30, child: Text('P', textAlign: TextAlign.right, style: s)),
+          SizedBox(width: 38, child: Text('GD', textAlign: TextAlign.right, style: s)),
+          SizedBox(width: 38, child: Text('Pts', textAlign: TextAlign.right, style: s)),
+        ],
+      ),
+    );
+  }
+
+  Widget _row(StandingRow r) {
+    final isHome = r.team.id == match.home.id;
+    final isAway = r.team.id == match.away.id;
+    final hi = isHome || isAway;
+    final tint = isHome ? _homeColor : _awayColor;
+    final gd = r.goalDiff > 0 ? '+${r.goalDiff}' : '${r.goalDiff}';
+    return Container(
+      constraints: const BoxConstraints(minHeight: 46),
+      color: hi ? tint.withValues(alpha: 0.14) : Colors.transparent,
+      child: Row(
+        children: [
+          Container(width: 4, height: 46, color: _zone(r)),
+          SizedBox(
+            width: 32,
+            child: Center(
+              child: Text('${r.rank}',
+                  style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: C.muted)),
+            ),
+          ),
+          Expanded(
+            child: Row(
+              children: [
+                TeamLogo(r.team.logo, size: 22),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(r.team.name,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: hi ? FontWeight.w700 : FontWeight.w500,
+                          color: C.ink)),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(
+              width: 30,
+              child: Text('${r.played}',
+                  textAlign: TextAlign.right,
+                  style: TextStyle(fontSize: 14, color: C.muted))),
+          SizedBox(
+              width: 38,
+              child: Text(gd,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(fontSize: 14, color: C.muted))),
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: SizedBox(
+              width: 38,
+              child: Text('${r.points}',
+                  textAlign: TextAlign.right,
+                  style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: C.ink)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// -------------------------------------------------------------------- Stats
+
+class StatsTab extends StatelessWidget {
+  final MatchItem match;
+  final MatchDetail detail;
+  const StatsTab({super.key, required this.match, required this.detail});
+
+  static const _rows = [
+    ['totalShots', 'Shots'],
+    ['shotsOnTarget', 'Shots on target'],
+    ['wonCorners', 'Corners'],
+    ['foulsCommitted', 'Fouls'],
+    ['yellowCards', 'Yellow cards'],
+    ['redCards', 'Red cards'],
+    ['offsides', 'Offsides'],
+    ['saves', 'Saves'],
+  ];
+
+  double _num(String? v) =>
+      double.tryParse((v ?? '').replaceAll('%', '').trim()) ?? 0;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!detail.hasStats) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [_emptyNote('Stats will appear once the match has started.')],
+      );
+    }
+    final hs = detail.homeStats;
+    final aw = detail.awayStats;
+
+    final children = <Widget>[];
+
+    final ph = _num(hs['possessionPct']);
+    final pa = _num(aw['possessionPct']);
+    if (ph + pa > 0) {
+      final hp = (ph / (ph + pa) * 100).round();
+      children.add(_card(
+        child: Column(
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text('$hp%',
+                    style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w700,
+                        color: _homeColor)),
+                Text('Possession',
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: C.muted)),
+                Text('${100 - hp}%',
+                    style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w700,
+                        color: _awayColor)),
+              ],
+            ),
+            const SizedBox(height: 10),
+            _bar(hp, 10),
+          ],
+        ),
+      ));
+      children.add(const SizedBox(height: 16));
+    }
+
+    final rows = <Widget>[];
+    for (final r in _rows) {
+      final h = hs[r[0]];
+      final a = aw[r[0]];
+      if (h == null && a == null) continue;
+      final hv = _num(h);
+      final av = _num(a);
+      final total = hv + av;
+      final hp = total == 0 ? 50 : (hv / total * 100).round();
+      rows.add(Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          border: rows.isEmpty
+              ? null
+              : Border(top: BorderSide(color: C.border)),
+        ),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(h ?? '0',
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: _homeColor)),
+                ),
+                Text(r[1], style: TextStyle(fontSize: 13, color: C.muted)),
+                Expanded(
+                  child: Text(a ?? '0',
+                      textAlign: TextAlign.right,
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: _awayColor)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            _bar(hp, 6),
+          ],
+        ),
+      ));
+    }
+    if (rows.isNotEmpty) {
+      children.add(_card(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        child: Column(children: rows),
+      ));
+    }
+    if (children.isEmpty) {
+      children.add(_emptyNote('Stats will appear once the match has started.'));
+    }
+
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(16),
+      children: children,
+    );
+  }
+
+  /// Two-colour bar, [homePct] percent for the home side.
+  Widget _bar(int homePct, double height) {
+    final int h = homePct < 0 ? 0 : (homePct > 100 ? 100 : homePct);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(height / 2),
+      child: SizedBox(
+        height: height,
+        child: Row(
+          children: [
+            Expanded(flex: h == 0 ? 1 : h, child: Container(color: _homeColor)),
+            const SizedBox(width: 3),
+            Expanded(
+                flex: h == 100 ? 1 : 100 - h,
+                child: Container(color: _awayColor)),
+          ],
+        ),
+      ),
+    );
+  }
+}

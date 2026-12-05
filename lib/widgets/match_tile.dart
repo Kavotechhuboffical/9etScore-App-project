@@ -1,9 +1,13 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../models.dart';
+import '../screens/match_screen.dart';
 import '../services.dart';
 import '../theme.dart';
 
+/// Team crest. Saved on the phone (memory and disk), so it does not reload
+/// or flash when you scroll away and come back.
 class TeamLogo extends StatelessWidget {
   final String? url;
   final double size;
@@ -11,14 +15,24 @@ class TeamLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fallback = Icon(Icons.shield_outlined, size: size, color: C.muted);
-    if (url == null || url!.isEmpty) return SizedBox(width: size, height: size, child: fallback);
-    return Image.network(
-      url!,
+    final blank = SizedBox(width: size, height: size);
+    final fallback = SizedBox(
       width: size,
       height: size,
-      errorBuilder: (_, __, ___) =>
-          SizedBox(width: size, height: size, child: fallback),
+      child: Icon(Icons.shield_outlined, size: size, color: C.muted),
+    );
+    if (url == null || url!.isEmpty) return fallback;
+    final px = (size * MediaQuery.devicePixelRatioOf(context)).round();
+    return CachedNetworkImage(
+      imageUrl: url!,
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      memCacheWidth: px,
+      fadeInDuration: Duration.zero,
+      fadeOutDuration: Duration.zero,
+      placeholder: (_, __) => blank,
+      errorWidget: (_, __, ___) => fallback,
     );
   }
 }
@@ -27,7 +41,7 @@ class TeamLogo extends StatelessWidget {
 class MatchTile extends StatelessWidget {
   final MatchItem match;
 
-  /// Opens the match page. Wired up when the match detail screen is added.
+  /// Defaults to opening the match page.
   final VoidCallback? onTap;
 
   /// Optional text above the row, e.g. "Premier League · Today" in search.
@@ -42,8 +56,11 @@ class MatchTile extends StatelessWidget {
       builder: (context, _) {
         final live = match.isLive;
         return InkWell(
-          onTap: onTap,
-          onLongPress: () => _showFollowSheet(context),
+          onTap: onTap ??
+              () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => MatchScreen(match)),
+                  ),
+          onLongPress: () => showFollowSheet(context, match),
           child: Container(
             decoration: BoxDecoration(
               border: Border(bottom: BorderSide(color: C.border)),
@@ -123,43 +140,44 @@ class MatchTile extends StatelessWidget {
       ],
     );
   }
+}
 
-  void _showFollowSheet(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: ListenableBuilder(
-          listenable: favorites,
-          builder: (ctx, _) => Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text('Follow a team',
-                      style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: C.ink)),
-                ),
+/// Bottom sheet to follow or unfollow either team of a match.
+void showFollowSheet(BuildContext context, MatchItem match) {
+  showModalBottomSheet(
+    context: context,
+    builder: (ctx) => SafeArea(
+      child: ListenableBuilder(
+        listenable: favorites,
+        builder: (ctx, _) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text('Follow a team',
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: C.ink)),
               ),
-              for (final t in [match.home, match.away])
-                ListTile(
-                  leading: TeamLogo(t.logo),
-                  title: Text(t.name),
-                  trailing: Icon(
-                    favorites.isFavorite(t.id) ? Icons.star : Icons.star_border,
-                    color: favorites.isFavorite(t.id) ? C.gold : C.muted,
-                  ),
-                  onTap: () => favorites.toggle(t),
+            ),
+            for (final t in [match.home, match.away])
+              ListTile(
+                leading: TeamLogo(t.logo),
+                title: Text(t.name),
+                trailing: Icon(
+                  favorites.isFavorite(t.id) ? Icons.star : Icons.star_border,
+                  color: favorites.isFavorite(t.id) ? C.gold : C.muted,
                 ),
-            ],
-          ),
+                onTap: () => favorites.toggle(t),
+              ),
+          ],
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 /// Shared error state with a retry button.
