@@ -29,11 +29,55 @@ class _HighlightPlayerScreenState extends State<HighlightPlayerScreen> {
   /// page then gets the whole screen instead of the small video box.
   bool _tall = false;
 
+  /// YouTube videos already shown in the small embedded player. If YouTube
+  /// refuses to embed one, the full page then opens here (still in the app).
+  final Set<String> _embedded = {};
+
   List<HighlightVideo> get _videos => widget.item.videos;
 
   /// The page to show: the chosen clip, or the match page if the feed had none.
   String get _address =>
       _videos.isNotEmpty ? _videos[_clip].src : widget.item.url;
+
+  static bool _isVideoId(String s) => RegExp(r'^[A-Za-z0-9_-]{11}$').hasMatch(s);
+
+  /// The video id inside a YouTube address, or null if it is not one.
+  static String? _youtubeId(String url) {
+    final u = Uri.tryParse(url);
+    if (u == null) return null;
+    final host = u.host.toLowerCase();
+    final parts = u.pathSegments;
+    if (host == 'youtu.be') {
+      return parts.isNotEmpty && _isVideoId(parts.first) ? parts.first : null;
+    }
+    if (host.endsWith('youtube.com') || host.endsWith('youtube-nocookie.com')) {
+      final v = u.queryParameters['v'];
+      if (v != null && _isVideoId(v)) return v;
+      if (parts.length >= 2 &&
+          (parts[0] == 'embed' || parts[0] == 'shorts' || parts[0] == 'live') &&
+          _isVideoId(parts[1])) {
+        return parts[1];
+      }
+    }
+    return null;
+  }
+
+  /// Plays a YouTube video in YouTube's own small player, inside this view.
+  void _playYoutube(String id) {
+    setState(() {
+      _loading = true;
+      _failed = false;
+      _tall = false;
+    });
+    final html = '''<!doctype html><html><head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>html,body{margin:0;height:100%;background:#000}
+iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0}</style>
+</head><body><iframe
+src="https://www.youtube-nocookie.com/embed/$id?autoplay=1&playsinline=1&rel=0&fs=0"
+allow="autoplay; encrypted-media; picture-in-picture"></iframe></body></html>''';
+    _web.loadHtmlString(html, baseUrl: 'https://www.scorebat.com/');
+  }
 
   static bool _isPlayerSite(String url) {
     final host = Uri.tryParse(url)?.host ?? '';
@@ -64,6 +108,13 @@ class _HighlightPlayerScreenState extends State<HighlightPlayerScreen> {
             }
           },
           onNavigationRequest: (r) {
+            // "Play on YouTube": play that video right here instead.
+            final id = r.isMainFrame ? _youtubeId(r.url) : null;
+            if (id != null && !_embedded.contains(id)) {
+              _embedded.add(id);
+              _playYoutube(id);
+              return NavigationDecision.prevent;
+            }
             final scheme = Uri.tryParse(r.url)?.scheme ?? '';
             final isWeb = scheme == 'http' || scheme == 'https';
             // Links that would open another app (youtube://, intent:// ...)
@@ -88,6 +139,7 @@ class _HighlightPlayerScreenState extends State<HighlightPlayerScreen> {
   }
 
   void _loadClip() {
+    _embedded.clear();
     setState(() {
       _loading = true;
       _failed = false;
