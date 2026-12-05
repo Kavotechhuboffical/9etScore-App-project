@@ -1,0 +1,62 @@
+# Fulltime - progress and remaining work
+
+Hand this file to Claude in a new chat together with this zip and say
+"continue from REMAINING.md, one step at a time".
+
+## Rules from the owner
+- Brand: Kavo Tech Hub. Package com.fulltime.app (NOT cynofred). App name Fulltime.
+- Same setup as Grabit: android/ is generated in GitHub Actions, only the 4 keystore
+  secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD). No API key.
+- Theme = Grabit's Kavo theme (lib/theme.dart, done). Status bar must never change
+  colour on scroll (no AppBar, transparent status bar, surfaceTint transparent).
+- Do it step by step, report briefly, wait for "next" (owner has a message limit).
+- Flutter is not installed in the Claude workspace, so code is not compiled there.
+  CI runs `flutter test` (fatal), so keep tests simple.
+- Data: free ESPN feeds only.
+  scoreboard: https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates=YYYYMMDD
+  summary:    https://site.api.espn.com/apis/site/v2/sports/soccer/all/summary?event=ID
+  standings:  https://site.api.espn.com/apis/v2/sports/soccer/{code}/standings (unverified)
+  league name: https://sports.core.api.espn.com/v2/sports/soccer/leagues/{code}
+
+## DONE
+1. FT app icon, recoloured to brand (navy #0D2D42, teal #1BB3A6, gold #C89A3A);
+   generated in CI with flutter_launcher_icons.
+2. lib/theme.dart (Grabit palette, C.* colours, buildTheme, overlayStyle).
+3. App shell lib/main.dart: 5-tab bottom bar (Scores, Tables, Highlights, Favorites,
+   Settings), light/dark follows phone, fixed status bar.
+4. lib/settings.dart (SettingsStore): picksOnly, picks, liveRefresh, recents,
+   fabPos, themeMode, all saved with SharedPreferences. lib/services.dart exposes
+   api, favorites, settings.
+5. lib/api.dart: fixturesByDate uses the single "all" scoreboard, leagueCodeOf()
+   in config.dart reads the league code from event links, leagueName() and
+   resolveLeagueNames() fetch competition names.
+
+## REMAINING (do in this order, one per "next")
+A. Scores screen rewrite (lib/screens/scores_screen.dart, widgets/match_tile.dart):
+   header "Scores" with All/Live/FT/HT pills on the right (default All); date
+   strip; league chips built from the matches of the day (respect settings.allows);
+   matches grouped by league; pull to refresh; auto refresh every ~30s when
+   settings.liveRefresh; draggable floating search button bottom-right (snaps to
+   edges, remembers settings.fabPos); tapping it replaces the date strip with a
+   search bar (recent searches, "Playing today" team chips, competition chips;
+   results split into Teams and Matches; PopScope closes search first).
+   Use C.* colours (old files use Theme.of(context).colorScheme; recolour them).
+B. Match detail screen (tap a match): tabs Summary (match pulse sound-wave
+   CustomPainter + key events from summary keyEvents), Lineups (pitch from
+   rosters), Table, Stats (boxscore.teams stats). Favorite star for teams.
+C. Highlights screen: vertical PageView, one clip per page, first page has a big
+   banner ad slot (dashed border placeholder), up/down chevron pill with counter,
+   swipe scroll, open clip with url_launcher. Source repo:
+   https://github.com/Kavotechhuboffical/grabit-feed.git - NOT readable by Claude;
+   ask the owner for one sample entry and the file name. Until then leave
+   highlightsFeedUrl empty and show a friendly "coming soon" state.
+D. Settings screen: Competitions segmented (All available / My picks) + "Choose
+   competitions" grid screen (search, Select all/Clear, star toggles, "Save
+   picks"), live refresh switch, theme (system/light/dark), version. Do NOT show
+   technical rows like "Scores data: ESPN" or "Highlights feed".
+E. Tables and Favorites screens: recolour with C.*, remove temporary titles in
+   main.dart (_titles) once each screen owns its header; Tables should list all
+   competitions (use settings picks) and handle standings feed gaps.
+F. Update test/models_test.dart if model signatures change; update README.md;
+   verify .github/workflows/build-apk.yml still matches; re-zip.
+G. Final review pass by reading all code carefully (no compiler available).
