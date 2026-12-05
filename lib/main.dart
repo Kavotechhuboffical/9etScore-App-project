@@ -11,7 +11,7 @@ import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Future.wait([favorites.load(), settings.load()]);
+  await Future.wait([favorites.load(), settings.load(), api.init()]);
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   runApp(const FulltimeApp());
 }

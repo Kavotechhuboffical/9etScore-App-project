@@ -1,3 +1,10 @@
+/// One playable clip of a highlight (the player page address).
+class HighlightVideo {
+  final String title;
+  final String src;
+  const HighlightVideo(this.title, this.src);
+}
+
 /// One highlight entry from the grabit-feed JSON.
 class Highlight {
   final String id;
@@ -8,6 +15,9 @@ class Highlight {
   final DateTime date;
   final int clips;
 
+  /// Clips with a player address. Empty if the feed gave none.
+  final List<HighlightVideo> videos;
+
   const Highlight({
     required this.id,
     required this.title,
@@ -16,6 +26,7 @@ class Highlight {
     required this.url,
     required this.date,
     required this.clips,
+    this.videos = const [],
   });
 
   static Highlight? fromJson(Map<String, dynamic> j) {
@@ -23,6 +34,20 @@ class Highlight {
     final title = '${j['title'] ?? ''}';
     if (url.isEmpty || title.isEmpty) return null;
     final videos = j['videos'];
+    final playable = <HighlightVideo>[];
+    if (videos is List) {
+      final re = RegExp(r'''src=['"]([^'"]+)['"]''');
+      for (final v in videos) {
+        if (v is! Map) continue;
+        final m = re.firstMatch('${v['embed'] ?? ''}');
+        if (m == null) continue;
+        final title = '${v['title'] ?? ''}'.trim();
+        playable.add(HighlightVideo(
+          title.isEmpty ? 'Highlights' : title,
+          m.group(1)!.replaceAll('&amp;', '&'),
+        ));
+      }
+    }
     return Highlight(
       id: '${j['id'] ?? url}',
       title: title,
@@ -32,6 +57,7 @@ class Highlight {
       date: DateTime.tryParse('${j['date']}')?.toLocal() ??
           DateTime.fromMillisecondsSinceEpoch(0),
       clips: videos is List && videos.isNotEmpty ? videos.length : 1,
+      videos: playable,
     );
   }
 

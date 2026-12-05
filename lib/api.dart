@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
 import 'config.dart';
+import 'disk_cache.dart';
 import 'highlights.dart';
 import 'models.dart';
 
@@ -19,36 +21,85 @@ class _Cached {
   _Cached(this.at, this.data);
 }
 
-/// Reads ESPN's free public feeds. Responses are cached briefly so switching
-/// tabs and days does not hammer the feed.
+/// Reads ESPN's free public feeds. Answers are kept in memory briefly and the
+/// last good answer is also saved on the phone, so screens can open instantly
+/// with saved data ("stale") and then refresh quietly.
 class ApiClient {
   final Map<String, _Cached> _cache = {};
+  final DiskCache _disk = DiskCache();
+  static const _namesKey = 'league_names_v1';
+
+  /// Call once at start-up: restores saved competition names, trims old files.
+  Future<void> init() async {
+    try {
+      final raw = await _disk.read(_namesKey);
+      if (raw != null) {
+        final m = jsonDecode(raw) as Map<String, dynamic>;
+        m.forEach((k, v) => leagueNames.putIfAbsent(k, () => '$v'));
+      }
+    } catch (_) {}
+    unawaited(_disk.prune());
+  }
+
+  void _saveNames() => unawaited(_disk.write(_namesKey, jsonEncode(leagueNames)));
 
   /// Returns decoded JSON, or null when the feed has nothing (404/410).
+  /// Tries twice (a fresh connection the second time) before giving up.
   Future<Map<String, dynamic>?> _get(String url,
-      {Duration ttl = const Duration(seconds: 30)}) async {
+      {Duration ttl = const Duration(seconds: 30),
+      Duration timeout = const Duration(seconds: 20),
+      int attempts = 2}) async {
     final hit = _cache[url];
     if (hit != null && DateTime.now().difference(hit.at) < ttl) {
       return hit.data as Map<String, dynamic>?;
     }
-    final res =
-        await http.get(Uri.parse(url)).timeout(const Duration(seconds: 15));
+    http.Response? res;
+    Object? error;
+    for (var i = 0; i < attempts; i++) {
+      try {
+        final r = await http
+            .get(Uri.parse(url))
+            .timeout(i == 0 ? timeout : timeout + const Duration(seconds: 15));
+        if (r.statusCode >= 500) {
+          throw ApiException('The feed did not answer (${r.statusCode}).');
+        }
+        res = r;
+        break;
+      } catch (e) {
+        error = e;
+      }
+    }
+    if (res == null) throw error ?? ApiException('The feed did not answer.');
     if (res.statusCode == 404 || res.statusCode == 410) {
       _cache[url] = _Cached(DateTime.now(), null);
       return null;
     }
     if (res.statusCode != 200) {
-      throw ApiException('The scores feed did not answer (${res.statusCode}).');
+      throw ApiException('The feed did not answer (${res.statusCode}).');
     }
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     _cache[url] = _Cached(DateTime.now(), data);
+    unawaited(_disk.write(url, res.body));
     return data;
   }
 
-  static String _ymd(DateTime d) =>
-      '${d.year.toString().padLeft(4, '0')}'
-      '${d.month.toString().padLeft(2, '0')}'
-      '${d.day.toString().padLeft(2, '0')}';
+  /// The last answer we have for this address, however old (memory, then
+  /// phone storage). Null if we never saw it.
+  Future<Map<String, dynamic>?> _stale(String url) async {
+    final hit = _cache[url];
+    if (hit != null && hit.data != null) return hit.data as Map<String, dynamic>;
+    final body = await _disk.read(url);
+    if (body == null) return null;
+    try {
+      final d = jsonDecode(body);
+      if (d is Map<String, dynamic>) {
+        // Dated long ago, so the next real request still goes to the network.
+        _cache[url] = _Cached(DateTime.fromMillisecondsSinceEpoch(0), d);
+        return d;
+      }
+    } catch (_) {}
+    return null;
+  }
 
   /// ESPN league code -> display name, filled in as leagues are met.
   final Map<String, String> leagueNames = {
@@ -118,22 +169,15 @@ class ApiClient {
     return code;
   }
 
-  /// Every match on one day, from all competitions.
-  Future<List<MatchItem>> fixturesByDate(DateTime date,
-      {bool forceRefresh = false}) async {
-    final Map<String, dynamic>? json;
-    try {
-      json = await _get(
-        '$espnSite/all/scoreboard?dates=${_ymd(date)}',
-        ttl: forceRefresh ? Duration.zero : const Duration(seconds: 30),
-      );
-    } on ApiException {
-      rethrow;
-    } catch (_) {
-      throw ApiException(
-          'Could not reach the scores feed. Check your connection and try again.');
-    }
-    if (json == null) return [];
+  static String _ymd(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}'
+      '${d.month.toString().padLeft(2, '0')}'
+      '${d.day.toString().padLeft(2, '0')}';
+
+  static String _fixturesUrl(DateTime date) =>
+      '$espnSite/all/scoreboard?dates=${_ymd(date)}';
+
+  List<MatchItem> _parseFixtures(Map<String, dynamic> json) {
     // The "all" feed lists its competitions at the top; events point to them.
     final index = <String, Map<String, dynamic>>{};
     for (final l in (json['leagues'] as List?) ?? const []) {
@@ -147,9 +191,57 @@ class ApiClient {
       final map = e as Map<String, dynamic>;
       items.add(MatchItem.fromEspn(map, _leagueCodeFor(map, index)));
     }
-    await resolveLeagueNames(items.map((m) => m.leagueCode).toSet());
     items.sort((a, b) => a.kickoff.compareTo(b.kickoff));
     return items;
+  }
+
+  /// Saved matches for a day, shown instantly while fresh ones load.
+  Future<List<MatchItem>?> cachedFixtures(DateTime date) async {
+    final json = await _stale(_fixturesUrl(date));
+    if (json == null) return null;
+    try {
+      return _parseFixtures(json);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Every match on one day, from all competitions.
+  Future<List<MatchItem>> fixturesByDate(DateTime date,
+      {bool forceRefresh = false}) async {
+    final Map<String, dynamic>? json;
+    try {
+      json = await _get(
+        _fixturesUrl(date),
+        ttl: forceRefresh ? Duration.zero : const Duration(seconds: 30),
+      );
+    } catch (_) {
+      throw ApiException(
+          'Could not reach the scores feed. Check your connection and try again.');
+    }
+    if (json == null) return [];
+    final items = _parseFixtures(json);
+    await resolveLeagueNames(items.map((m) => m.leagueCode).toSet());
+    _saveNames();
+    return items;
+  }
+
+  static List<Highlight> _parseHighlights(Map<String, dynamic>? json) {
+    final list = <Highlight>[];
+    for (final e in (json?['items'] as List?) ?? const []) {
+      if (e is Map<String, dynamic>) {
+        final h = Highlight.fromJson(e);
+        if (h != null) list.add(h);
+      }
+    }
+    list.sort((a, b) => b.date.compareTo(a.date));
+    return list;
+  }
+
+  Future<List<Highlight>?> cachedHighlights() async {
+    if (highlightsFeedUrl.isEmpty) return null;
+    final json = await _stale(highlightsFeedUrl);
+    return json == null ? null : _parseHighlights(json);
   }
 
   /// Latest football highlights, newest first.
@@ -165,39 +257,45 @@ class ApiClient {
       throw ApiException(
           'Could not load highlights. Check your connection and try again.');
     }
-    final list = <Highlight>[];
-    for (final e in (json?['items'] as List?) ?? const []) {
-      if (e is Map<String, dynamic>) {
-        final h = Highlight.fromJson(e);
-        if (h != null) list.add(h);
-      }
+    return _parseHighlights(json);
+  }
+
+  List<String> _summaryUrls(String eventId, String leagueCode) => [
+        if (leagueCode.isNotEmpty)
+          '$espnSite/$leagueCode/summary?event=$eventId',
+        '$espnSite/all/summary?event=$eventId',
+      ];
+
+  /// Saved match details, shown instantly while fresh ones load.
+  Future<Map<String, dynamic>?> cachedSummary(String eventId,
+      {String leagueCode = ''}) async {
+    for (final u in _summaryUrls(eventId, leagueCode)) {
+      final json = await _stale(u);
+      if (json != null) return json;
     }
-    list.sort((a, b) => b.date.compareTo(a.date));
-    return list;
+    return null;
   }
 
   /// Full match data (key events, lineups, stats). Tries the league's own
-  /// feed first, then the general one.
+  /// feed first, then the general one. These answers are big, so they get
+  /// more time on a slow connection.
   Future<Map<String, dynamic>?> summary(String eventId,
       {String leagueCode = '', bool force = false}) async {
     final ttl = force ? Duration.zero : const Duration(seconds: 20);
-    final urls = [
-      if (leagueCode.isNotEmpty)
-        '$espnSite/$leagueCode/summary?event=$eventId',
-      '$espnSite/all/summary?event=$eventId',
-    ];
     Object? lastError;
-    for (final u in urls) {
+    for (final u in _summaryUrls(eventId, leagueCode)) {
       try {
-        final json = await _get(u, ttl: ttl);
+        final json = await _get(u,
+            ttl: ttl, timeout: const Duration(seconds: 30), attempts: 2);
         if (json != null) return json;
       } catch (e) {
         lastError = e;
       }
     }
     if (lastError != null) {
-      throw ApiException(
-          'Could not load this match. Check your connection and try again.');
+      throw ApiException(lastError is TimeoutException
+          ? 'This match is taking too long to load. Your connection may be slow, please try again.'
+          : 'Could not load this match. Check your connection and try again.');
     }
     return null;
   }
@@ -205,11 +303,10 @@ class ApiClient {
   Future<List<StandingRow>> standings(LeagueInfo league) =>
       standingsByCode(league.code);
 
-  Future<List<StandingRow>> standingsByCode(String code) async {
-    final json = await _get('$espnV2/$code/standings',
-        ttl: const Duration(minutes: 10));
-    if (json == null) return [];
+  static String _standingsUrl(String code) => '$espnV2/$code/standings';
 
+  static List<StandingRow> _parseStandings(Map<String, dynamic>? json) {
+    if (json == null) return [];
     final rows = <StandingRow>[];
     void readEntries(Map<String, dynamic>? standings, String? group) {
       final entries = (standings?['entries'] as List?) ?? const [];
@@ -230,5 +327,22 @@ class ApiClient {
       }
     }
     return rows;
+  }
+
+  Future<List<StandingRow>?> cachedStandings(String code) async {
+    final json = await _stale(_standingsUrl(code));
+    if (json == null) return null;
+    try {
+      return _parseStandings(json);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<StandingRow>> standingsByCode(String code,
+      {bool force = false}) async {
+    final json = await _get(_standingsUrl(code),
+        ttl: force ? Duration.zero : const Duration(minutes: 10));
+    return _parseStandings(json);
   }
 }

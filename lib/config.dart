@@ -4,6 +4,32 @@ const String espnCore =
     'https://sports.core.api.espn.com/v2/sports/soccer/leagues';
 const String espnV2 = 'https://site.api.espn.com/apis/v2/sports/soccer';
 
+/// Shown on the Settings screen. Keep in step with `version:` in pubspec.yaml.
+const String appVersion = '1.0.0';
+
+/// Competitions offered first in "Choose competitions" (ESPN codes).
+const List<LeagueInfo> popularCompetitions = [
+  LeagueInfo('eng.1', 'Premier League', 'EPL'),
+  LeagueInfo('uefa.champions', 'Champions League', 'UCL'),
+  LeagueInfo('uefa.europa', 'Europa League', 'UEL'),
+  LeagueInfo('eng.2', 'Championship', 'ELC'),
+  LeagueInfo('esp.1', 'La Liga', 'LL'),
+  LeagueInfo('ita.1', 'Serie A', 'SA'),
+  LeagueInfo('ger.1', 'Bundesliga', 'BL'),
+  LeagueInfo('fra.1', 'Ligue 1', 'L1'),
+  LeagueInfo('nga.1', 'NPFL (Nigeria)', 'NPFL'),
+  LeagueInfo('eng.fa', 'FA Cup', 'FAC'),
+  LeagueInfo('caf.champions', 'CAF Champions League', 'CAF'),
+  LeagueInfo('caf.nations', 'Africa Cup of Nations', 'AFCON'),
+  LeagueInfo('uefa.europa.conf', 'Conference League', 'UECL'),
+  LeagueInfo('fifa.world', 'FIFA World Cup', 'WC'),
+  LeagueInfo('ned.1', 'Eredivisie', 'ERE'),
+  LeagueInfo('por.1', 'Primeira Liga', 'PPL'),
+  LeagueInfo('usa.1', 'MLS', 'MLS'),
+  LeagueInfo('esp.copa_del_rey', 'Copa del Rey', 'CDR'),
+  LeagueInfo('eng.league_cup', 'EFL Cup', 'EFL'),
+];
+
 /// Public highlights feed (updated by the grabit-feed GitHub Action).
 const String highlightsFeedUrl =
     'https://raw.githubusercontent.com/Kavotechhuboffical/grabit-feed/main/highlights.json';

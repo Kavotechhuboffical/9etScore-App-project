@@ -55,7 +55,8 @@ class SettingsStore extends ChangeNotifier {
 
   /// Should a match from this competition be shown?
   bool allows(String leagueCode) {
-    if (!picksOnly) return true;
+    // With no picks saved yet, show everything rather than a blank screen.
+    if (!picksOnly || picks.isEmpty) return true;
     return picks.contains(leagueCode);
   }
 
