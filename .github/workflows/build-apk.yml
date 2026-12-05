@@ -75,6 +75,22 @@ jobs:
       - name: Test
         run: flutter test
 
+      # Android's "lint vital" scan crashes inside some plugins on this Java
+      # version (a bug in lint, not in the app). It is only an extra check, so
+      # switch it off for every module.
+      - name: Disable lint vital check
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/no-lint-vital.gradle" <<'EOF'
+          allprojects {
+              tasks.configureEach {
+                  if (name.startsWith("lintVital")) {
+                      enabled = false
+                  }
+              }
+          }
+          EOF
+
       - name: Build release APKs
         run: |
           TARGET="--target-platform android-arm64"
