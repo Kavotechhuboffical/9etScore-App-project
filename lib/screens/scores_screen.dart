@@ -57,6 +57,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
   String? _error;
   bool _offline = false; // showing saved scores because the refresh failed
   int _req = 0;
+  int _autoRetries = 0;
   Timer? _timer;
 
   // Search
@@ -138,9 +139,18 @@ class _ScoresScreenState extends State<ScoresScreen> {
         _loading = false;
         _error = null;
         _offline = false;
+        _autoRetries = 0;
       });
     } catch (e) {
       if (!mounted || req != _req) return;
+      // Nothing to show yet: try again by itself a couple of times (slow
+      // networks often work on the second go) before showing an error.
+      if (_matches.isEmpty && !silent && _autoRetries < 2) {
+        _autoRetries++;
+        await Future.delayed(const Duration(seconds: 3));
+        if (!mounted || req != _req) return;
+        return _load(force: true);
+      }
       setState(() {
         _loading = false;
         if (_matches.isEmpty) {
@@ -159,6 +169,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
       _matches = [];
       _league = null;
       _offline = false;
+      _autoRetries = 0;
     });
     _load();
   }
