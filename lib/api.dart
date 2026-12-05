@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show SocketException;
 
 import 'package:http/http.dart' as http;
 
@@ -13,6 +14,12 @@ class ApiException implements Exception {
   ApiException(this.message);
   @override
   String toString() => message;
+}
+
+class _Reply {
+  final int status;
+  final String body;
+  _Reply(this.status, this.body);
 }
 
 class _Cached {
@@ -43,6 +50,42 @@ class ApiClient {
 
   void _saveNames() => unawaited(_disk.write(_namesKey, jsonEncode(leagueNames)));
 
+  /// Downloads one address. [idle] is how long we wait for the next piece of
+  /// data, not for the whole download, so a slow but steady connection still
+  /// finishes (the whole thing is capped at 3 minutes).
+  Future<_Reply> _fetch(String url, Duration idle) async {
+    final client = http.Client();
+    try {
+      final res =
+          await client.send(http.Request('GET', Uri.parse(url))).timeout(idle);
+      final bytes = <int>[];
+      final deadline = DateTime.now().add(const Duration(minutes: 3));
+      await for (final chunk in res.stream.timeout(idle)) {
+        bytes.addAll(chunk);
+        if (DateTime.now().isAfter(deadline)) {
+          throw TimeoutException('The download took too long.');
+        }
+      }
+      return _Reply(res.statusCode, utf8.decode(bytes, allowMalformed: true));
+    } finally {
+      client.close();
+    }
+  }
+
+  /// A plain-words reason for a failed download.
+  static String _explain(Object e, String what) {
+    if (e is TimeoutException) {
+      return 'The $what is slow to answer right now. Please try again in a moment.';
+    }
+    final s = '$e'.toLowerCase();
+    if (e is SocketException ||
+        s.contains('host lookup') ||
+        s.contains('unreachable')) {
+      return 'No internet connection. Check your data or Wi-Fi and try again.';
+    }
+    return 'Could not reach the $what. Check your connection and try again.';
+  }
+
   /// Returns decoded JSON, or null when the feed has nothing (404/410).
   /// Tries twice (a fresh connection the second time) before giving up.
   Future<Map<String, dynamic>?> _get(String url,
@@ -53,15 +96,14 @@ class ApiClient {
     if (hit != null && DateTime.now().difference(hit.at) < ttl) {
       return hit.data as Map<String, dynamic>?;
     }
-    http.Response? res;
+    _Reply? res;
     Object? error;
     for (var i = 0; i < attempts; i++) {
       try {
-        final r = await http
-            .get(Uri.parse(url))
-            .timeout(i == 0 ? timeout : timeout + const Duration(seconds: 15));
-        if (r.statusCode >= 500) {
-          throw ApiException('The feed did not answer (${r.statusCode}).');
+        final r = await _fetch(
+            url, i == 0 ? timeout : timeout + const Duration(seconds: 15));
+        if (r.status >= 500) {
+          throw ApiException('The feed did not answer (${r.status}).');
         }
         res = r;
         break;
@@ -70,12 +112,12 @@ class ApiClient {
       }
     }
     if (res == null) throw error ?? ApiException('The feed did not answer.');
-    if (res.statusCode == 404 || res.statusCode == 410) {
+    if (res.status == 404 || res.status == 410) {
       _cache[url] = _Cached(DateTime.now(), null);
       return null;
     }
-    if (res.statusCode != 200) {
-      throw ApiException('The feed did not answer (${res.statusCode}).');
+    if (res.status != 200) {
+      throw ApiException('The feed did not answer (${res.status}).');
     }
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     _cache[url] = _Cached(DateTime.now(), data);
@@ -215,9 +257,8 @@ class ApiClient {
         _fixturesUrl(date),
         ttl: forceRefresh ? Duration.zero : const Duration(seconds: 30),
       );
-    } catch (_) {
-      throw ApiException(
-          'Could not reach the scores feed. Check your connection and try again.');
+    } catch (e) {
+      throw ApiException(_explain(e, 'scores feed'));
     }
     if (json == null) return [];
     final items = _parseFixtures(json);
@@ -253,9 +294,8 @@ class ApiClient {
         highlightsFeedUrl,
         ttl: force ? Duration.zero : const Duration(minutes: 10),
       );
-    } catch (_) {
-      throw ApiException(
-          'Could not load highlights. Check your connection and try again.');
+    } catch (e) {
+      throw ApiException(_explain(e, 'highlights feed'));
     }
     return _parseHighlights(json);
   }
@@ -293,9 +333,7 @@ class ApiClient {
       }
     }
     if (lastError != null) {
-      throw ApiException(lastError is TimeoutException
-          ? 'This match is taking too long to load. Your connection may be slow, please try again.'
-          : 'Could not load this match. Check your connection and try again.');
+      throw ApiException(_explain(lastError, 'match feed'));
     }
     return null;
   }
