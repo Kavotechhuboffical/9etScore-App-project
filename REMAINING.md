@@ -53,6 +53,24 @@ Hand this file to Claude in a new chat together with this zip and say
    list (before, many matches landed under one "Football" group). UNVERIFIED against live
    ESPN data: if groups still say "Football", ask the owner for one raw event from
    https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard
+10. Step D done: Settings (lib/screens/settings_screen.dart) and Choose competitions
+   (lib/screens/competitions_screen.dart). All available / My picks, picks grid with search,
+   Select all, Clear, Save picks (saving turns My picks on), live refresh toggle, theme sheet,
+   version (appVersion in config.dart). Popular list = popularCompetitions in config.dart; other
+   competitions come from matches seen today and tomorrow. settings.allows() shows everything
+   while no picks are saved. Goal alerts row from the mock is NOT built (no notifications yet).
+11. Speed and size pass (after owner testing): disk cache (lib/disk_cache.dart, path_provider) with
+   stale-first loading in Scores, Highlights, match page and match Table tab (saved data shows at
+   once, fresh data loads quietly; "Showing saved scores" note if refresh fails). Skeleton
+   placeholders in lib/widgets/skeleton.dart. api._get retries once on a fresh connection, 5xx
+   counts as failure, match summary gets 30s/45s timeouts (big payload on slow networks was why
+   the match page could fail repeatedly). Fonts subset to Latin (2.0MB to 0.5MB). Workflow builds
+   with --obfuscate --split-debug-info and uploads symbols. Tables and Favorites screens still
+   use the old spinner (step E).
+12. Highlights now play IN the app: lib/screens/highlight_player_screen.dart (webview_flutter).
+   Loads each clip's player page (src of the feed's embed iframe, kept in Highlight.videos);
+   clip chips when an entry has several clips, full screen button (landscape + immersive),
+   open in browser button as a fallback. Links that leave scorebat.com open in the browser.
 
 ## REMAINING (do in this order, one per "next")
 A. (DONE, see 6 above) Scores screen rewrite (lib/screens/scores_screen.dart, widgets/match_tile.dart):
@@ -73,7 +91,7 @@ C. (DONE, see 8 above) Highlights screen: vertical PageView, one clip per page, 
    https://github.com/Kavotechhuboffical/grabit-feed.git - NOT readable by Claude;
    ask the owner for one sample entry and the file name. Until then leave
    highlightsFeedUrl empty and show a friendly "coming soon" state.
-D. Settings screen: Competitions segmented (All available / My picks) + "Choose
+D. (DONE, see 10 above) Settings screen: Competitions segmented (All available / My picks) + "Choose
    competitions" grid screen (search, Select all/Clear, star toggles, "Save
    picks"), live refresh switch, theme (system/light/dark), version. Do NOT show
    technical rows like "Scores data: ESPN" or "Highlights feed".
