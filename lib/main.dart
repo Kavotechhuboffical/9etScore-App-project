@@ -5,6 +5,7 @@ import 'screens/favorites_screen.dart';
 import 'screens/highlights_screen.dart';
 import 'screens/scores_screen.dart';
 import 'screens/settings_screen.dart';
+import 'screens/splash_screen.dart';
 import 'screens/tables_screen.dart';
 import 'services.dart';
 import 'theme.dart';
@@ -28,17 +29,34 @@ class _FulltimeAppState extends State<FulltimeApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    settings.addListener(_repaintAll);
   }
 
   @override
   void dispose() {
+    settings.removeListener(_repaintAll);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   // Follow the phone's light/dark switch while the app is open.
   @override
-  void didChangePlatformBrightness() => setState(() {});
+  void didChangePlatformBrightness() {
+    setState(() {});
+    _repaintAll();
+  }
+
+  /// The app colours are read from [C] while screens build, so after a theme
+  /// change every screen has to build again (their state is kept). Without
+  /// this, parts of the screen stay in the old theme.
+  void _repaintAll() {
+    void mark(Element e) {
+      e.markNeedsBuild();
+      e.visitChildren(mark);
+    }
+
+    WidgetsBinding.instance.rootElement?.visitChildren(mark);
+  }
 
   bool get _dark {
     switch (settings.themeMode) {
@@ -65,11 +83,41 @@ class _FulltimeAppState extends State<FulltimeApp> with WidgetsBindingObserver {
           theme: theme,
           darkTheme: theme,
           themeMode: dark ? ThemeMode.dark : ThemeMode.light,
-          home: const HomeShell(),
+          home: const _Root(),
         );
       },
     );
   }
+}
+
+/// Shows the splash for a moment (while today's scores load in the
+/// background), then the app.
+class _Root extends StatefulWidget {
+  const _Root();
+
+  @override
+  State<_Root> createState() => _RootState();
+}
+
+class _RootState extends State<_Root> {
+  bool _splashDone = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Start loading today's matches now, so Scores is ready when the splash ends.
+    final now = DateTime.now();
+    api
+        .fixturesByDate(DateTime(now.year, now.month, now.day))
+        .then<void>((_) {}, onError: (_) {});
+    Future<void>.delayed(const Duration(milliseconds: 1500), () {
+      if (mounted) setState(() => _splashDone = true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _splashDone ? const HomeShell() : const SplashScreen();
 }
 
 class HomeShell extends StatefulWidget {
@@ -82,36 +130,14 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
 
-  // Tables and Favorites still use their old layout until they are rebuilt,
-  // so they get a plain title here. Scores/Highlights/Settings own their top.
-  static const _titles = ['', 'Tables', '', 'Favorites', ''];
-
-  Widget _page(int i, Widget child) {
-    if (_titles[i].isEmpty) return child;
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Text(_titles[i],
-                style: const TextStyle(
-                    fontSize: 26, fontWeight: FontWeight.w800)),
-          ),
-        ),
-        Expanded(child: child),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      _page(0, const ScoresScreen()),
-      _page(1, const TablesScreen()),
-      _page(2, const HighlightsScreen()),
-      _page(3, const FavoritesScreen()),
-      _page(4, const SettingsScreen()),
+    final pages = const [
+      ScoresScreen(),
+      TablesScreen(),
+      HighlightsScreen(),
+      FavoritesScreen(),
+      SettingsScreen(),
     ];
     final dark = C.dark;
     return AnnotatedRegion<SystemUiOverlayStyle>(

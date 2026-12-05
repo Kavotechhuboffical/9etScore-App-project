@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show SocketException;
+import 'dart:io' show HttpClient, InternetAddress, Socket, SocketException;
 
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 
 import 'config.dart';
 import 'disk_cache.dart';
@@ -53,8 +54,25 @@ class ApiClient {
   /// Downloads one address. [idle] is how long we wait for the next piece of
   /// data, not for the whole download, so a slow but steady connection still
   /// finishes (the whole thing is capped at 3 minutes).
+  ///
+  /// Some networks fail to look up the feed's address ("Failed host lookup").
+  /// When that happens the address is looked up over HTTPS instead and the
+  /// download is retried directly.
   Future<_Reply> _fetch(String url, Duration idle) async {
-    final client = http.Client();
+    try {
+      return await _fetchWith(http.Client(), url, idle);
+    } catch (e) {
+      if (!'$e'.toLowerCase().contains('host lookup')) rethrow;
+      final ip = await _resolveOverHttps(Uri.parse(url).host);
+      if (ip == null) rethrow;
+      final io = HttpClient()
+        ..connectionFactory = (uri, proxyHost, proxyPort) =>
+            Socket.startConnect(InternetAddress(ip), uri.port);
+      return await _fetchWith(IOClient(io), url, idle);
+    }
+  }
+
+  Future<_Reply> _fetchWith(http.Client client, String url, Duration idle) async {
     try {
       final res =
           await client.send(http.Request('GET', Uri.parse(url))).timeout(idle);
@@ -70,6 +88,44 @@ class ApiClient {
     } finally {
       client.close();
     }
+  }
+
+  final Map<String, _Cached> _dns = {};
+
+  /// Looks a host name up through Cloudflare, then Google (by their fixed
+  /// addresses, so no lookup is needed to reach them).
+  Future<String?> _resolveOverHttps(String host) async {
+    final hit = _dns[host];
+    if (hit != null &&
+        DateTime.now().difference(hit.at) < const Duration(minutes: 10)) {
+      return hit.data as String;
+    }
+    for (final base in const [
+      'https://1.1.1.1/dns-query',
+      'https://8.8.8.8/resolve',
+    ]) {
+      final client = http.Client();
+      try {
+        final r = await client.get(
+          Uri.parse('$base?name=$host&type=A'),
+          headers: const {'accept': 'application/dns-json'},
+        ).timeout(const Duration(seconds: 8));
+        if (r.statusCode != 200) continue;
+        final json = jsonDecode(r.body) as Map<String, dynamic>;
+        for (final a in (json['Answer'] as List?) ?? const []) {
+          if (a is Map && a['type'] == 1 && '${a['data']}'.isNotEmpty) {
+            final ip = '${a['data']}';
+            _dns[host] = _Cached(DateTime.now(), ip);
+            return ip;
+          }
+        }
+      } catch (_) {
+        // Try the next resolver.
+      } finally {
+        client.close();
+      }
+    }
+    return null;
   }
 
   /// A plain-words reason for a failed download.
@@ -379,8 +435,13 @@ class ApiClient {
 
   Future<List<StandingRow>> standingsByCode(String code,
       {bool force = false}) async {
-    final json = await _get(_standingsUrl(code),
-        ttl: force ? Duration.zero : const Duration(minutes: 10));
+    final Map<String, dynamic>? json;
+    try {
+      json = await _get(_standingsUrl(code),
+          ttl: force ? Duration.zero : const Duration(minutes: 10));
+    } catch (e) {
+      throw ApiException(_explain(e, 'table feed'));
+    }
     return _parseStandings(json);
   }
 }
