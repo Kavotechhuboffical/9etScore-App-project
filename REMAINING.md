@@ -31,8 +31,14 @@ Hand this file to Claude in a new chat together with this zip and say
    in config.dart reads the league code from event links, leagueName() and
    resolveLeagueNames() fetch competition names.
 
+6. Step A done: Scores screen rewritten (lib/screens/scores_screen.dart,
+   lib/widgets/match_tile.dart). Status pills, 7-day strip, league chips, grouped
+   matches, 30s auto refresh, draggable search button (fx/fy saved in settings.fabPos),
+   search (recents, playing today, competitions, Teams and Matches results).
+   MatchTile has an `onTap` hook that step B wires to the match detail screen.
+
 ## REMAINING (do in this order, one per "next")
-A. Scores screen rewrite (lib/screens/scores_screen.dart, widgets/match_tile.dart):
+A. (DONE, see 6 above) Scores screen rewrite (lib/screens/scores_screen.dart, widgets/match_tile.dart):
    header "Scores" with All/Live/FT/HT pills on the right (default All); date
    strip; league chips built from the matches of the day (respect settings.allows);
    matches grouped by league; pull to refresh; auto refresh every ~30s when
