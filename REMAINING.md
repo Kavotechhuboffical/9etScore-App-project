@@ -71,6 +71,9 @@ Hand this file to Claude in a new chat together with this zip and say
    Loads each clip's player page (src of the feed's embed iframe, kept in Highlight.videos);
    clip chips when an entry has several clips, full screen button (landscape + immersive),
    open in browser button as a fallback. Links that leave scorebat.com open in the browser.
+13. Build fix: Android lint ("lintVitalAnalyzeRelease") crashed inside webview_flutter_android on JDK 17
+   (NoSuchMethodError List.removeLast). Workflow now writes a Gradle init script that disables
+   lintVital tasks. Do not remove it unless the workflow moves to JDK 21.
 
 ## REMAINING (do in this order, one per "next")
 A. (DONE, see 6 above) Scores screen rewrite (lib/screens/scores_screen.dart, widgets/match_tile.dart):
