@@ -1,0 +1,327 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../match_detail.dart';
+import '../models.dart';
+import '../services.dart';
+import '../theme.dart';
+import '../widgets/match_tabs.dart';
+import '../widgets/match_tile.dart';
+
+const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const _months = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/// Match page: score header and four tabs (Summary, Lineups, Table, Stats).
+class MatchScreen extends StatefulWidget {
+  final MatchItem match;
+  const MatchScreen(this.match, {super.key});
+
+  @override
+  State<MatchScreen> createState() => _MatchScreenState();
+}
+
+class _MatchScreenState extends State<MatchScreen> {
+  static const _tabs = ['Summary', 'Lineups', 'Table', 'Stats'];
+
+  late MatchItem _m;
+  MatchDetail? _detail;
+  bool _loading = true;
+  String? _error;
+  int _tab = 0;
+  int _req = 0;
+  Timer? _timer;
+  Future<List<StandingRow>>? _table;
+
+  @override
+  void initState() {
+    super.initState();
+    _m = widget.match;
+    _load();
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted && _m.isLive && settings.liveRefresh) {
+        _load(force: true, silent: true);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load({bool force = false, bool silent = false}) async {
+    final req = ++_req;
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+    try {
+      final json = await api.summary(widget.match.id,
+          leagueCode: widget.match.leagueCode, force: force);
+      if (!mounted || req != _req) return;
+      if (json == null) {
+        setState(() {
+          _loading = false;
+          if (_detail == null) {
+            _error = 'No details for this match yet. Please check back later.';
+          }
+        });
+        return;
+      }
+      final d = MatchDetail.fromEspn(json, widget.match);
+      setState(() {
+        _detail = d;
+        _m = d.match;
+        _loading = false;
+        _error = null;
+      });
+    } catch (e) {
+      if (!mounted || req != _req) return;
+      setState(() {
+        _loading = false;
+        if (!silent && _detail == null) _error = '$e';
+      });
+    }
+  }
+
+  String get _dateText {
+    final k = _m.kickoff;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(k.year, k.month, k.day);
+    if (day == today) return 'Today';
+    return '${_weekdays[k.weekday - 1]} ${k.day} ${_months[k.month - 1]}';
+  }
+
+  String get _statusText {
+    if (_m.isHalfTime) return 'HALF TIME';
+    if (_m.isLive) return _m.statusLabel;
+    if (_m.isFinished) {
+      final s = _m.statusLabel;
+      return s == 'FT' ? 'FULL TIME' : s.toUpperCase();
+    }
+    return _dateText.toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlayStyle(dark: C.dark),
+      child: Scaffold(
+        backgroundColor: C.bg,
+        body: SafeArea(
+          child: Column(
+            children: [
+              _topBar(),
+              _scoreHeader(),
+              _tabBar(),
+              Expanded(child: _body()),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _topBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Back',
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: Icon(Icons.arrow_back, color: C.ink),
+          ),
+          Expanded(
+            child: Column(
+              children: [
+                Text(api.leagueName(_m.leagueCode),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: C.ink)),
+                Text(_dateText,
+                    style: TextStyle(fontSize: 12, color: C.muted)),
+              ],
+            ),
+          ),
+          ListenableBuilder(
+            listenable: favorites,
+            builder: (context, _) {
+              final any = favorites.isFavorite(_m.home.id) ||
+                  favorites.isFavorite(_m.away.id);
+              return IconButton(
+                tooltip: 'Follow teams',
+                onPressed: () => showFollowSheet(context, _m),
+                icon: Icon(any ? Icons.star : Icons.star_border,
+                    color: any ? C.gold : C.ink),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _scoreHeader() {
+    final d = _detail;
+    final started = !_m.notStarted;
+    final big = started ? '${_m.homeScore ?? 0} - ${_m.awayScore ?? 0}' : _m.statusLabel;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: _teamColumn(_m.home, C.primary, d?.scorersFor(_m.home.id)),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
+            child: Column(
+              children: [
+                Text(big,
+                    style: TextStyle(
+                      fontSize: big.length > 6 ? 22 : 38,
+                      fontWeight: FontWeight.w700,
+                      height: 1.1,
+                      color: C.ink,
+                    )),
+                const SizedBox(height: 4),
+                Text(_statusText,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 1.2,
+                      color: _m.isLive && !_m.isHalfTime ? C.danger : C.muted,
+                    )),
+              ],
+            ),
+          ),
+          Expanded(
+            child: _teamColumn(_m.away, C.gold, d?.scorersFor(_m.away.id)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _teamColumn(Team t, Color ring, List<String>? scorers) {
+    return Column(
+      children: [
+        Container(
+          width: 52,
+          height: 52,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: C.surface,
+            border: Border.all(color: ring, width: 2),
+          ),
+          child: TeamLogo(t.logo, size: 30),
+        ),
+        const SizedBox(height: 8),
+        Text(t.name,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                fontSize: 14, fontWeight: FontWeight.w600, color: C.ink)),
+        if (scorers != null)
+          for (final s in scorers.take(5))
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(s,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12, color: C.muted)),
+            ),
+      ],
+    );
+  }
+
+  Widget _tabBar() {
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: C.border)),
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < _tabs.length; i++)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() {
+                  _tab = i;
+                  if (i == 2) _table ??= api.standingsByCode(_m.leagueCode);
+                }),
+                child: Container(
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(
+                        color: _tab == i ? C.primary : Colors.transparent,
+                        width: 2,
+                      ),
+                    ),
+                  ),
+                  child: Text(_tabs[i],
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: _tab == i ? C.primary : C.muted,
+                      )),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _body() {
+    // The table has its own feed, so it works even without match details.
+    if (_tab == 2) {
+      return RefreshIndicator(
+        onRefresh: () async {
+          setState(() => _table = api.standingsByCode(_m.leagueCode));
+        },
+        child: TableTab(
+          match: _m,
+          future: _table,
+          onRetry: () =>
+              setState(() => _table = api.standingsByCode(_m.leagueCode)),
+        ),
+      );
+    }
+    final d = _detail;
+    if (d == null) {
+      if (_loading) return const Center(child: CircularProgressIndicator());
+      return ErrorView(_error ?? 'Could not load this match.',
+          onRetry: () => _load(force: true));
+    }
+    final Widget tab;
+    switch (_tab) {
+      case 1:
+        tab = LineupsTab(match: _m, detail: d);
+      case 3:
+        tab = StatsTab(match: _m, detail: d);
+      default:
+        tab = SummaryTab(match: _m, detail: d);
+    }
+    return RefreshIndicator(
+      onRefresh: () => _load(force: true),
+      child: tab,
+    );
+  }
+}
