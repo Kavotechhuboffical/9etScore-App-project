@@ -79,12 +79,18 @@ jobs:
         run: |
           TARGET="--target-platform android-arm64"
           if [ "${{ inputs.all_abis }}" = "true" ]; then TARGET=""; fi
-          flutter build apk --release --split-per-abi $TARGET --build-number=${{ github.run_number }}
+          flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/symbols $TARGET --build-number=${{ github.run_number }}
 
       - uses: actions/upload-artifact@v6
         with:
           name: fulltime-apk
           path: build/app/outputs/flutter-apk/*.apk
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: fulltime-symbols
+          path: build/symbols
           retention-days: 14
 
       - name: Publish to Releases (easy download on your phone)
