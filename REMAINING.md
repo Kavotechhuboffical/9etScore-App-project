@@ -74,6 +74,10 @@ Hand this file to Claude in a new chat together with this zip and say
 13. Build fix: Android lint ("lintVitalAnalyzeRelease") crashed inside webview_flutter_android on JDK 17
    (NoSuchMethodError List.removeLast). Workflow now writes a Gradle init script that disables
    lintVital tasks. Do not remove it unless the workflow moves to JDK 21.
+14. Slow network fix: api._fetch streams the download with an IDLE timeout (wait for the next
+   data, not the whole answer; 3 min cap) so slow-but-steady connections finish. Failure messages
+   now say why (slow / no internet). Scores retries by itself twice (3s apart) before showing
+   the error.
 
 ## REMAINING (do in this order, one per "next")
 A. (DONE, see 6 above) Scores screen rewrite (lib/screens/scores_screen.dart, widgets/match_tile.dart):
