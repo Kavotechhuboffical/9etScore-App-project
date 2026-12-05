@@ -4,6 +4,7 @@ import '../match_detail.dart';
 import '../models.dart';
 import '../theme.dart';
 import 'match_tile.dart';
+import 'skeleton.dart';
 
 Color get _homeColor => C.primary;
 Color get _awayColor => C.gold;
@@ -500,48 +501,43 @@ class _PitchPainter extends CustomPainter {
 
 class TableTab extends StatelessWidget {
   final MatchItem match;
-  final Future<List<StandingRow>>? future;
+
+  /// null while still loading.
+  final List<StandingRow>? rows;
+  final String? error;
   final VoidCallback onRetry;
   const TableTab(
       {super.key,
       required this.match,
-      required this.future,
+      required this.rows,
+      required this.error,
       required this.onRetry});
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<StandingRow>>(
-      future: future,
-      builder: (context, snap) {
-        if (snap.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snap.hasError) {
-          return ErrorView(
-              'Could not load the table. Check your connection and try again.',
-              onRetry: onRetry);
-        }
-        var rows = snap.data ?? const <StandingRow>[];
-        if (rows.isEmpty) {
-          return ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            children: [_emptyNote('The table is not available for this competition.')],
-          );
-        }
-        // Cup groups: keep only the group(s) of these two teams.
-        if (rows.any((r) => r.group != null)) {
-          final groups = rows
-              .where((r) =>
-                  r.team.id == match.home.id || r.team.id == match.away.id)
-              .map((r) => r.group)
-              .toSet();
-          if (groups.isNotEmpty) {
-            rows = rows.where((r) => groups.contains(r.group)).toList();
-          }
-        }
-        return _table(rows);
-      },
-    );
+    final data = rows;
+    if (data == null) {
+      if (error != null) return ErrorView(error!, onRetry: onRetry);
+      return const TableSkeleton();
+    }
+    if (data.isEmpty) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [_emptyNote('The table is not available for this competition.')],
+      );
+    }
+    var list = data;
+    // Cup groups: keep only the group(s) of these two teams.
+    if (list.any((r) => r.group != null)) {
+      final groups = list
+          .where((r) => r.team.id == match.home.id || r.team.id == match.away.id)
+          .map((r) => r.group)
+          .toSet();
+      if (groups.isNotEmpty) {
+        list = list.where((r) => groups.contains(r.group)).toList();
+      }
+    }
+    return _table(list);
   }
 
   Color _zone(StandingRow r) {
