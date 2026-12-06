@@ -103,6 +103,13 @@ Hand this file to Claude in a new chat together with this zip and say
    asks relayBase (config.dart) first (12 s, one try), then ESPN directly (and the DNS-over-HTTPS
    fallback); relay is skipped for 2 minutes after a failure. Relay non-JSON replies count as failure.
    Error messages no longer blame the user's connection (owner asked for this).
+20. Owner rules (from his other account, do not undo): (a) one friendly error text for every load
+   failure, config.dart busyMessage ("System error. Our server seems to be busy with heavy traffic.
+   Please check your internet connection and try again in a few minutes."); (b) never show technical
+   or internal wording to users, so the "Showing saved scores" note is gone and the ad placeholder
+   has no sizes; (c) on any day except today the Live and HT pills are hidden (only All and FT);
+   (d) match details have a Form tab (last 5 results per team from boxscore.form, W/D/L badges, own
+   design). Tabs are now Summary, Lineups, Form, Table, Stats.
 
 ## REMAINING (do in this order, one per "next")
 A. (DONE, see 6 above) Scores screen rewrite (lib/screens/scores_screen.dart, widgets/match_tile.dart):
