@@ -210,3 +210,32 @@ class HighlightsSkeleton extends StatelessWidget {
     );
   }
 }
+
+/// Placeholder rows while search results load (crest and a name).
+class SearchRowsSkeleton extends StatelessWidget {
+  final int rows;
+  const SearchRowsSkeleton({super.key, this.rows = 4});
+
+  @override
+  Widget build(BuildContext context) {
+    return Pulse(
+      child: Column(
+        children: [
+          for (var i = 0; i < rows; i++)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  _circle(28),
+                  const SizedBox(width: 12),
+                  Expanded(child: bone(height: 14)),
+                  const SizedBox(width: 60),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
