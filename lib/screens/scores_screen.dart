@@ -430,18 +430,18 @@ class _ScoresScreenState extends State<ScoresScreen> {
     if (_day.isAfter(today)) return const SizedBox(height: 4);
     final isToday = _day == today;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
       child: Row(
         children: [
           _pill('All', _Status.all),
           if (isToday) ...[
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             _pill('Live', _Status.live, dot: true),
           ],
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
           _pill('FT', _Status.ft),
           if (isToday) ...[
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             _pill('HT', _Status.ht),
           ],
         ],
@@ -449,41 +449,45 @@ class _ScoresScreenState extends State<ScoresScreen> {
     );
   }
 
+  /// Thin rectangular status tag, tight around its text (small corners, no
+  /// capsule). The tap area is larger than the tag so it stays easy to hit.
   Widget _pill(String label, _Status s, {bool dot = false}) {
     final on = _status == s;
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: () => setState(() => _status = s),
-      child: Container(
-        height: 38,
-        constraints: const BoxConstraints(minWidth: 44),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: on ? C.primary : Colors.transparent,
-          borderRadius: BorderRadius.circular(19),
-          border: Border.all(color: on ? C.primary : C.border),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (dot) ...[
-              Container(
-                width: 7,
-                height: 7,
-                decoration: BoxDecoration(
-                  color: on ? C.onPrimary : C.danger,
-                  shape: BoxShape.circle,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: on ? C.primary : Colors.transparent,
+            borderRadius: BorderRadius.circular(3),
+            border: Border.all(color: on ? C.primary : C.border, width: 1),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (dot) ...[
+                Container(
+                  width: 5,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: on ? C.onPrimary : C.danger,
+                    shape: BoxShape.circle,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 5),
+                const SizedBox(width: 4),
+              ],
+              Text(label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.2,
+                    fontWeight: FontWeight.w600,
+                    color: on ? C.onPrimary : C.ink,
+                  )),
             ],
-            Text(label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: on ? C.onPrimary : C.ink,
-                )),
-          ],
+          ),
         ),
       ),
     );
