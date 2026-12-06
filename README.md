@@ -101,17 +101,21 @@ line to `REMAINING.md` ("DONE" list). Do the steps in order unless told otherwis
 - [x] "My teams" section pinned at the top of Scores (followed teams first)
 - [x] Loading skeletons everywhere (Scores, match page, Tables, Favorites,
       Highlights, search); no plain spinners left
+- [x] Live score animations (tile flashes gold and the score pops when a goal
+      goes in; the live minute pulses; both off when the phone asks for
+      reduced motion)
+- [x] Team pages (tap a crest: next matches, recent results, last five form,
+      league position)
+- [x] Share a match as a score card image (share icon on the match page)
+- [x] Home-screen widget (Android): My teams / live / coming up, 3 lines,
+      tap opens the app (needs the app to have been opened to refresh it)
 
 **Next steps**
-1. [ ] Live score animations (goal flash on the tile, pulsing live minute)
-2. [ ] Team pages (tap a crest: next fixtures, recent results, league position)
-3. [ ] Share a match as a clean score card image (WhatsApp friendly)
-4. [ ] Home-screen widget (live scores or followed teams' next match)
-5. [ ] Goal alerts for followed teams (push notifications; needs a small server
+1. [ ] Goal alerts for followed teams (push notifications; needs a small server
        or feed to send them, so it is its own project)
-6. [ ] Optional Odds tab from the Kambi feed (`feeds/odds.html` already works).
+2. [ ] Optional Odds tab from the Kambi feed (`feeds/odds.html` already works).
        Check legal and app-store rules for your audience first
-7. [ ] Settings polish: language option, theme preview
+3. [ ] Settings polish: language option, theme preview
 
 **Always**
 - Keep the app calm: no technical wording on screen, one friendly error text

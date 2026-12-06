@@ -160,3 +160,43 @@ G. Final review pass by reading all code carefully (no compiler available).
 24. Skeletons (roadmap step 1): Tables, Favorites, Highlights, match page and Scores already had skeleton
    placeholders; the last two plain spinners (search "Playing today" and search results) now use
    SearchRowsSkeleton (lib/widgets/skeleton.dart). No CircularProgressIndicator is left in lib/.
+25. Live score animations (roadmap step 1): MatchTile (lib/widgets/match_tile.dart) is now stateful. When a
+   refresh brings a higher score for a live match that is already on screen, the tile flashes gold for
+   about 2 s and the scoring side's number pops. The live minute pulses (not at HT). Both are skipped when
+   the phone has reduced motion on. Tiles in Scores have ValueKeys (m-ID, mine-ID) so each keeps its own
+   animation state. goalsOf() is a small helper with a test (test/match_tile_test.dart). Not compiled
+   here; UNVERIFIED on device.
+26. Team pages (roadmap step 1): tap a crest on a match tile, in the match page header, or on a search team
+   result to open lib/screens/team_screen.dart (openTeam(context, team, leagueCode); ignored when the
+   competition is unknown). Header: crest, name, competition, league position chip (from the existing
+   standings feed, left out if the team is not in it), last-five W/D/L badges. Then Next matches (5) and
+   Recent results (8) as normal MatchTiles (teamLinks: false there), follow star top right, stale-first
+   with skeleton, pull to refresh. Data: lib/team_data.dart parses ESPN's team schedule feed
+   (espnSite/{league}/teams/{id}/schedule, via the same relay path, no worker change needed; scores can be
+   {value, displayValue} objects). api.teamSchedule / cachedTeamSchedule. Tests: test/team_data_test.dart.
+   UNVERIFIED against live ESPN data: if a team page says "not available", send one raw response of that
+   schedule URL. Favorites chips do not open team pages (no competition saved for followed teams).
+27. Share a match (roadmap step 1): share icon in the match page top bar opens a preview dialog with the
+   score card (lib/widgets/share_card.dart: fixed brand colours, crests on white circles, score or kickoff
+   time, status pill, scorers if known, "Live scores on Fulltime" footer) and a Share button. The card is
+   captured with RepaintBoundary.toImage (3x), saved as a PNG in the temp folder and handed to the phone's
+   share sheet with share_plus (new dependency ^10.1.0, uses Share.shareXFiles; no manifest change
+   needed). The share sheet is the system's, opened only when the user taps Share (does not break rule 16).
+   Failure shows a SnackBar "Could not share right now. Try again." shareText() has tests
+   (test/share_card_test.dart). Not compiled here; UNVERIFIED on device. If `flutter pub get` complains
+   about share_plus, relax or bump the version in pubspec.yaml.
+28. Home-screen widget (roadmap step 1), Android only. Flutter side: lib/widget_sync.dart builds up to 3
+   lines (buildWidgetLines: followed teams' live, then next, then today's results; with no followed teams,
+   live matches everywhere, then next kick-offs) and saves them with home_widget (hw_title, hw_line1-3,
+   hw_empty), then updateWidget(androidName: 'FulltimeWidgetProvider'). syncHomeWidget() is throttled
+   to once per 2 min, fetches today + 2 days, never throws; called at app start (main.dart _Root), after
+   each successful Scores load, and when favourites change. Native side lives in tool/android_widget/
+   (Kotlin provider extending HomeWidgetProvider, layout, background, appwidget info) and is copied into
+   the CI-generated android/ by tool/setup_widget.py (also registers the receiver in the manifest, finds
+   the package from MainActivity). Workflow has a new step "Add the home-screen widget" before signing.
+   The widget only shows what the app last saved: it does NOT fetch by itself, so it can be stale until
+   the app is opened (no background fetching yet; would need WorkManager). New dependency home_widget
+   ^0.7.0. Tests: test/widget_sync_test.dart. Not compiled here; UNVERIFIED on device. If the build fails on
+   FulltimeWidgetProvider.kt (e.g. HomeWidgetProvider signature), check the home_widget version's README.
+29. Match page header: removed the scorers list under the team names (owner: key events already show who
+   scored and how). The share card still lists scorers.
