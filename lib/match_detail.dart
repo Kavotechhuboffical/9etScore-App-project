@@ -173,6 +173,30 @@ class FormGame {
   }
 }
 
+/// An earlier meeting of the two teams (for "Last meetings" on the Form tab).
+class PastMeeting {
+  final DateTime? date;
+  final String homeName;
+  final String awayName;
+  final int? homeScore;
+  final int? awayScore;
+
+  /// 1 = the home side of THIS fixture won it, 0 = draw, -1 = the away side
+  /// of this fixture won it, null = not known.
+  final int? outcome;
+  const PastMeeting({
+    required this.date,
+    required this.homeName,
+    required this.awayName,
+    required this.homeScore,
+    required this.awayScore,
+    required this.outcome,
+  });
+
+  String get scoreText =>
+      homeScore == null || awayScore == null ? '-' : '$homeScore - $awayScore';
+}
+
 class MatchDetail {
   /// The match, refreshed from the summary feed (score, status).
   final MatchItem match;
@@ -183,6 +207,7 @@ class MatchDetail {
   final Map<String, String> awayStats;
   final List<FormGame> homeForm;
   final List<FormGame> awayForm;
+  final List<PastMeeting> meetings;
 
   const MatchDetail({
     required this.match,
@@ -193,6 +218,7 @@ class MatchDetail {
     required this.awayStats,
     this.homeForm = const [],
     this.awayForm = const [],
+    this.meetings = const [],
   });
 
   bool get hasLineups =>
@@ -202,6 +228,15 @@ class MatchDetail {
   bool get hasStats => homeStats.isNotEmpty || awayStats.isNotEmpty;
 
   bool get hasForm => homeForm.isNotEmpty || awayForm.isNotEmpty;
+
+  bool get hasMeetings => meetings.isNotEmpty;
+
+  /// The Form tab has something to show (form, last meetings, or both).
+  bool get hasFormTab => hasForm || hasMeetings;
+
+  int get homeWins => meetings.where((m) => m.outcome == 1).length;
+  int get awayWins => meetings.where((m) => m.outcome == -1).length;
+  int get draws => meetings.where((m) => m.outcome == 0).length;
 
   static Lineup? _lineup(Map<String, dynamic> r) {
     final players = <LineupPlayer>[];
@@ -224,6 +259,81 @@ class MatchDetail {
     final formation = f is String ? f : '';
     if (starters.isEmpty && players.isEmpty) return null;
     return Lineup(formation, starters, players);
+  }
+
+  /// Earlier meetings of these two teams, newest first (at most 5).
+  static List<PastMeeting> _meetingsFor(
+      Map<String, dynamic> json, MatchItem fallback) {
+    for (final entry in _l(json['headToHeadGames'])) {
+      final em = _m(entry);
+      final entryTeam = _m(em['team']);
+      final entryId = '${entryTeam['id'] ?? ''}';
+      final out = <PastMeeting>[];
+      for (final ev in _l(em['events'])) {
+        final e = _m(ev);
+        final opp = _m(e['opponent']);
+        final oppId = '${opp['id'] ?? ''}';
+        final oppName = '${opp['displayName'] ?? opp['name'] ?? ''}';
+        // The entry's own team (when ESPN names none, it is the home side).
+        final teamId = entryId.isEmpty ? fallback.home.id : entryId;
+        final teamName = teamId == fallback.home.id
+            ? fallback.home.name
+            : teamId == fallback.away.id
+                ? fallback.away.name
+                : '${entryTeam['displayName'] ?? ''}';
+        final teamAway = '${e['atVs'] ?? ''}'.trim() == '@';
+        final homeName = teamAway ? oppName : teamName;
+        final awayName = teamAway ? teamName : oppName;
+        if (homeName.isEmpty || awayName.isEmpty) continue;
+        final homeId = teamAway ? oppId : teamId;
+        final awayId = teamAway ? teamId : oppId;
+
+        int? homeGoals = int.tryParse('${e['homeTeamScore'] ?? ''}');
+        int? awayGoals = int.tryParse('${e['awayTeamScore'] ?? ''}');
+        if (homeGoals == null || awayGoals == null) {
+          final m =
+              RegExp(r'(\d+)\s*-\s*(\d+)').firstMatch('${e['score'] ?? ''}');
+          if (m != null) {
+            homeGoals = int.tryParse(m.group(1) ?? '');
+            awayGoals = int.tryParse(m.group(2) ?? '');
+          }
+        }
+        int? outcome;
+        if (homeGoals != null && awayGoals != null) {
+          if (homeGoals == awayGoals) {
+            outcome = 0;
+          } else {
+            final homeWon = homeGoals > awayGoals;
+            final winnerId = homeWon ? homeId : awayId;
+            final winnerName = homeWon ? homeName : awayName;
+            if (winnerId == fallback.home.id ||
+                winnerName == fallback.home.name) {
+              outcome = 1;
+            } else if (winnerId == fallback.away.id ||
+                winnerName == fallback.away.name) {
+              outcome = -1;
+            }
+          }
+        }
+        out.add(PastMeeting(
+          date: DateTime.tryParse('${e['gameDate'] ?? ''}')?.toLocal(),
+          homeName: homeName,
+          awayName: awayName,
+          homeScore: homeGoals,
+          awayScore: awayGoals,
+          outcome: outcome,
+        ));
+      }
+      if (out.isNotEmpty) {
+        out.sort((a, b) {
+          final x = a.date, y = b.date;
+          if (x == null || y == null) return 0;
+          return y.compareTo(x);
+        });
+        return out.take(5).toList();
+      }
+    }
+    return const [];
   }
 
   /// Recent results of one team, newest first.
@@ -326,6 +436,7 @@ class MatchDetail {
       awayStats: awayStats,
       homeForm: _formFor(json, fallback.home.id),
       awayForm: _formFor(json, fallback.away.id),
+      meetings: _meetingsFor(json, fallback),
     );
   }
 
