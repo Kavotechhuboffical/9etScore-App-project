@@ -85,4 +85,20 @@ void main() {
     final empty = parseTeamSchedule({'events': 'oops'}, 'eng.1');
     expect(empty.isEmpty, isTrue);
   });
+
+  test('mergeSchedules joins results and fixtures without repeats', () {
+    final results = parseTeamSchedule({
+      'events': [_event('a', '2026-11-01T15:00Z', 'post', '1', '2', '2', '1')],
+    }, 'eng.1');
+    final fixtures = parseTeamSchedule({
+      'events': [
+        _event('b', '2026-12-20T15:00Z', 'pre', '1', '4', null, null),
+        _event('a', '2026-11-01T15:00Z', 'post', '1', '2', '2', '1'),
+      ],
+    }, 'eng.1');
+    final s = mergeSchedules(results, fixtures);
+    expect(s.results.map((m) => m.id), ['a']);
+    expect(s.upcoming.map((m) => m.id), ['b']);
+    expect(mergeSchedules(null, null).isEmpty, isTrue);
+  });
 }
