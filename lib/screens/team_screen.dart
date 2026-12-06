@@ -42,8 +42,8 @@ void openTeam(BuildContext context, Team team, String leagueCode) {
   );
 }
 
-/// Team page: crest, league position, last five results, next matches and
-/// recent results. Shows saved data first, then refreshes quietly.
+/// Team page: crest, league position, form (last five results) and recent
+/// results. Only finished matches, never the one about to be played. Shows saved data first, then refreshes quietly.
 class TeamScreen extends StatefulWidget {
   final Team team;
   final String leagueCode;
@@ -73,12 +73,12 @@ class _TeamScreenState extends State<TeamScreen> {
   }
 
   Future<void> _load({bool force = false, int attempt = 0}) async {
-    _code = await api.resolveLeagueSlug(_code);
-    if (!mounted) return;
     if (_data == null) {
       final saved = await api.cachedTeamSchedule(_code, _id);
       if (!mounted) return;
-      if (saved != null && !saved.isEmpty) setState(() => _data = saved);
+      if (saved != null && saved.results.isNotEmpty) {
+        setState(() => _data = saved);
+      }
     }
     setState(() {
       _loading = _data == null;
@@ -88,14 +88,14 @@ class _TeamScreenState extends State<TeamScreen> {
       final fresh = await api.teamSchedule(_code, _id, force: force);
       if (!mounted) return;
       setState(() {
-        if (fresh != null && !fresh.isEmpty) _data = fresh;
+        if (fresh != null && fresh.results.isNotEmpty) _data = fresh;
         _loading = false;
       });
     } catch (_) {
       if (!mounted) return;
-      // Nothing to show yet: try again by itself (twice, 3 seconds apart)
+      // Nothing to show yet: try again by itself (once, 3 seconds later)
       // before showing the error. The skeleton stays on screen meanwhile.
-      if (_data == null && attempt < 2) {
+      if (_data == null && attempt < 1) {
         await Future<void>.delayed(const Duration(seconds: 3));
         if (!mounted) return;
         return _load(force: true, attempt: attempt + 1);
@@ -194,7 +194,7 @@ class _TeamScreenState extends State<TeamScreen> {
                 : Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
-                      child: Text('Team details are not available right now',
+                      child: Text('No recent matches to show yet',
                           textAlign: TextAlign.center,
                           style: TextStyle(color: C.muted)),
                     ),
@@ -210,14 +210,6 @@ class _TeamScreenState extends State<TeamScreen> {
         padding: const EdgeInsets.only(bottom: 32),
         children: [
           _header(d),
-          if (d.upcoming.isNotEmpty) ...[
-            _band('Next matches'),
-            for (final m in d.upcoming.take(5))
-              MatchTile(m,
-                  key: ValueKey('tu-${m.id}'),
-                  teamLinks: false,
-                  caption: _date(m.kickoff)),
-          ],
           if (d.results.isNotEmpty) ...[
             _band('Recent results'),
             for (final m in d.results.take(6))

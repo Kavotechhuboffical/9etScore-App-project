@@ -12,6 +12,30 @@ import '../widgets/match_tile.dart';
 import '../widgets/skeleton.dart';
 import '../widget_sync.dart';
 
+
+/// Other names people type for a competition (lower case).
+const Map<String, String> _leagueAliases = {
+  'eng.1': 'english premier league epl england',
+  'eng.2': 'english championship efl england',
+  'eng.fa': 'english fa cup england',
+  'eng.league_cup': 'english efl cup carabao league cup england',
+  'esp.1': 'spanish la liga laliga primera division spain',
+  'esp.copa_del_rey': 'spanish copa del rey spain',
+  'ita.1': 'italian serie a italy',
+  'ger.1': 'german bundesliga germany',
+  'fra.1': 'french ligue 1 france',
+  'ned.1': 'dutch eredivisie netherlands holland',
+  'por.1': 'portuguese primeira liga portugal',
+  'usa.1': 'major league soccer mls america usa',
+  'nga.1': 'nigerian npfl nigeria professional football league',
+  'uefa.champions': 'uefa champions league ucl europe',
+  'uefa.europa': 'uefa europa league uel europe',
+  'uefa.europa.conf': 'uefa conference league uecl europe',
+  'caf.champions': 'caf champions league africa',
+  'caf.nations': 'africa cup of nations afcon caf',
+  'fifa.world': 'fifa world cup',
+};
+
 enum _Status { all, live, ft, ht }
 
 /// A team found by search, with the competition it was seen in.
@@ -67,6 +91,8 @@ class _ScoresScreenState extends State<ScoresScreen> {
   List<MatchItem> _pool = [];
   List<MatchItem> _todayPool = [];
   bool _poolLoading = false;
+  bool _poolFailed = false;
+  int _poolErrors = 0;
   int _poolReq = 0;
 
   @override
@@ -173,12 +199,19 @@ class _ScoresScreenState extends State<ScoresScreen> {
     try {
       return await api.fixturesByDate(d);
     } catch (_) {
-      return <MatchItem>[];
+      _poolErrors++;
+      // Weak network: use what was saved on the phone for that day.
+      try {
+        return await api.cachedFixtures(d) ?? <MatchItem>[];
+      } catch (_) {
+        return <MatchItem>[];
+      }
     }
   }
 
   Future<void> _loadPool() async {
     final req = ++_poolReq;
+    _poolErrors = 0;
     setState(() => _poolLoading = true);
     final days = _days;
     final results = await Future.wait(days.map(_safeDay));
@@ -196,6 +229,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
       _pool = all;
       _todayPool = todayIndex >= 0 ? results[todayIndex] : <MatchItem>[];
       _poolLoading = false;
+      _poolFailed = all.isEmpty && _poolErrors > 0;
     });
   }
 
@@ -803,6 +837,19 @@ class _ScoresScreenState extends State<ScoresScreen> {
     );
   }
 
+  /// A search like "english premier league" or "la liga" finds a competition
+  /// by its short name, ESPN's full name or a common nickname. Every word that
+  /// was typed has to be in there somewhere.
+  bool _leagueMatches(String code, String needle) {
+    final hay = [
+      api.leagueName(code),
+      api.fullLeagueNames[code] ?? '',
+      _leagueAliases[code] ?? '',
+    ].join(' ').toLowerCase();
+    final words = needle.split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+    return words.isNotEmpty && words.every((w) => hay.contains(w));
+  }
+
   Widget _searchResults(String q) {
     final needle = q.toLowerCase();
     final pool = _pool.where((m) => settings.allows(m.leagueCode)).toList();
@@ -820,7 +867,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
     final matchHits = pool.where((m) {
       return m.home.name.toLowerCase().contains(needle) ||
           m.away.name.toLowerCase().contains(needle) ||
-          api.leagueName(m.leagueCode).toLowerCase().contains(needle);
+          _leagueMatches(m.leagueCode, needle);
     }).toList();
 
     if (_poolLoading && teamHits.isEmpty && matchHits.isEmpty) {
@@ -828,6 +875,10 @@ class _ScoresScreenState extends State<ScoresScreen> {
         physics: NeverScrollableScrollPhysics(),
         child: SearchRowsSkeleton(rows: 6),
       );
+    }
+    if (_poolFailed && teamHits.isEmpty && matchHits.isEmpty) {
+      // The matches could not be loaded at all: say so, never "nothing found".
+      return ErrorView(busyMessage, onRetry: _loadPool);
     }
     if (teamHits.isEmpty && matchHits.isEmpty) {
       return Center(
