@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:home_widget/home_widget.dart';
-
 import 'models.dart';
 import 'services.dart';
 
@@ -68,42 +66,6 @@ WidgetLines buildWidgetLines(
   return WidgetLines(title, [for (final m in chosen) _line(m, now)]);
 }
 
-DateTime _lastSync = DateTime.fromMillisecondsSinceEpoch(0);
-bool _running = false;
-
-/// Refreshes the home-screen widget with the latest matches. Quiet by design:
-/// it never throws and never shows anything in the app. Does nothing if it
-/// ran in the last [minGap] (so screens can call it freely).
+/// Test build: the home-screen widget plugin is switched off, so this does nothing.
 Future<void> syncHomeWidget(
-    {Duration minGap = const Duration(minutes: 2)}) async {
-  final now = DateTime.now();
-  if (_running || now.difference(_lastSync) < minGap) return;
-  _running = true;
-  try {
-    final today = DateTime(now.year, now.month, now.day);
-    final all = <MatchItem>[];
-    var ok = false;
-    for (var i = 0; i < 3; i++) {
-      try {
-        all.addAll(await api.fixturesByDate(today.add(Duration(days: i))));
-        ok = true;
-      } catch (_) {}
-    }
-    if (!ok) return;
-    final out =
-        buildWidgetLines(all, favorites.teams.keys.toSet(), DateTime.now());
-    await HomeWidget.saveWidgetData<String>('hw_title', out.title);
-    for (var i = 0; i < 3; i++) {
-      await HomeWidget.saveWidgetData<String>(
-          'hw_line${i + 1}', i < out.lines.length ? out.lines[i] : '');
-    }
-    await HomeWidget.saveWidgetData<String>('hw_empty',
-        out.lines.isEmpty ? 'No matches coming up. Open Fulltime.' : '');
-    await HomeWidget.updateWidget(androidName: 'FulltimeWidgetProvider');
-    _lastSync = DateTime.now();
-  } catch (_) {
-    // The widget is a bonus; the app must never complain about it.
-  } finally {
-    _running = false;
-  }
-}
+    {Duration minGap = const Duration(minutes: 2)}) async {}
