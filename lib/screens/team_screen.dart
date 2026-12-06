@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../config.dart';
 import '../models.dart';
 import '../services.dart';
 import '../team_data.dart';
