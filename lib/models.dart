@@ -119,6 +119,8 @@ class StandingRow {
   final int lost;
   final int goalDiff;
   final int points;
+  final int goalsFor;
+  final int goalsAgainst;
   final String? note; // e.g. "Champions League", "Relegation"
   final String? group; // used by Champions League groups
 
@@ -131,6 +133,8 @@ class StandingRow {
     required this.lost,
     required this.goalDiff,
     required this.points,
+    this.goalsFor = 0,
+    this.goalsAgainst = 0,
     this.note,
     this.group,
   });
@@ -159,6 +163,8 @@ class StandingRow {
       lost: _toInt(stats['losses']),
       goalDiff: _toInt(stats['pointDifferential'] ?? stats['goalDifference']),
       points: _toInt(stats['points']),
+      goalsFor: _toInt(stats['pointsFor'] ?? stats['goalsFor']),
+      goalsAgainst: _toInt(stats['pointsAgainst'] ?? stats['goalsAgainst']),
       note: note?['description'] as String?,
       group: group,
     );

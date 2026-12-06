@@ -83,3 +83,41 @@ String leagueCodeOf(Map<String, dynamic> event) {
   }
   return '';
 }
+
+/// Country (or region) shown under a competition's name.
+String countryOf(String code) {
+  final prefix = code.split('.').first;
+  const map = {
+    'eng': 'England', 'esp': 'Spain', 'ita': 'Italy', 'ger': 'Germany',
+    'fra': 'France', 'nga': 'Nigeria', 'ned': 'Netherlands',
+    'por': 'Portugal', 'usa': 'United States', 'sco': 'Scotland',
+    'bra': 'Brazil', 'arg': 'Argentina', 'tur': 'Turkey', 'bel': 'Belgium',
+    'mex': 'Mexico', 'gha': 'Ghana', 'rsa': 'South Africa', 'egy': 'Egypt',
+    'uefa': 'Europe', 'caf': 'Africa', 'fifa': 'World',
+    'conmebol': 'South America', 'concacaf': 'North America',
+  };
+  return map[prefix] ?? '';
+}
+
+/// Leagues that run inside one calendar year (the rest run from July to May).
+const _calendarYearPrefixes = {
+  'nga', 'usa', 'bra', 'arg', 'mex', 'gha', 'rsa', 'egy', 'fifa', 'conmebol',
+};
+
+bool _isCalendarYear(String code) =>
+    _calendarYearPrefixes.contains(code.split('.').first);
+
+/// First day of the season now running for this competition.
+DateTime seasonStart(String code, {DateTime? now}) {
+  final n = now ?? DateTime.now();
+  if (_isCalendarYear(code)) return DateTime(n.year, 1, 1);
+  return DateTime(n.month >= 7 ? n.year : n.year - 1, 7, 1);
+}
+
+/// Season label such as "25/26" (or "2026" for calendar-year leagues).
+String seasonLabel(String code, {DateTime? now}) {
+  final start = seasonStart(code, now: now);
+  if (_isCalendarYear(code)) return '${start.year}';
+  String two(int y) => (y % 100).toString().padLeft(2, '0');
+  return '${two(start.year)}/${two(start.year + 1)}';
+}
