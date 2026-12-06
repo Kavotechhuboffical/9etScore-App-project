@@ -770,10 +770,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
         ],
         _sectionTitle('Playing today'),
         if (_poolLoading && teamList.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Center(child: CircularProgressIndicator()),
-          )
+          const SearchRowsSkeleton()
         else if (teamList.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -867,7 +864,10 @@ class _ScoresScreenState extends State<ScoresScreen> {
     }).toList();
 
     if (_poolLoading && teamHits.isEmpty && matchHits.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return const SingleChildScrollView(
+        physics: NeverScrollableScrollPhysics(),
+        child: SearchRowsSkeleton(rows: 6),
+      );
     }
     if (teamHits.isEmpty && matchHits.isEmpty) {
       return Center(
