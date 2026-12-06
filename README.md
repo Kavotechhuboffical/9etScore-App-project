@@ -84,6 +84,59 @@ League codes (in `lib/config.dart`): `eng.1`, `esp.1`, `ita.1`, `ger.1`,
 - ESPN lists matches by US date, so a late-night kickoff in Nigeria can show
   under the neighbouring day.
 
+## Project structure
+
+```
+Fulltime/
+├── lib/                          App code (Flutter)
+│   ├── main.dart                 App start, 5-tab bar, splash
+│   ├── theme.dart                Colours and fonts (Kavo theme)
+│   ├── config.dart               Addresses, error text, version
+│   ├── services.dart             Shared api, favorites, settings
+│   ├── api.dart                  All data loading (relay, ESPN, cache)
+│   ├── disk_cache.dart           Saved copies on the phone
+│   ├── models.dart               Match, Team, table row
+│   ├── match_detail.dart         Match page data
+│   ├── team_data.dart            Team page data
+│   ├── highlights.dart           Highlight videos data
+│   ├── favorites.dart            Followed teams
+│   ├── settings.dart             Picks, theme, live refresh
+│   ├── widget_sync.dart          Sends lines to the home-screen widget
+│   ├── screens/                  One file per page
+│   │   ├── scores_screen, match_screen, team_screen
+│   │   ├── tables_screen, favorites_screen
+│   │   ├── highlights_screen, highlight_player_screen
+│   │   ├── settings_screen, competitions_screen
+│   │   └── splash_screen
+│   └── widgets/                  Reusable pieces
+│       ├── match_tile, match_tabs, standings_table
+│       ├── share_card, date_sheet, skeleton
+│
+├── test/                         Tests that run in GitHub
+├── worker/worker.js              Cloudflare relay for ESPN
+├── tool/                         Build helpers (run in GitHub)
+│   ├── setup_android.py          Release signing
+│   ├── setup_widget.py           Copies the widget into android/
+│   └── android_widget/           Home-screen widget (Android)
+│       ├── FulltimeWidgetProvider.kt   Kotlin: reads saved lines, shows them,
+│       │                               tap opens the app
+│       └── res/                  Android resources for the widget
+│           ├── layout/fulltime_widget.xml        Widget layout
+│           ├── drawable/fulltime_widget_bg.xml   Navy rounded background
+│           └── xml/fulltime_widget_info.xml      Size (4x2) and refresh
+├── .github/workflows/
+│   ├── build-apk.yml             Builds the APK
+│   └── deploy-relay.yml          Deploys the relay
+├── assets/                       Inter fonts and app icon
+├── pubspec.yaml                  Packages and fonts
+├── README.md                     Overview and roadmap
+└── REMAINING.md                  Full change log
+```
+
+Data flow: a screen asks `api.dart`, which tries the relay first and ESPN
+second and saves each answer on the phone. Screens show the saved copy at
+once, then update quietly.
+
 ## Roadmap (step by step)
 
 We build one step at a time. When a step is finished, tick it here and add a

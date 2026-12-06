@@ -200,3 +200,6 @@ G. Final review pass by reading all code carefully (no compiler available).
    FulltimeWidgetProvider.kt (e.g. HomeWidgetProvider signature), check the home_widget version's README.
 29. Match page header: removed the scorers list under the team names (owner: key events already show who
    scored and how). The share card still lists scorers.
+30. Build fix: team_screen.dart was missing `import '../config.dart'` (busyMessage), which failed
+   `flutter analyze`. Remaining analyze output is only warnings/infos (material.dart deprecation notice,
+   unused _loading in tables_screen, an unneeded `!` at api.dart:287); none are fatal.
