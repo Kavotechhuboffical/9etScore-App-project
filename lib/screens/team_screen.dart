@@ -60,7 +60,10 @@ class _TeamScreenState extends State<TeamScreen> {
   bool _failed = false;
 
   String get _id => widget.team.id;
-  String get _code => widget.leagueCode;
+  /// The competition code the feeds understand. A match that is not played
+  /// yet can arrive with a number code ("l700"); it is turned into "eng.1"
+  /// before anything is loaded.
+  late String _code = widget.leagueCode;
 
   @override
   void initState() {
@@ -69,7 +72,9 @@ class _TeamScreenState extends State<TeamScreen> {
     _loadPosition();
   }
 
-  Future<void> _load({bool force = false}) async {
+  Future<void> _load({bool force = false, int attempt = 0}) async {
+    _code = await api.resolveLeagueSlug(_code);
+    if (!mounted) return;
     if (_data == null) {
       final saved = await api.cachedTeamSchedule(_code, _id);
       if (!mounted) return;
@@ -88,6 +93,13 @@ class _TeamScreenState extends State<TeamScreen> {
       });
     } catch (_) {
       if (!mounted) return;
+      // Nothing to show yet: try again by itself (twice, 3 seconds apart)
+      // before showing the error. The skeleton stays on screen meanwhile.
+      if (_data == null && attempt < 2) {
+        await Future<void>.delayed(const Duration(seconds: 3));
+        if (!mounted) return;
+        return _load(force: true, attempt: attempt + 1);
+      }
       setState(() {
         _loading = false;
         _failed = _data == null;
@@ -98,6 +110,7 @@ class _TeamScreenState extends State<TeamScreen> {
   /// League position is a nice extra: if the table is missing, it is left out.
   Future<void> _loadPosition() async {
     try {
+      _code = await api.resolveLeagueSlug(_code);
       final rows = await api.cachedStandings(_code);
       if (mounted) _pickRow(rows);
       final fresh = await api.standingsByCode(_code);
@@ -207,7 +220,7 @@ class _TeamScreenState extends State<TeamScreen> {
           ],
           if (d.results.isNotEmpty) ...[
             _band('Recent results'),
-            for (final m in d.results.take(8))
+            for (final m in d.results.take(6))
               MatchTile(m,
                   key: ValueKey('tr-${m.id}'),
                   teamLinks: false,
