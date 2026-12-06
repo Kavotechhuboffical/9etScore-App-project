@@ -284,7 +284,7 @@ class _MatchScreenState extends State<MatchScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: _teamColumn(_m.home, C.primary),
+            child: _teamColumn(_m.home),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
@@ -309,29 +309,23 @@ class _MatchScreenState extends State<MatchScreen> {
             ),
           ),
           Expanded(
-            child: _teamColumn(_m.away, C.gold),
+            child: _teamColumn(_m.away),
           ),
         ],
       ),
     );
   }
 
-  Widget _teamColumn(Team t, Color ring) {
+  Widget _teamColumn(Team t) {
     return Column(
       children: [
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => openTeam(context, t, _m.leagueCode),
-          child: Container(
-            width: 52,
-            height: 52,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: C.surface,
-              border: Border.all(color: ring, width: 2),
-            ),
-            child: TeamLogo(t.logo, size: 30),
+          child: SizedBox(
+            width: 56,
+            height: 56,
+            child: Center(child: TeamLogo(t.logo, size: 52)),
           ),
         ),
         const SizedBox(height: 8),
