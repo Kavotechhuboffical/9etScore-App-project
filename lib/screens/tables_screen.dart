@@ -4,6 +4,7 @@ import '../config.dart';
 import '../models.dart';
 import '../services.dart';
 import '../theme.dart';
+import '../widgets/league_logo.dart';
 import '../widgets/match_tile.dart';
 import '../widgets/skeleton.dart';
 import '../widgets/standings_table.dart';
@@ -207,19 +208,26 @@ class _TablesScreenState extends State<TablesScreen> {
         onTap: () => _select(l.code),
         child: Container(
           height: 36,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.only(left: 10, right: 14),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: on ? C.primarySoft : Colors.transparent,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: on ? C.primary : C.border),
           ),
-          child: Text(l.shortName,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: on ? C.primary : C.ink,
-              )),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              LeagueLogo(l.code, size: 20),
+              const SizedBox(width: 8),
+              Text(l.shortName,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: on ? C.primary : C.ink,
+                  )),
+            ],
+          ),
         ),
       ),
     );

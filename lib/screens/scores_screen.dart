@@ -7,6 +7,7 @@ import '../models.dart';
 import '../services.dart';
 import '../theme.dart';
 import '../widgets/date_sheet.dart';
+import '../widgets/league_logo.dart';
 import 'competition_screen.dart';
 import 'team_screen.dart';
 import '../widgets/match_tile.dart';
@@ -347,7 +348,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
         children: [
           Text('Scores',
               style: TextStyle(
-                  fontSize: 28, fontWeight: FontWeight.w800, color: C.ink)),
+                  fontSize: 22, fontWeight: FontWeight.w800, color: C.ink)),
           if (!_searching)
             Row(
               mainAxisSize: MainAxisSize.min,
@@ -376,12 +377,14 @@ class _ScoresScreenState extends State<ScoresScreen> {
               child: GestureDetector(
                 onTap: _openCalendar,
                 child: Container(
-                  height: 44,
-                  constraints: const BoxConstraints(minWidth: 44),
-                  padding: EdgeInsets.symmetric(horizontal: picked ? 14 : 0),
+                  height: picked ? 32 : 44,
+                  width: picked ? null : 44,
+                  padding: picked
+                      ? const EdgeInsets.symmetric(horizontal: 10)
+                      : EdgeInsets.zero,
                   decoration: BoxDecoration(
                     color: picked ? C.primarySoft : Colors.transparent,
-                    borderRadius: BorderRadius.circular(22),
+                    borderRadius: BorderRadius.circular(picked ? 16 : 22),
                     border:
                         Border.all(color: picked ? C.primary : C.border),
                   ),
@@ -390,12 +393,14 @@ class _ScoresScreenState extends State<ScoresScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(Icons.calendar_today_outlined,
-                          size: 20, color: picked ? C.primary : C.ink),
+                          size: picked ? 15 : 20,
+                          color: picked ? C.primary : C.ink),
                       if (picked) ...[
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 5),
                         Text(_dayLabel(_day),
                             style: TextStyle(
-                                fontSize: 13,
+                                fontSize: 12,
+                                height: 1.1,
                                 fontWeight: FontWeight.w700,
                                 color: C.primary)),
                       ],
@@ -509,32 +514,43 @@ class _ScoresScreenState extends State<ScoresScreen> {
           _leagueChip('All', selected == null, () => setState(() => _league = null)),
           for (final c in codes)
             _leagueChip(_chipName(c), selected == c,
-                () => setState(() => _league = c)),
+                () => setState(() => _league = c),
+                code: c),
         ],
       ),
     );
   }
 
-  Widget _leagueChip(String label, bool on, VoidCallback onTap) {
+  Widget _leagueChip(String label, bool on, VoidCallback onTap,
+      {String? code}) {
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: GestureDetector(
         onTap: onTap,
         child: Container(
           height: 36,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: EdgeInsets.only(left: code != null ? 10 : 14, right: 14),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: on ? C.primarySoft : Colors.transparent,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: on ? C.primary : C.border),
           ),
-          child: Text(label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: on ? C.primary : C.ink,
-              )),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (code != null) ...[
+                LeagueLogo(code, size: 20),
+                const SizedBox(width: 8),
+              ],
+              Text(label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: on ? C.primary : C.ink,
+                  )),
+            ],
+          ),
         ),
       ),
     );
@@ -641,6 +657,10 @@ class _ScoresScreenState extends State<ScoresScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(
           children: [
+            if (canOpen) ...[
+              LeagueLogo(code, size: 20),
+              const SizedBox(width: 10),
+            ],
             Expanded(
               child: Text(name,
                   style: TextStyle(
@@ -841,17 +861,24 @@ class _ScoresScreenState extends State<ScoresScreen> {
                   onTap: () => _setQuery(api.leagueName(c)),
                   child: Container(
                     height: 38,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    padding: const EdgeInsets.only(left: 10, right: 14),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: C.border),
                     ),
-                    child: Text(api.leagueName(c),
-                        style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: C.ink)),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        LeagueLogo(c, size: 20),
+                        const SizedBox(width: 8),
+                        Text(api.leagueName(c),
+                            style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: C.ink)),
+                      ],
+                    ),
                   ),
                 ),
             ],
