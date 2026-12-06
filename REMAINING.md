@@ -204,3 +204,13 @@ G. Final review pass by reading all code carefully (no compiler available).
 30. Build fix: team_screen.dart was missing `import '../config.dart'` (busyMessage), which failed
    `flutter analyze`. Remaining analyze output is only warnings/infos (material.dart deprecation notice,
    unused _loading in tables_screen, an unneeded `!` at api.dart:287); none are fatal.
+
+## Changes on 6 Dec 2026 (owner testing on a weak network)
+- Team page now reads ESPN's "all" team feed (`soccer/all/teams/{id}/schedule`, finished matches only; the page never
+  shows or asks for the match about to be played, the owner wants form from old matches), which needs no competition code, so it works for every league and cup. Before, it used the
+  per-league URL and failed for leagues whose code was a number like "l700".
+- Matches not yet played can carry a number code ("l700"). `_knownLeagueIds` turns the big ones into real codes
+  and `resolveLeagueSlug` looks up the rest.
+- Logos retry quietly (4 times) before the grey shield shows. Favorites "Following" is one sideways row.
+- Search: competition names match by every typed word against the short name, ESPN's full name and nicknames
+  (`_leagueAliases`). If no day could load, search shows the friendly retry message, not "Nothing found".
