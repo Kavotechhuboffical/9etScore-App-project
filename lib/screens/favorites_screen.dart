@@ -156,13 +156,19 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     return [
       _section('Following'),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final e in teams.entries)
-              Container(
+        padding: const EdgeInsets.only(top: 4, bottom: 12),
+        // One row that scrolls sideways, so many followed teams never push
+        // the matches down the screen.
+        child: SizedBox(
+          height: 40,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            children: [
+              for (final e in teams.entries)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Container(
                 height: 40,
                 padding: const EdgeInsets.only(left: 8, right: 4),
                 decoration: BoxDecoration(
@@ -189,9 +195,11 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                       icon: Icon(Icons.close, size: 16, color: C.muted),
                     ),
                   ],
+                  ),
                 ),
-              ),
-          ],
+                ),
+            ],
+          ),
         ),
       ),
       _section('Next 3 days'),
