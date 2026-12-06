@@ -6,7 +6,7 @@ const String busyMessage =
 /// Address of the Fulltime relay (the Cloudflare Worker in the `worker` folder).
 /// The app asks the relay for ESPN data first and only goes to ESPN directly if
 /// the relay does not answer. Leave empty to always go direct.
-const String relayBase = 'https://fulltime-relay.godstimesunju.workers.dev';
+const String relayBase = 'https://fulltime-relay.godstimesampsonsunju.workers.dev';
 
 /// Free public ESPN feeds. No API key, no account.
 const String espnSite = 'https://site.api.espn.com/apis/site/v2/sports/soccer';

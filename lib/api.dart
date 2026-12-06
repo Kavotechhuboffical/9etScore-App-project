@@ -284,11 +284,28 @@ class ApiClient {
       if (slug.isEmpty) slug = 'l$id';
     }
     final code = slug!;
-    final label = name;
+    var label = name;
+    if (label == null || label.isEmpty) label = _seasonName(event);
     if (label != null && label.isNotEmpty) {
-      leagueNames.putIfAbsent(code, () => label);
+      final shown = label;
+      leagueNames.putIfAbsent(code, () => shown);
     }
     return code;
+  }
+
+  /// A readable competition name from the season name in the event, for
+  /// example "2026-27-english-premier-league" gives "English Premier League".
+  static String? _seasonName(Map<String, dynamic> event) {
+    final season = event['season'];
+    if (season is! Map) return null;
+    final slug = '${season['slug'] ?? ''}'
+        .replaceFirst(RegExp(r'^\d{4}(-\d{2})?-'), '');
+    if (slug.isEmpty) return null;
+    return slug
+        .split('-')
+        .where((w) => w.isNotEmpty)
+        .map((w) => '${w[0].toUpperCase()}${w.substring(1)}')
+        .join(' ');
   }
 
   static String _ymd(DateTime d) =>
