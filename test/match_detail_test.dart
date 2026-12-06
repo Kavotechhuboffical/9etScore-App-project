@@ -58,4 +58,34 @@ void main() {
     expect(spots.length, 11);
     expect(spots.first.y, 6);
   });
+
+  test('reads recent form for each team', () {
+    Map<String, dynamic> game(String result, String score) => {
+          'gameResult': result,
+          'score': score,
+          'atVs': 'vs',
+          'gameDate': '2026-11-2${result == 'W' ? 1 : 2}T15:00:00Z',
+          'leagueName': 'Premier League',
+          'opponent': {'displayName': 'Rivals FC', 'logo': 'https://x/y.png'},
+        };
+    final detail = MatchDetail.fromEspn({
+      'boxscore': {
+        'form': [
+          {
+            'team': {'id': '10'},
+            'events': [game('W', '2-0'), game('L', '0-1')],
+          },
+          {
+            'team': {'id': '20'},
+            'events': [game('D', '1-1')],
+          },
+        ],
+      },
+    }, match);
+    expect(detail.homeForm.length, 2);
+    expect(detail.homeForm.first.result, 'L'); // newest first
+    expect(detail.homeForm.first.score, '0 - 1');
+    expect(detail.awayForm.single.result, 'D');
+    expect(detail.hasForm, true);
+  });
 }
