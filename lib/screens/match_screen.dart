@@ -221,16 +221,6 @@ class _MatchScreenState extends State<MatchScreen> {
               ],
             ),
           ),
-          IconButton(
-            tooltip: 'Share',
-            onPressed: () => showShareCard(
-              context,
-              _m,
-              homeScorers: _detail?.scorersFor(_m.home.id) ?? const [],
-              awayScorers: _detail?.scorersFor(_m.away.id) ?? const [],
-            ),
-            icon: Icon(Icons.ios_share, color: C.ink),
-          ),
           ListenableBuilder(
             listenable: favorites,
             builder: (context, _) {
@@ -243,6 +233,42 @@ class _MatchScreenState extends State<MatchScreen> {
                     color: any ? C.gold : C.ink),
               );
             },
+          ),
+          // Three dots after the star; the menu holds Share.
+          PopupMenuButton<String>(
+            tooltip: 'More',
+            color: C.surface,
+            icon: Icon(Icons.more_vert, color: C.ink),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: C.border),
+            ),
+            onSelected: (v) {
+              if (v == 'share') {
+                showShareCard(
+                  context,
+                  _m,
+                  homeScorers: _detail?.scorersFor(_m.home.id) ?? const [],
+                  awayScorers: _detail?.scorersFor(_m.away.id) ?? const [],
+                );
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem<String>(
+                value: 'share',
+                child: Row(
+                  children: [
+                    Icon(Icons.ios_share, size: 20, color: C.ink),
+                    const SizedBox(width: 12),
+                    Text('Share',
+                        style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w500,
+                            color: C.ink)),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
