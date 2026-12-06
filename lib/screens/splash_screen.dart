@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../theme.dart';
 
-/// Shown for a moment when the app opens: the FT logo, the name and a thin
+/// Shown for a moment when the app opens: the whistle logo, the name and a thin
 /// loading bar (same layout as the Grabit splash).
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -116,33 +116,44 @@ class _BarPainter extends CustomPainter {
   bool shouldRepaint(_BarPainter old) => old.t != t;
 }
 
-/// The app icon (teal FT with a gold underline), drawn on a 1024 grid so no
-/// image file is needed.
+/// The app icon (the referee's whistle: teal body, gold dot), drawn with
+/// shapes so no image file is needed. Same drawing as assets/icon/icon.png.
 class _LogoPainter extends CustomPainter {
   const _LogoPainter();
+
+  static const _navy = Color(0xFF0D2D42);
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
     canvas.scale(size.width / 1024, size.height / 1024);
+    // The whistle is drawn on a 512 grid. This scales it up and puts the
+    // middle of the whistle in the middle of the picture.
+    canvas.translate(512, 512);
+    canvas.scale(1.78);
+    canvas.translate(-252, -270);
+
     final teal = Paint()..color = const Color(0xFF1BB3A6);
+    final gold = Paint()..color = const Color(0xFFC89A3A);
+    final hole = Paint()..color = _navy;
 
-    // F
-    canvas.drawRect(const Rect.fromLTRB(237, 264, 324, 631), teal);
-    canvas.drawRect(const Rect.fromLTRB(237, 264, 486, 335), teal);
-    canvas.drawRect(const Rect.fromLTRB(324, 428, 470, 497), teal);
-    // T
-    canvas.drawRect(const Rect.fromLTRB(505, 264, 814, 335), teal);
-    canvas.drawRect(const Rect.fromLTRB(616, 264, 703, 631), teal);
-
-    // Gold underline
+    // Round chamber and the mouth piece.
+    canvas.drawCircle(const Offset(310, 300), 118, teal);
     canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTRB(296, 721, 728, 757),
-        const Radius.circular(18),
-      ),
-      Paint()..color = const Color(0xFFC89A3A),
+      RRect.fromLTRBR(76, 206, 326, 302, const Radius.circular(30)),
+      teal,
     );
+    // Slit on top and the dark hole in the chamber.
+    canvas.drawRRect(
+      RRect.fromLTRBR(150, 206, 240, 222, const Radius.circular(8)),
+      hole,
+    );
+    canvas.drawCircle(const Offset(310, 300), 52, hole);
+    // Ring for the lanyard.
+    canvas.drawCircle(const Offset(350, 168), 38, teal);
+    canvas.drawCircle(const Offset(350, 168), 22, hole);
+    // Gold dot.
+    canvas.drawCircle(const Offset(310, 300), 22, gold);
     canvas.restore();
   }
 
