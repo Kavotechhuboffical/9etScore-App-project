@@ -97,6 +97,12 @@ Hand this file to Claude in a new chat together with this zip and say
    id is read from the address and played in youtube-nocookie.com/embed inside the same WebView
    (loadHtmlString with baseUrl scorebat.com so YouTube accepts the embed). If the owner blocks
    embedding, the full YouTube page opens in the same view (still in the app).
+19. RELAY: owner's phone often cannot reach site.api.espn.com (errno 7 host lookup; his own browser
+   prototype failed too). worker/worker.js (Cloudflare Worker "fulltime-relay", deployed by
+   .github/workflows/deploy-relay.yml, secrets CF_API_TOKEN and CF_ACCOUNT_ID) proxies ESPN. api._get
+   asks relayBase (config.dart) first (12 s, one try), then ESPN directly (and the DNS-over-HTTPS
+   fallback); relay is skipped for 2 minutes after a failure. Relay non-JSON replies count as failure.
+   Error messages no longer blame the user's connection (owner asked for this).
 
 ## REMAINING (do in this order, one per "next")
 A. (DONE, see 6 above) Scores screen rewrite (lib/screens/scores_screen.dart, widgets/match_tile.dart):
