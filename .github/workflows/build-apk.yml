@@ -43,9 +43,6 @@ jobs:
           sed -i 's|android:label="[^"]*"|android:label="Fulltime"|' "$MANIFEST"
           grep -n "INTERNET\|android:label" "$MANIFEST"
 
-      - name: Add the home-screen widget
-        run: python3 tool/setup_widget.py
-
       - name: Wire in release signing
         run: python3 tool/setup_android.py
 
