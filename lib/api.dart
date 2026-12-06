@@ -50,6 +50,14 @@ class ApiClient {
     unawaited(_disk.prune());
   }
 
+  /// Settings > Clear cache: forgets saved answers (memory and phone), keeps
+  /// the competition names.
+  Future<void> clearCache() async {
+    _cache.clear();
+    await _disk.clear();
+    _saveNames();
+  }
+
   void _saveNames() => unawaited(_disk.write(_namesKey, jsonEncode(leagueNames)));
 
   /// Downloads one address. [idle] is how long we wait for the next piece of

@@ -8,7 +8,6 @@ import 'reminders.dart';
 import 'screens/highlights_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/scores_screen.dart';
-import 'screens/settings_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/tables_screen.dart';
 import 'services.dart';
@@ -187,7 +186,6 @@ class _HomeShellState extends State<HomeShell> {
       TablesScreen(),
       HighlightsScreen(),
       FavoritesScreen(),
-      SettingsScreen(),
     ];
     final dark = C.dark;
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -225,10 +223,6 @@ class _HomeShellState extends State<HomeShell> {
                   icon: Icon(Icons.star_outline),
                   selectedIcon: Icon(Icons.star),
                   label: 'Favorites'),
-              NavigationDestination(
-                  icon: Icon(Icons.settings_outlined),
-                  selectedIcon: Icon(Icons.settings),
-                  label: 'Settings'),
             ],
           ),
         ),

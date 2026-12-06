@@ -13,6 +13,13 @@ const String espnCore =
     'https://sports.core.api.espn.com/v2/sports/soccer/leagues';
 const String espnV2 = 'https://site.api.espn.com/apis/v2/sports/soccer';
 
+/// Links used by Settings. Empty for now: the screens show a "coming soon"
+/// page until a real address is put here.
+const String privacyPolicyUrl = '';
+const String termsUrl = '';
+const String feedbackEmail = '';
+const String playStoreUrl = '';
+
 /// Shown on the Settings screen. Keep in step with `version:` in pubspec.yaml.
 const String appVersion = '1.0.0';
 

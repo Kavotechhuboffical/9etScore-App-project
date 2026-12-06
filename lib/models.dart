@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 int _toInt(Object? v) {
   if (v is num) return v.toInt();
   return int.tryParse('$v') ?? 0;
@@ -102,9 +103,7 @@ class MatchItem {
       return clock.isNotEmpty ? clock : detail;
     }
     if (isFinished) return detail.isNotEmpty && detail.length <= 8 ? detail : 'FT';
-    final h = kickoff.hour.toString().padLeft(2, '0');
-    final m = kickoff.minute.toString().padLeft(2, '0');
-    return '$h:$m';
+    return formatClock(kickoff);
   }
 
   String get scoreLabel => notStarted ? '-' : '${homeScore ?? 0} - ${awayScore ?? 0}';
@@ -169,4 +168,23 @@ class StandingRow {
       group: group,
     );
   }
+}
+
+
+/// 'system' (follow the phone), '12' or '24'. Set from Settings. Starts at
+/// 24-hour, as the app always showed it.
+String clockFormat = '24';
+
+/// Kick-off time as shown in match rows: 15:00, or 3:00pm in 12-hour mode.
+String formatClock(DateTime d) {
+  final use24 = switch (clockFormat) {
+    '12' => false,
+    'system' =>
+      WidgetsBinding.instance.platformDispatcher.alwaysUse24HourFormat,
+    _ => true,
+  };
+  final m = d.minute.toString().padLeft(2, '0');
+  if (use24) return '${d.hour.toString().padLeft(2, '0')}:$m';
+  final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+  return '$h:$m${d.hour < 12 ? 'am' : 'pm'}';
 }

@@ -50,6 +50,17 @@ class DiskCache {
     }
   }
 
+  /// Removes every saved answer.
+  Future<void> clear() async {
+    try {
+      final d = await _folder();
+      if (d == null) return;
+      await for (final e in d.list()) {
+        if (e is File) await e.delete();
+      }
+    } catch (_) {}
+  }
+
   /// Removes old files so the cache stays small.
   Future<void> prune(
       {Duration maxAge = const Duration(days: 3), int maxFiles = 80}) async {
