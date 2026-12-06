@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -9,23 +11,75 @@ import '../theme.dart';
 
 /// Team crest. Saved on the phone (memory and disk), so it does not reload
 /// or flash when you scroll away and come back.
-class TeamLogo extends StatelessWidget {
+///
+/// On a weak network a crest can fail to download. Instead of showing the
+/// grey shield straight away, it quietly tries again a few times (4 times,
+/// with longer waits) and only shows the shield if the crest really is not
+/// there.
+class TeamLogo extends StatefulWidget {
   final String? url;
   final double size;
   const TeamLogo(this.url, {super.key, this.size = 24});
 
   @override
+  State<TeamLogo> createState() => _TeamLogoState();
+}
+
+class _TeamLogoState extends State<TeamLogo> {
+  static const _waits = [
+    Duration(seconds: 3),
+    Duration(seconds: 6),
+    Duration(seconds: 12),
+    Duration(seconds: 25),
+  ];
+
+  int _retries = 0;
+  Timer? _timer;
+
+  @override
+  void didUpdateWidget(TeamLogo old) {
+    super.didUpdateWidget(old);
+    if (old.url != widget.url) {
+      _timer?.cancel();
+      _retries = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _scheduleRetry() {
+    if (_retries >= _waits.length) return;
+    if (_timer?.isActive ?? false) return;
+    _timer = Timer(_waits[_retries], () async {
+      final url = widget.url;
+      if (!mounted || url == null) return;
+      try {
+        await CachedNetworkImage.evictFromCache(url);
+      } catch (_) {}
+      if (!mounted) return;
+      setState(() => _retries++);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final size = widget.size;
+    final url = widget.url;
     final blank = SizedBox(width: size, height: size);
     final fallback = SizedBox(
       width: size,
       height: size,
       child: Icon(Icons.shield_outlined, size: size, color: C.muted),
     );
-    if (url == null || url!.isEmpty) return fallback;
+    if (url == null || url.isEmpty) return fallback;
     final px = (size * MediaQuery.devicePixelRatioOf(context)).round();
     return CachedNetworkImage(
-      imageUrl: url!,
+      key: ValueKey('$url#$_retries'),
+      imageUrl: url,
       width: size,
       height: size,
       fit: BoxFit.contain,
@@ -33,7 +87,11 @@ class TeamLogo extends StatelessWidget {
       fadeInDuration: Duration.zero,
       fadeOutDuration: Duration.zero,
       placeholder: (_, __) => blank,
-      errorWidget: (_, __, ___) => fallback,
+      errorWidget: (_, __, ___) {
+        _scheduleRetry();
+        // Empty space while retries are left, the shield once they are used up.
+        return _retries >= _waits.length ? fallback : blank;
+      },
     );
   }
 }
