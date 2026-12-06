@@ -1,0 +1,314 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../models.dart';
+import '../services.dart';
+import '../team_data.dart';
+import '../theme.dart';
+import '../widgets/match_tile.dart';
+import '../widgets/skeleton.dart';
+
+const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const _months = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+String _date(DateTime d) =>
+    '${_weekdays[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}';
+
+String _ordinal(int n) {
+  final r = n % 100;
+  if (r >= 11 && r <= 13) return '${n}th';
+  switch (n % 10) {
+    case 1:
+      return '${n}st';
+    case 2:
+      return '${n}nd';
+    case 3:
+      return '${n}rd';
+    default:
+      return '${n}th';
+  }
+}
+
+/// Opens the team page. Does nothing when we do not know the competition
+/// (the feed needs it), so a tap on such a crest is simply ignored.
+void openTeam(BuildContext context, Team team, String leagueCode) {
+  if (team.id.isEmpty || leagueCode.isEmpty) return;
+  Navigator.of(context).push(
+    MaterialPageRoute(builder: (_) => TeamScreen(team, leagueCode)),
+  );
+}
+
+/// Team page: crest, league position, last five results, next matches and
+/// recent results. Shows saved data first, then refreshes quietly.
+class TeamScreen extends StatefulWidget {
+  final Team team;
+  final String leagueCode;
+  const TeamScreen(this.team, this.leagueCode, {super.key});
+
+  @override
+  State<TeamScreen> createState() => _TeamScreenState();
+}
+
+class _TeamScreenState extends State<TeamScreen> {
+  TeamSchedule? _data;
+  StandingRow? _row;
+  bool _loading = true;
+  bool _failed = false;
+
+  String get _id => widget.team.id;
+  String get _code => widget.leagueCode;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    _loadPosition();
+  }
+
+  Future<void> _load({bool force = false}) async {
+    if (_data == null) {
+      final saved = await api.cachedTeamSchedule(_code, _id);
+      if (!mounted) return;
+      if (saved != null && !saved.isEmpty) setState(() => _data = saved);
+    }
+    setState(() {
+      _loading = _data == null;
+      _failed = false;
+    });
+    try {
+      final fresh = await api.teamSchedule(_code, _id, force: force);
+      if (!mounted) return;
+      setState(() {
+        if (fresh != null && !fresh.isEmpty) _data = fresh;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _failed = _data == null;
+      });
+    }
+  }
+
+  /// League position is a nice extra: if the table is missing, it is left out.
+  Future<void> _loadPosition() async {
+    try {
+      final rows = await api.cachedStandings(_code);
+      if (mounted) _pickRow(rows);
+      final fresh = await api.standingsByCode(_code);
+      if (mounted) _pickRow(fresh);
+    } catch (_) {}
+  }
+
+  void _pickRow(List<StandingRow>? rows) {
+    if (rows == null) return;
+    for (final r in rows) {
+      if (r.team.id == _id) {
+        setState(() => _row = r);
+        return;
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlayStyle(dark: C.dark),
+      child: Scaffold(
+        backgroundColor: C.bg,
+        body: SafeArea(
+          child: Column(
+            children: [
+              _topBar(),
+              Expanded(child: _body()),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _topBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Back',
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: Icon(Icons.arrow_back, color: C.ink),
+          ),
+          const Spacer(),
+          ListenableBuilder(
+            listenable: favorites,
+            builder: (context, _) {
+              final fav = favorites.isFavorite(_id);
+              return IconButton(
+                tooltip: fav ? 'Unfollow' : 'Follow',
+                onPressed: () => favorites.toggle(widget.team),
+                icon: Icon(fav ? Icons.star : Icons.star_border,
+                    color: fav ? C.gold : C.ink),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _body() {
+    final d = _data;
+    if (d == null) {
+      if (_loading) {
+        return Column(
+          children: [
+            _header(null),
+            const Expanded(child: MatchListSkeleton()),
+          ],
+        );
+      }
+      return Column(
+        children: [
+          _header(null),
+          Expanded(
+            child: _failed
+                ? ErrorView(busyMessage, onRetry: () => _load(force: true))
+                : Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text('Team details are not available right now',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: C.muted)),
+                    ),
+                  ),
+          ),
+        ],
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: () => _load(force: true),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: 32),
+        children: [
+          _header(d),
+          if (d.upcoming.isNotEmpty) ...[
+            _band('Next matches'),
+            for (final m in d.upcoming.take(5))
+              MatchTile(m,
+                  key: ValueKey('tu-${m.id}'),
+                  teamLinks: false,
+                  caption: _date(m.kickoff)),
+          ],
+          if (d.results.isNotEmpty) ...[
+            _band('Recent results'),
+            for (final m in d.results.take(8))
+              MatchTile(m,
+                  key: ValueKey('tr-${m.id}'),
+                  teamLinks: false,
+                  caption: _date(m.kickoff)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _header(TeamSchedule? d) {
+    final name = widget.team.name.isNotEmpty
+        ? widget.team.name
+        : (d?.name ?? '');
+    final logo = widget.team.logo ?? d?.logo;
+    final letters = <String>[];
+    if (d != null) {
+      for (final m in d.results.take(5)) {
+        final l = resultLetter(m, _id);
+        if (l != null) letters.add(l);
+      }
+    }
+    final r = _row;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      child: Column(
+        children: [
+          Container(
+            width: 72,
+            height: 72,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: C.surface,
+              border: Border.all(color: C.border),
+            ),
+            child: TeamLogo(logo, size: 44),
+          ),
+          const SizedBox(height: 10),
+          Text(name,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: 22, fontWeight: FontWeight.w800, color: C.ink)),
+          const SizedBox(height: 2),
+          Text(api.leagueName(_code),
+              style: TextStyle(fontSize: 13, color: C.muted)),
+          if (r != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                color: C.primaryTint,
+              ),
+              child: Text(
+                '${_ordinal(r.rank)} · ${r.points} pts · ${r.played} played',
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: C.primary),
+              ),
+            ),
+          ],
+          if (letters.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [for (final l in letters) _badge(l)],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _badge(String l) {
+    final color = l == 'W'
+        ? C.primary
+        : (l == 'L' ? C.danger : C.muted);
+    return Container(
+      width: 26,
+      height: 26,
+      margin: const EdgeInsets.symmetric(horizontal: 3),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(l,
+          style: const TextStyle(
+              fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white)),
+    );
+  }
+
+  Widget _band(String text) {
+    return Container(
+      width: double.infinity,
+      color: C.adBg,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Text(text,
+          style: TextStyle(
+              fontSize: 13, fontWeight: FontWeight.w700, color: C.ink)),
+    );
+  }
+}

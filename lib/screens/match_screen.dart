@@ -6,9 +6,11 @@ import 'package:flutter/services.dart';
 import '../match_detail.dart';
 import '../models.dart';
 import '../services.dart';
+import 'team_screen.dart';
 import '../theme.dart';
 import '../widgets/match_tabs.dart';
 import '../widgets/match_tile.dart';
+import '../widgets/share_card.dart';
 import '../widgets/skeleton.dart';
 
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -219,6 +221,16 @@ class _MatchScreenState extends State<MatchScreen> {
               ],
             ),
           ),
+          IconButton(
+            tooltip: 'Share',
+            onPressed: () => showShareCard(
+              context,
+              _m,
+              homeScorers: _detail?.scorersFor(_m.home.id) ?? const [],
+              awayScorers: _detail?.scorersFor(_m.away.id) ?? const [],
+            ),
+            icon: Icon(Icons.ios_share, color: C.ink),
+          ),
           ListenableBuilder(
             listenable: favorites,
             builder: (context, _) {
@@ -238,7 +250,6 @@ class _MatchScreenState extends State<MatchScreen> {
   }
 
   Widget _scoreHeader() {
-    final d = _detail;
     final started = !_m.notStarted;
     final big = started ? '${_m.homeScore ?? 0} - ${_m.awayScore ?? 0}' : _m.statusLabel;
     return Padding(
@@ -247,7 +258,7 @@ class _MatchScreenState extends State<MatchScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: _teamColumn(_m.home, C.primary, d?.scorersFor(_m.home.id)),
+            child: _teamColumn(_m.home, C.primary),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
@@ -272,26 +283,30 @@ class _MatchScreenState extends State<MatchScreen> {
             ),
           ),
           Expanded(
-            child: _teamColumn(_m.away, C.gold, d?.scorersFor(_m.away.id)),
+            child: _teamColumn(_m.away, C.gold),
           ),
         ],
       ),
     );
   }
 
-  Widget _teamColumn(Team t, Color ring, List<String>? scorers) {
+  Widget _teamColumn(Team t, Color ring) {
     return Column(
       children: [
-        Container(
-          width: 52,
-          height: 52,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: C.surface,
-            border: Border.all(color: ring, width: 2),
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => openTeam(context, t, _m.leagueCode),
+          child: Container(
+            width: 52,
+            height: 52,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: C.surface,
+              border: Border.all(color: ring, width: 2),
+            ),
+            child: TeamLogo(t.logo, size: 30),
           ),
-          child: TeamLogo(t.logo, size: 30),
         ),
         const SizedBox(height: 8),
         Text(t.name,
@@ -300,14 +315,6 @@ class _MatchScreenState extends State<MatchScreen> {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
                 fontSize: 14, fontWeight: FontWeight.w600, color: C.ink)),
-        if (scorers != null)
-          for (final s in scorers.take(5))
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(s,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: C.muted)),
-            ),
       ],
     );
   }

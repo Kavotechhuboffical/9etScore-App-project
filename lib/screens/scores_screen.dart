@@ -7,8 +7,10 @@ import '../models.dart';
 import '../services.dart';
 import '../theme.dart';
 import '../widgets/date_sheet.dart';
+import 'team_screen.dart';
 import '../widgets/match_tile.dart';
 import '../widgets/skeleton.dart';
+import '../widget_sync.dart';
 
 enum _Status { all, live, ft, ht }
 
@@ -16,7 +18,8 @@ enum _Status { all, live, ft, ht }
 class _TeamHit {
   final Team team;
   final String league;
-  const _TeamHit(this.team, this.league);
+  final String code;
+  const _TeamHit(this.team, this.league, this.code);
 }
 
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -140,6 +143,8 @@ class _ScoresScreenState extends State<ScoresScreen> {
         _error = null;
         _autoRetries = 0;
       });
+      // Keeps the home-screen widget fresh (throttled, quiet).
+      unawaited(syncHomeWidget());
     } catch (e) {
       if (!mounted || req != _req) return;
       // Nothing to show yet: try again by itself a couple of times (slow
@@ -550,11 +555,14 @@ class _ScoresScreenState extends State<ScoresScreen> {
           if (mine.isNotEmpty) ...[
             _myTeamsBand(),
             for (final m in mine)
-              MatchTile(m, caption: api.leagueName(m.leagueCode)),
+              MatchTile(m,
+                  key: ValueKey('mine-${m.id}'),
+                  caption: api.leagueName(m.leagueCode)),
           ],
           for (final code in ordered) ...[
             _leagueBand(api.leagueName(code)),
-            for (final m in byLeague[code]!) MatchTile(m),
+            for (final m in byLeague[code]!)
+              MatchTile(m, key: ValueKey('m-${m.id}')),
           ],
         ],
       ),
@@ -852,7 +860,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
       final league = api.leagueName(m.leagueCode);
       for (final t in [m.home, m.away]) {
         if (t.name.toLowerCase().contains(needle)) {
-          teamHits.putIfAbsent(t.id, () => _TeamHit(t, league));
+          teamHits.putIfAbsent(t.id, () => _TeamHit(t, league, m.leagueCode));
         }
       }
     }
@@ -905,21 +913,34 @@ class _ScoresScreenState extends State<ScoresScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           child: Row(
             children: [
-              TeamLogo(hit.team.logo, size: 36),
-              const SizedBox(width: 12),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _highlighted(hit.team.name, q),
-                    const SizedBox(height: 2),
-                    Text(hit.league,
-                        style: TextStyle(fontSize: 12, color: C.muted)),
-                  ],
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => openTeam(context, hit.team, hit.code),
+                  child: Row(
+                    children: [
+                      TeamLogo(hit.team.logo, size: 36),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _highlighted(hit.team.name, q),
+                            const SizedBox(height: 2),
+                            Text(hit.league,
+                                style:
+                                    TextStyle(fontSize: 12, color: C.muted)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               IconButton(
-                tooltip: fav ? 'Unfollow ${hit.team.name}' : 'Follow ${hit.team.name}',
+                tooltip: fav
+                    ? 'Unfollow ${hit.team.name}'
+                    : 'Follow ${hit.team.name}',
                 onPressed: () => favorites.toggle(hit.team),
                 icon: Icon(
                   fav ? Icons.star : Icons.star_border,
