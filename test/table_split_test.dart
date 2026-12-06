@@ -36,8 +36,11 @@ void main() {
     expect(home.first.points, 3);
     expect(home.last.points, 1);
     final away = splitTable(base, games, home: false);
-    expect(away.first.team.id, '2');
+    // A drew away at B (1 point); B lost its only away game (0 points).
+    expect(away.first.team.id, '1');
     expect(away.first.points, 1);
     expect(away.first.rank, 1);
+    expect(away.last.team.id, '2');
+    expect(away.last.points, 0);
   });
 }
