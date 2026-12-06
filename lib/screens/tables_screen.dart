@@ -1,13 +1,273 @@
 import 'package:flutter/material.dart';
 
-import 'competition_screen.dart';
+import '../config.dart';
+import '../models.dart';
+import '../services.dart';
+import '../theme.dart';
+import '../widgets/match_tile.dart';
+import '../widgets/skeleton.dart';
+import '../widgets/standings_table.dart';
+import 'team_screen.dart';
 
-/// The Tables tab: a competition page that opens on its Table. The dropdown
-/// switches competition and follows "My picks" from Settings when it is on.
-class TablesScreen extends StatelessWidget {
+/// League tables. The chips follow "My picks" from Settings when it is on.
+class TablesScreen extends StatefulWidget {
   const TablesScreen({super.key});
 
   @override
-  Widget build(BuildContext context) =>
-      const CompetitionHost(showBack: false, initialTab: 1);
+  State<TablesScreen> createState() => _TablesScreenState();
+}
+
+class _TablesScreenState extends State<TablesScreen> {
+  String? _code;
+  final Map<String, List<StandingRow>> _data = {};
+  bool _loading = false;
+  String? _error;
+  int _req = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    settings.addListener(_onSettings);
+    _ensureSelection();
+  }
+
+  @override
+  void dispose() {
+    settings.removeListener(_onSettings);
+    super.dispose();
+  }
+
+  void _onSettings() {
+    if (!mounted) return;
+    final before = _code;
+    setState(_ensureSelection);
+    if (_code != before) _load(_code!);
+  }
+
+  List<LeagueInfo> get _options {
+    if (settings.picksOnly && settings.picks.isNotEmpty) {
+      final known = {
+        for (final l in [...leagues, ...popularCompetitions]) l.code: l,
+      };
+      return [
+        for (final c in settings.picks)
+          known[c] ?? LeagueInfo(c, api.leagueName(c), api.leagueName(c)),
+      ];
+    }
+    return [...leagues];
+  }
+
+  /// Keep the selected chip valid when the list of chips changes.
+  void _ensureSelection() {
+    final options = _options;
+    if (options.isEmpty) return;
+    if (_code == null || !options.any((l) => l.code == _code)) {
+      _code = options.first.code;
+      if (!_started) {
+        _started = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _code != null) _load(_code!);
+        });
+      }
+    }
+  }
+
+  bool _started = false;
+
+  Future<void> _load(String code, {bool force = false}) async {
+    final req = ++_req;
+    var quiet = _data.containsKey(code);
+    if (!quiet) {
+      final saved = await api.cachedStandings(code);
+      if (!mounted || req != _req) return;
+      if (saved != null && saved.isNotEmpty) {
+        setState(() => _data[code] = saved);
+        quiet = true;
+      }
+    }
+    setState(() {
+      _loading = !quiet;
+      _error = null;
+    });
+    try {
+      final fresh = await api.standingsByCode(code, force: force);
+      if (!mounted || req != _req) return;
+      setState(() {
+        _data[code] = fresh;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted || req != _req) return;
+      setState(() {
+        _loading = false;
+        if (!_data.containsKey(code)) _error = busyMessage;
+      });
+    }
+  }
+
+  void _showInfo() {
+    final rows = _code == null ? null : _data[_code!];
+    final zones = rows == null
+        ? const <String, Color>{}
+        : StandingsTable.zoneColors(rows);
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: C.surface,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Table guide',
+                  style: TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w800, color: C.ink)),
+              const SizedBox(height: 14),
+              for (final e in zones.entries)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                            color: e.value, shape: BoxShape.circle),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(e.key,
+                            style: TextStyle(fontSize: 14, color: C.ink)),
+                      ),
+                    ],
+                  ),
+                ),
+              Text('Tap a team to open it. Long press to follow it.',
+                  style: TextStyle(fontSize: 14, color: C.muted)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _select(String code) {
+    if (code == _code) return;
+    setState(() => _code = code);
+    _load(code);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final options = _options;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text('Tables',
+                    style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w800,
+                        color: C.ink)),
+              ),
+              IconButton(
+                tooltip: 'Table guide',
+                onPressed: _showInfo,
+                icon: Icon(Icons.info_outline, color: C.ink),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(
+          height: 60,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            children: [
+              for (final l in options) _chip(l),
+            ],
+          ),
+        ),
+        Expanded(child: _body()),
+      ],
+    );
+  }
+
+  Widget _chip(LeagueInfo l) {
+    final on = l.code == _code;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: GestureDetector(
+        onTap: () => _select(l.code),
+        child: Container(
+          height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: on ? C.primarySoft : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: on ? C.primary : C.border),
+          ),
+          child: Text(l.shortName,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: on ? C.primary : C.ink,
+              )),
+        ),
+      ),
+    );
+  }
+
+  Widget _body() {
+    final code = _code;
+    if (code == null) {
+      return Center(
+        child: Text('Choose a competition in Settings.',
+            style: TextStyle(color: C.muted, fontWeight: FontWeight.w600)),
+      );
+    }
+    final rows = _data[code];
+    if (rows == null) {
+      if (_error != null) {
+        return ErrorView(_error!, onRetry: () => _load(code, force: true));
+      }
+      return const TableSkeleton();
+    }
+    if (rows.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Text('The table is not available for this competition.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: C.muted, fontWeight: FontWeight.w600)),
+        ),
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: () => _load(code, force: true),
+      child: ListenableBuilder(
+        listenable: favorites,
+        builder: (context, _) => ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          children: [
+            StandingsTable(
+              rows: rows,
+              highlight: favorites.teams.keys.toSet(),
+              showLegend: false,
+              onTap: (r) => openTeam(context, r.team, code),
+              onLongPress: (r) => favorites.toggle(r.team),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
