@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../config.dart';
+import '../reminders.dart';
 import '../services.dart';
 import '../theme.dart';
 import 'competitions_screen.dart';
@@ -105,6 +106,18 @@ class SettingsScreen extends StatelessWidget {
                     onTap: () => settings.setLiveRefresh(!settings.liveRefresh),
                   ),
                   _row(
+                    title: 'Kickoff reminders',
+                    top: true,
+                    subtitle: settings.reminders
+                        ? '15 minutes before your teams play'
+                        : 'Off',
+                    trailing: _Toggle(
+                      value: settings.reminders,
+                      onChanged: (v) => _setReminders(context, v),
+                    ),
+                    onTap: () => _setReminders(context, !settings.reminders),
+                  ),
+                  _row(
                     title: 'Theme',
                     top: true,
                     trailing: Row(
@@ -134,6 +147,25 @@ class SettingsScreen extends StatelessWidget {
         );
       },
     );
+  }
+
+  /// Turning reminders on asks the phone for permission first. If the phone
+  /// says no, the switch stays off and a short note says where to change it.
+  static Future<void> _setReminders(BuildContext context, bool on) async {
+    if (!on) {
+      await settings.setReminders(false);
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await requestReminderPermission();
+    if (ok) {
+      await settings.setReminders(true);
+    } else {
+      messenger.showSnackBar(const SnackBar(
+        content: Text(
+            'Allow notifications for Fulltime in your phone settings to get reminders.'),
+      ));
+    }
   }
 
   static String _themeName(ThemeMode m) {

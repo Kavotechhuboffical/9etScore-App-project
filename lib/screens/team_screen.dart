@@ -8,6 +8,7 @@ import '../team_data.dart';
 import '../theme.dart';
 import '../widgets/match_tile.dart';
 import '../widgets/skeleton.dart';
+import 'competition_screen.dart';
 
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _months = [
@@ -257,8 +258,17 @@ class _TeamScreenState extends State<TeamScreen> {
               style: TextStyle(
                   fontSize: 22, fontWeight: FontWeight.w800, color: C.ink)),
           const SizedBox(height: 2),
-          Text(api.leagueName(_code),
-              style: TextStyle(fontSize: 13, color: C.muted)),
+          GestureDetector(
+            onTap: () => openCompetition(context, _code),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Text(api.leagueName(_code),
+                  style: TextStyle(
+                      fontSize: 13,
+                      color: C.primary,
+                      fontWeight: FontWeight.w600)),
+            ),
+          ),
           if (r != null) ...[
             const SizedBox(height: 10),
             Container(

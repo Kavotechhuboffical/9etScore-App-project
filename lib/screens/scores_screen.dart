@@ -7,6 +7,7 @@ import '../models.dart';
 import '../services.dart';
 import '../theme.dart';
 import '../widgets/date_sheet.dart';
+import 'competition_screen.dart';
 import 'team_screen.dart';
 import '../widgets/match_tile.dart';
 import '../widgets/skeleton.dart';
@@ -158,6 +159,10 @@ class _ScoresScreenState extends State<ScoresScreen> {
       });
       // Keeps the home-screen widget fresh (throttled, quiet).
       unawaited(syncHomeWidget());
+      // A goal by a followed team while the app is open shows a banner.
+      if (_day == _today()) {
+        goalWatch.observe(list, favorites.teams.keys.toSet());
+      }
     } catch (e) {
       if (!mounted || req != _req) return;
       // Nothing to show yet: try again by itself a couple of times (slow
@@ -595,7 +600,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
                   caption: api.leagueName(m.leagueCode)),
           ],
           for (final code in ordered) ...[
-            _leagueBand(api.leagueName(code)),
+            _leagueBand(api.leagueName(code), code),
             for (final m in byLeague[code]!)
               MatchTile(m, key: ValueKey('m-${m.id}')),
           ],
@@ -621,14 +626,29 @@ class _ScoresScreenState extends State<ScoresScreen> {
     );
   }
 
-  Widget _leagueBand(String name) {
-    return Container(
-      width: double.infinity,
-      color: C.adBg,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Text(name,
-          style: TextStyle(
-              fontSize: 13, fontWeight: FontWeight.w600, color: C.muted)),
+  /// The competition name above its matches. Tap it to open the competition.
+  Widget _leagueBand(String name, String code) {
+    final canOpen = code.isNotEmpty;
+    return InkWell(
+      onTap: canOpen ? () => openCompetition(context, code) : null,
+      child: Container(
+        width: double.infinity,
+        color: C.adBg,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(name,
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: C.muted)),
+            ),
+            if (canOpen)
+              Icon(Icons.chevron_right, size: 18, color: C.muted),
+          ],
+        ),
+      ),
     );
   }
 
