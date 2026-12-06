@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets/date_sheet.dart';
 import '../widgets/league_logo.dart';
 import 'competition_screen.dart';
+import 'settings_screen.dart';
 import 'team_screen.dart';
 import '../widgets/match_tile.dart';
 import '../widgets/skeleton.dart';
@@ -353,66 +354,80 @@ class _ScoresScreenState extends State<ScoresScreen> {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                // Calendar
                 Semantics(
                   button: true,
-                  label: 'Search',
+                  label: 'Pick a date',
                   child: GestureDetector(
-                    onTap: _openSearch,
+                    onTap: _openCalendar,
                     child: Container(
-                      width: 44,
-                      height: 44,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(color: C.border),
+                      height: picked ? 32 : 44,
+                      width: picked ? null : 44,
+                      padding: picked
+                          ? const EdgeInsets.symmetric(horizontal: 10)
+                          : EdgeInsets.zero,
+                      // Plain icon normally; a small tinted tag only when
+                      // another day is picked, so the date can be read.
+                      decoration: picked
+                          ? BoxDecoration(
+                              color: C.primarySoft,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: C.primary),
+                            )
+                          : null,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.calendar_today_outlined,
+                              size: picked ? 15 : 22,
+                              color: picked ? C.primary : C.ink),
+                          if (picked) ...[
+                            const SizedBox(width: 5),
+                            Text(_dayLabel(_day),
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    height: 1.1,
+                                    fontWeight: FontWeight.w700,
+                                    color: C.primary)),
+                          ],
+                        ],
                       ),
-                      child: Icon(Icons.search, size: 22, color: C.ink),
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-            Semantics(
-              button: true,
-              label: 'Pick a date',
-              child: GestureDetector(
-                onTap: _openCalendar,
-                child: Container(
-                  height: picked ? 32 : 44,
-                  width: picked ? null : 44,
-                  padding: picked
-                      ? const EdgeInsets.symmetric(horizontal: 10)
-                      : EdgeInsets.zero,
-                  decoration: BoxDecoration(
-                    color: picked ? C.primarySoft : Colors.transparent,
-                    borderRadius: BorderRadius.circular(picked ? 16 : 22),
-                    border:
-                        Border.all(color: picked ? C.primary : C.border),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.calendar_today_outlined,
-                          size: picked ? 15 : 20,
-                          color: picked ? C.primary : C.ink),
-                      if (picked) ...[
-                        const SizedBox(width: 5),
-                        Text(_dayLabel(_day),
-                            style: TextStyle(
-                                fontSize: 12,
-                                height: 1.1,
-                                fontWeight: FontWeight.w700,
-                                color: C.primary)),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ),
+                const SizedBox(width: 2),
+                // Search
+                _roundButton('Search', Icons.search, _openSearch),
+                const SizedBox(width: 2),
+                // Settings
+                _roundButton('Settings', Icons.tune, _openSettings),
               ],
             ),
         ],
       ),
+    );
+  }
+
+  Widget _roundButton(String label, IconData icon, VoidCallback onTap) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 44,
+          height: 44,
+          alignment: Alignment.center,
+          child: Icon(icon, size: 24, color: C.ink),
+        ),
+      ),
+    );
+  }
+
+  void _openSettings() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const SettingsScreen()),
     );
   }
 

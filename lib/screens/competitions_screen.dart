@@ -23,6 +23,7 @@ class CompetitionsScreen extends StatefulWidget {
 class _CompetitionsScreenState extends State<CompetitionsScreen> {
   final TextEditingController _search = TextEditingController();
   late final Set<String> _sel;
+  late bool _mine = settings.picksOnly;
   List<_Option> _popular = [];
   List<_Option> _other = [];
 
@@ -135,6 +136,25 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                 ),
               ),
               Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _segment('All available', !_mine, () {
+                        setState(() => _mine = false);
+                        settings.setPicksOnly(false);
+                      }),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _segment('My picks', _mine,
+                          () => setState(() => _mine = true)),
+                    ),
+                  ],
+                ),
+              ),
+              if (_mine) ...[
+              Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Container(
                   height: 48,
@@ -231,6 +251,19 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                   ),
                 ),
               ),
+              ] else
+                Expanded(
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Text(
+                          'Showing every competition available. Tap My picks to choose only the ones you want.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              fontSize: 14, height: 1.4, color: C.muted)),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
@@ -264,6 +297,27 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
         ),
       ),
     ];
+  }
+
+  Widget _segment(String label, bool on, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 44,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: on ? C.primarySoft : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: on ? C.primary : C.border),
+        ),
+        child: Text(label,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: on ? C.primary : C.ink,
+            )),
+      ),
+    );
   }
 
   Widget _smallButton(String label, VoidCallback onTap) {
