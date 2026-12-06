@@ -88,4 +88,35 @@ void main() {
     expect(detail.awayForm.single.result, 'D');
     expect(detail.hasForm, true);
   });
+
+  test('reads last meetings and counts wins for each side', () {
+    Map<String, dynamic> game(String at, String home, String away, String date) =>
+        {
+          'atVs': at,
+          'homeTeamScore': home,
+          'awayTeamScore': away,
+          'gameDate': date,
+          'opponent': {'id': '20', 'displayName': 'Away FC'},
+        };
+    final detail = MatchDetail.fromEspn({
+      'headToHeadGames': [
+        {
+          'team': {'id': '10'},
+          'events': [
+            game('vs', '2', '0', '2026-03-01T15:00:00Z'), // Home FC won
+            game('@', '1', '1', '2026-01-01T15:00:00Z'), // draw
+            game('@', '3', '0', '2025-10-01T15:00:00Z'), // Away FC won at home
+          ],
+        },
+      ],
+    }, match);
+    expect(detail.hasMeetings, true);
+    expect(detail.hasFormTab, true);
+    expect(detail.meetings.length, 3);
+    expect(detail.meetings.first.scoreText, '2 - 0'); // newest first
+    expect(detail.homeWins, 1);
+    expect(detail.draws, 1);
+    expect(detail.awayWins, 1);
+    expect(detail.meetings.last.homeName, 'Away FC');
+  });
 }
