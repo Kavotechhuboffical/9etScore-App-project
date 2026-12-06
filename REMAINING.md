@@ -262,3 +262,33 @@ P7. Goal alerts as push notifications (needs a small server or feed; its own pro
   Banners only appear while the app is open and the Scores list is refreshing (live refresh on).
 - Note: the home-screen widget plugin is switched off in this zip (widget_sync.dart is a stub, workflow does not
   run tool/setup_widget.py, pubspec has no home_widget). The owner wants the widget kept in the repo but not worked on.
+
+## Tables redesign (7 Dec 2026, owner sent a Play Store sample)
+31. Tables screen restyled to look premium: lib/widgets/standings_table.dart rewritten. Columns # Team P W D L GD Pts,
+   plus F/A when the screen is 380dp or wider and the feed has goals (StandingRow.goalsFor/goalsAgainst read from ESPN
+   stats pointsFor/pointsAgainst, UNVERIFIED names: if F/A never shows, send one raw standings entry). Tinted header,
+   rounded card, thin row dividers, rounded zone bar, GD green/red, bold Pts, tabular digits, dot legend under the card.
+   Tap a row opens the team page, long press follows. Home/Away pills and season dropdown from the sample are NOT built
+   (ESPN standings feed only gives the current overall table).
+   NOTE: this zip did NOT contain the P5 polish work done in the other account (haptics, tabular digits elsewhere,
+   predictive back, empty states, sliding tab indicator, collapsing match header, themed icon, splash colour).
+   Merge this change into the newer repo, or ask to redo P5 here.
+
+32. Tables tab is now a full competition page (7 Dec 2026, owner sent a Play Store sample): lib/screens/competition_screen.dart
+   rewritten. CompetitionHost (keeps the chosen competition, follows My picks) shows CompetitionView: dark header card with
+   league logo (api.resolveLeagueLogo, core league feed `logos`, UNVERIFIED), name, country (countryOf in config.dart) and an
+   info icon (replaces the star) that opens the "Table guide" sheet (zone colours + "Tap a team to open it. Long press to follow
+   it."); tabs Matches / Table / News; Table tab has the league dropdown (bottom sheet, season label from seasonLabel()) and
+   All / Home / Away pills. Home and Away are worked out from the season's finished matches (api.seasonResults, scoreboard
+   dates=seasonStart-today&limit=1000, UNVERIFIED; lib/table_split.dart + test/table_split_test.dart). The colour key and
+   hint are no longer under the table. News tab shows "News is coming soon" until a feed is chosen. openCompetition() now
+   opens the same page on Matches with a back button. tables_screen.dart is a thin wrapper. New widget lib/widgets/league_logo.dart.
+
+33. News tab built (7 Dec 2026). lib/news.dart (NewsItem, parseList, timeAgo; test/news_test.dart), api.news / api.cachedNews
+   (ESPN `soccer/{league}/news?limit=25`, falls back to `soccer/all/news` when the league has none; stale-first; UNVERIFIED
+   against live ESPN soccer data: if the tab stays empty or fails send one raw response), lib/widgets/news_list.dart (big first
+   story with picture, then rows), lib/screens/article_screen.dart (reads the story INSIDE the app with webview_flutter, back
+   goes back inside first, app links blocked, no open-in-browser, rule 16), NewsSkeleton in skeleton.dart. worker.js now caches
+   /news for 5 min (redeploy the relay by pushing, deploy-relay.yml). Not used: BBC/Guardian RSS (licence not checked).
+
+34. Match page header: removed the round ring and white disc around the team crests (owner: show the logo natively); crests are now 52dp with no frame (match_screen.dart _teamColumn).
