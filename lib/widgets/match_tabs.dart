@@ -523,7 +523,10 @@ class TableTab extends StatelessWidget {
     if (data.isEmpty) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        children: [_emptyNote('The table is not available for this competition.')],
+        children: [
+          _emptyNote(
+              'The table is not available for this competition yet.\nPull down to refresh.')
+        ],
       );
     }
     var list = data;
@@ -852,7 +855,7 @@ class FormTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!detail.hasForm) {
+    if (!detail.hasFormTab) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
@@ -864,10 +867,130 @@ class FormTab extends StatelessWidget {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(16),
       children: [
-        _teamCard(match.home, detail.homeForm),
-        const SizedBox(height: 16),
-        _teamCard(match.away, detail.awayForm),
+        if (detail.hasForm) ...[
+          _teamCard(match.home, detail.homeForm),
+          const SizedBox(height: 16),
+          _teamCard(match.away, detail.awayForm),
+        ],
+        if (detail.hasMeetings) ...[
+          if (detail.hasForm) const SizedBox(height: 16),
+          _meetingsCard(),
+        ],
       ],
+    );
+  }
+
+  /// "Last meetings": who won how many, then each earlier game.
+  Widget _meetingsCard() {
+    final hw = detail.homeWins;
+    final dr = detail.draws;
+    final aw = detail.awayWins;
+    final total = hw + dr + aw;
+    Widget bar() {
+      if (total == 0) return const SizedBox.shrink();
+      Widget seg(int n, Color c) => n == 0
+          ? const SizedBox.shrink()
+          : Expanded(
+              flex: n,
+              child: Container(height: 8, color: c),
+            );
+      return Padding(
+        padding: const EdgeInsets.only(top: 10, bottom: 6),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: Row(
+            children: [
+              seg(hw, _homeColor),
+              seg(dr, C.switchOff),
+              seg(aw, _awayColor),
+            ],
+          ),
+        ),
+      );
+    }
+
+    Widget tally(String big, String small, CrossAxisAlignment a) => Column(
+          crossAxisAlignment: a,
+          children: [
+            Text(big,
+                style: TextStyle(
+                    fontSize: 24, fontWeight: FontWeight.w800, color: C.ink)),
+            Text(small,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: C.muted)),
+          ],
+        );
+
+    return _card(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Last meetings',
+              style: TextStyle(
+                  fontSize: 16, fontWeight: FontWeight.w700, color: C.ink)),
+          const SizedBox(height: 12),
+          if (total > 0) ...[
+            Row(
+              children: [
+                Expanded(
+                    child: tally('$hw', '${match.home.name} wins',
+                        CrossAxisAlignment.start)),
+                tally('$dr', 'Draws', CrossAxisAlignment.center),
+                Expanded(
+                    child: tally('$aw', '${match.away.name} wins',
+                        CrossAxisAlignment.end)),
+              ],
+            ),
+            bar(),
+            const SizedBox(height: 6),
+          ],
+          for (final m in detail.meetings) _meetingRow(m),
+        ],
+      ),
+    );
+  }
+
+  Widget _meetingRow(PastMeeting m) {
+    final d = m.date;
+    final when = d == null
+        ? ''
+        : '${d.day} ${_formMonths[d.month - 1]}\n${d.year}';
+    return Container(
+      constraints: const BoxConstraints(minHeight: 52),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: C.border)),
+      ),
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 50,
+            child: Text(when,
+                style: TextStyle(fontSize: 12, color: C.muted, height: 1.3)),
+          ),
+          Expanded(
+            child: Text(m.homeName,
+                textAlign: TextAlign.right,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 14, color: C.ink)),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Text(m.scoreText,
+                style: TextStyle(
+                    fontSize: 14, fontWeight: FontWeight.w700, color: C.ink)),
+          ),
+          Expanded(
+            child: Text(m.awayName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 14, color: C.ink)),
+          ),
+        ],
+      ),
     );
   }
 
