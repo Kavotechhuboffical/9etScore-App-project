@@ -12,6 +12,8 @@ class SettingsStore extends ChangeNotifier {
   static const _kRecents = 'recent_searches';
   static const _kFab = 'search_button_pos';
   static const _kTheme = 'theme_mode';
+  static const _kOnboarded = 'onboarded';
+  static const _kReminders = 'kickoff_reminders';
 
   /// false = all available competitions, true = only [picks].
   bool picksOnly = false;
@@ -24,6 +26,13 @@ class SettingsStore extends ChangeNotifier {
 
   /// system, light or dark.
   ThemeMode themeMode = ThemeMode.system;
+
+  /// The first-run screens (competitions, teams, reminders) were completed or
+  /// skipped. Starts true so nothing flashes before [load] has run.
+  bool onboarded = true;
+
+  /// A reminder shortly before a followed team kicks off.
+  bool reminders = false;
 
   SharedPreferences? _prefs;
 
@@ -51,6 +60,10 @@ class SettingsStore extends ChangeNotifier {
       'dark' => ThemeMode.dark,
       _ => ThemeMode.system,
     };
+    reminders = p.getBool(_kReminders) ?? false;
+    // People who already picked competitions before this screen existed do not
+    // need it. (main.dart also skips it when teams are already followed.)
+    onboarded = p.getBool(_kOnboarded) ?? picks.isNotEmpty;
   }
 
   /// Should a match from this competition be shown?
@@ -86,6 +99,18 @@ class SettingsStore extends ChangeNotifier {
     themeMode = m;
     _changed();
     await _prefs?.setString(_kTheme, m.name);
+  }
+
+  Future<void> setOnboarded(bool v) async {
+    onboarded = v;
+    _changed();
+    await _prefs?.setBool(_kOnboarded, v);
+  }
+
+  Future<void> setReminders(bool v) async {
+    reminders = v;
+    _changed();
+    await _prefs?.setBool(_kReminders, v);
   }
 
   Future<void> addRecent(String q) async {

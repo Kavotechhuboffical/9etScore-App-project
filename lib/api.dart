@@ -608,4 +608,71 @@ class ApiClient {
     if (error != null) throw ApiException(_explain(error, 'this team'));
     return null;
   }
+
+  // ------------------------------------------------ one competition's matches
+
+  // A week either side of today in the competition's own scoreboard.
+  // UNVERIFIED against live ESPN data: if a competition page shows no matches,
+  // send one raw response of this address.
+  String _leagueMatchesUrl(String slug) {
+    final now = DateTime.now();
+    final from = now.subtract(const Duration(days: 7));
+    final to = now.add(const Duration(days: 7));
+    return '$espnSite/$slug/scoreboard?dates=${_ymd(from)}-${_ymd(to)}&limit=300';
+  }
+
+  List<MatchItem> _parseLeagueMatches(Map<String, dynamic>? json, String code) {
+    final items = <MatchItem>[];
+    for (final e in (json?['events'] as List?) ?? const []) {
+      if (e is Map<String, dynamic>) items.add(MatchItem.fromEspn(e, code));
+    }
+    items.sort((a, b) => a.kickoff.compareTo(b.kickoff));
+    return items;
+  }
+
+  /// Saved matches of one competition, shown instantly while fresh ones load.
+  Future<List<MatchItem>?> cachedLeagueMatches(String code) async {
+    final slug = await resolveLeagueSlug(code);
+    if (slug.isEmpty || RegExp(r'^l\d+$').hasMatch(slug)) return null;
+    final json = await _stale(_leagueMatchesUrl(slug));
+    if (json == null) return null;
+    try {
+      return _parseLeagueMatches(json, code);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Matches of one competition from a week ago to a week ahead. If the
+  /// competition's own feed has nothing, falls back to the all-matches feed
+  /// for today and the next two days, filtered to this competition.
+  Future<List<MatchItem>> leagueMatches(String code, {bool force = false}) async {
+    Object? error;
+    final slug = await resolveLeagueSlug(code);
+    if (slug.isNotEmpty && !RegExp(r'^l\d+$').hasMatch(slug)) {
+      try {
+        final json = await _get(_leagueMatchesUrl(slug),
+            ttl: force ? Duration.zero : const Duration(minutes: 2));
+        final list = _parseLeagueMatches(json, code);
+        if (list.isNotEmpty) return list;
+      } catch (e) {
+        error = e;
+      }
+    }
+    final today = DateTime.now();
+    final base = DateTime(today.year, today.month, today.day);
+    final found = <MatchItem>[];
+    for (var i = 0; i < 3; i++) {
+      try {
+        final day = await fixturesByDate(base.add(Duration(days: i)),
+            forceRefresh: force);
+        found.addAll(day.where((m) => m.leagueCode == code || m.leagueCode == slug));
+      } catch (e) {
+        error ??= e;
+      }
+    }
+    if (found.isEmpty && error != null) throw ApiException(_explain(error, 'the matches'));
+    found.sort((a, b) => a.kickoff.compareTo(b.kickoff));
+    return found;
+  }
 }

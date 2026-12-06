@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'screens/favorites_screen.dart';
+import 'reminders.dart';
 import 'screens/highlights_screen.dart';
+import 'screens/onboarding_screen.dart';
 import 'screens/scores_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/splash_screen.dart';
@@ -12,6 +14,7 @@ import 'screens/tables_screen.dart';
 import 'services.dart';
 import 'theme.dart';
 import 'widget_sync.dart';
+import 'widgets/goal_banner.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -102,7 +105,7 @@ class _Root extends StatefulWidget {
   State<_Root> createState() => _RootState();
 }
 
-class _RootState extends State<_Root> {
+class _RootState extends State<_Root> with WidgetsBindingObserver {
   bool _splashDone = false;
 
   @override
@@ -116,14 +119,55 @@ class _RootState extends State<_Root> {
     // Keep the home-screen widget in step with the app (quiet, never fails).
     unawaited(syncHomeWidget());
     favorites.addListener(() => syncHomeWidget(minGap: Duration.zero));
+    // Someone who already follows teams does not need the first-run screens.
+    if (!settings.onboarded && favorites.teams.isNotEmpty) {
+      settings.setOnboarded(true);
+    }
+    // Kick-off reminders: refresh at start, when teams change, on return.
+    WidgetsBinding.instance.addObserver(this);
+    favorites.addListener(_remind);
+    settings.addListener(_onSettings);
+    unawaited(syncReminders());
     Future<void>.delayed(const Duration(milliseconds: 1500), () {
       if (mounted) setState(() => _splashDone = true);
     });
   }
 
+  bool _remindersOn = settings.reminders;
+
+  void _remind() => unawaited(syncReminders(force: true));
+
+  // Only the reminders switch matters here, not theme or search changes.
+  void _onSettings() {
+    if (settings.reminders != _remindersOn) {
+      _remindersOn = settings.reminders;
+      _remind();
+    }
+  }
+
   @override
-  Widget build(BuildContext context) =>
-      _splashDone ? const HomeShell() : const SplashScreen();
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(syncReminders());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    favorites.removeListener(_remind);
+    settings.removeListener(_onSettings);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_splashDone) return const SplashScreen();
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) => settings.onboarded
+          ? const HomeShell()
+          : OnboardingScreen(onDone: () => setState(() {})),
+    );
+  }
 }
 
 class HomeShell extends StatefulWidget {
@@ -150,9 +194,11 @@ class _HomeShellState extends State<HomeShell> {
       value: overlayStyle(dark: dark),
       child: Scaffold(
         backgroundColor: C.bg,
-        body: SafeArea(
-          bottom: false,
-          child: IndexedStack(index: _index, children: pages),
+        body: GoalBannerHost(
+          child: SafeArea(
+            bottom: false,
+            child: IndexedStack(index: _index, children: pages),
+          ),
         ),
         bottomNavigationBar: DecoratedBox(
           decoration: BoxDecoration(
