@@ -390,14 +390,11 @@ class _HighlightPage extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('Big banner ad',
+                  Text('Ad space',
                       style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
                           color: C.ink)),
-                  const SizedBox(height: 6),
-                  Text('Medium rectangle, 300 x 250',
-                      style: TextStyle(fontSize: 13, color: C.muted)),
                 ],
               ),
             ),

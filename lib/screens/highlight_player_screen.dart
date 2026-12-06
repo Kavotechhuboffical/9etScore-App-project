@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../config.dart';
 import '../highlights.dart';
 import '../theme.dart';
 import '../widgets/skeleton.dart';
@@ -216,7 +217,7 @@ allow="autoplay; encrypted-media; picture-in-picture"></iframe></body></html>'''
                 children: [
                   Icon(Icons.cloud_off, size: 36, color: C.muted),
                   const SizedBox(height: 10),
-                  Text('Could not load this video.',
+                  Text(busyMessage,
                       textAlign: TextAlign.center,
                       style: TextStyle(color: C.ink)),
                   const SizedBox(height: 10),

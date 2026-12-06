@@ -55,7 +55,6 @@ class _ScoresScreenState extends State<ScoresScreen> {
   List<MatchItem> _matches = [];
   bool _loading = true;
   String? _error;
-  bool _offline = false; // showing saved scores because the refresh failed
   int _req = 0;
   int _autoRetries = 0;
   Timer? _timer;
@@ -138,7 +137,6 @@ class _ScoresScreenState extends State<ScoresScreen> {
         _matches = list;
         _loading = false;
         _error = null;
-        _offline = false;
         _autoRetries = 0;
       });
     } catch (e) {
@@ -153,11 +151,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
       }
       setState(() {
         _loading = false;
-        if (_matches.isEmpty) {
-          _error = '$e';
-        } else {
-          _offline = true;
-        }
+        if (_matches.isEmpty) _error = '$e';
       });
     }
   }
@@ -166,9 +160,11 @@ class _ScoresScreenState extends State<ScoresScreen> {
     if (d == _day) return;
     setState(() {
       _day = d;
+      if (d != _today() && (_status == _Status.live || _status == _Status.ht)) {
+        _status = _Status.all;
+      }
       _matches = [];
       _league = null;
-      _offline = false;
       _autoRetries = 0;
     });
     _load();
@@ -321,12 +317,17 @@ class _ScoresScreenState extends State<ScoresScreen> {
           Row(
             children: [
               _pill('All', _Status.all),
-              const SizedBox(width: 6),
-              _pill('Live', _Status.live, dot: true),
+              // Live and HT only make sense for today.
+              if (_day == _today()) ...[
+                const SizedBox(width: 6),
+                _pill('Live', _Status.live, dot: true),
+              ],
               const SizedBox(width: 6),
               _pill('FT', _Status.ft),
-              const SizedBox(width: 6),
-              _pill('HT', _Status.ht),
+              if (_day == _today()) ...[
+                const SizedBox(width: 6),
+                _pill('HT', _Status.ht),
+              ],
             ],
           ),
         ],
@@ -513,12 +514,6 @@ class _ScoresScreenState extends State<ScoresScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 96),
         children: [
-          if (_offline)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
-              child: Text('Showing saved scores. Pull down to refresh.',
-                  style: TextStyle(fontSize: 12, color: C.muted)),
-            ),
           for (final code in ordered) ...[
             _leagueBand(api.leagueName(code)),
             for (final m in byLeague[code]!) MatchTile(m),

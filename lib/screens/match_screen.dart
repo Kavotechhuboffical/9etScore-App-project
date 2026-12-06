@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../match_detail.dart';
+import '../config.dart';
 import '../models.dart';
 import '../services.dart';
 import '../theme.dart';
@@ -27,7 +28,7 @@ class MatchScreen extends StatefulWidget {
 }
 
 class _MatchScreenState extends State<MatchScreen> {
-  static const _tabs = ['Summary', 'Lineups', 'Table', 'Stats'];
+  static const _tabs = ['Summary', 'Lineups', 'Form', 'Table', 'Stats'];
 
   late MatchItem _m;
   MatchDetail? _detail;
@@ -139,7 +140,7 @@ class _MatchScreenState extends State<MatchScreen> {
       setState(() {
         if (_rows == null) {
           _tableError =
-              "We couldn't load the table right now. Please try again in a moment.";
+              busyMessage;
         }
       });
     }
@@ -315,7 +316,7 @@ class _MatchScreenState extends State<MatchScreen> {
                 behavior: HitTestBehavior.opaque,
                 onTap: () => setState(() {
                   _tab = i;
-                  if (i == 2 && !_tableStarted) {
+                  if (i == 3 && !_tableStarted) {
                     _tableStarted = true;
                     _loadTable();
                   }
@@ -333,7 +334,7 @@ class _MatchScreenState extends State<MatchScreen> {
                   ),
                   child: Text(_tabs[i],
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: _tab == i ? C.primary : C.muted,
                       )),
@@ -347,7 +348,7 @@ class _MatchScreenState extends State<MatchScreen> {
 
   Widget _body() {
     // The table has its own feed, so it works even without match details.
-    if (_tab == 2) {
+    if (_tab == 3) {
       return RefreshIndicator(
         onRefresh: () => _loadTable(force: true),
         child: TableTab(
@@ -371,7 +372,9 @@ class _MatchScreenState extends State<MatchScreen> {
     switch (_tab) {
       case 1:
         tab = LineupsTab(match: _m, detail: d);
-      case 3:
+      case 2:
+        tab = FormTab(match: _m, detail: d);
+      case 4:
         tab = StatsTab(match: _m, detail: d);
       default:
         tab = SummaryTab(match: _m, detail: d);

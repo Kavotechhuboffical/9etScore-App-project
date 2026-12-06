@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../config.dart';
 import '../models.dart';
 import '../services.dart';
 import '../theme.dart';
@@ -200,7 +201,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         SizedBox(
           height: 300,
           child: ErrorView(
-              "We couldn't load your matches right now. Please try again in a moment.",
+              busyMessage,
               onRetry: () => _load(force: true)),
         )
       else if (mine.isEmpty)
