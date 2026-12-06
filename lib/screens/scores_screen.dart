@@ -49,9 +49,6 @@ class ScoresScreen extends StatefulWidget {
 }
 
 class _ScoresScreenState extends State<ScoresScreen> {
-  static const _fabSize = 56.0;
-  static const _fabMargin = 16.0;
-
   late DateTime _day;
   _Status _status = _Status.all;
   String? _league; // league code, null = all
@@ -72,20 +69,10 @@ class _ScoresScreenState extends State<ScoresScreen> {
   bool _poolLoading = false;
   int _poolReq = 0;
 
-  // Floating search button: fx 0 = left edge, 1 = right edge; fy 0..1 = top..bottom.
-  double _fx = 1;
-  double _fy = 0.92;
-  bool _dragging = false;
-
   @override
   void initState() {
     super.initState();
     _day = _today();
-    final pos = settings.fabPos;
-    if (pos != null) {
-      _fx = pos.dx.clamp(0.0, 1.0).toDouble();
-      _fy = pos.dy.clamp(0.0, 1.0).toDouble();
-    }
     settings.addListener(_onSettings);
     _load();
     _timer = Timer.periodic(const Duration(seconds: 30), (_) {
@@ -293,29 +280,20 @@ class _ScoresScreenState extends State<ScoresScreen> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _searching) _closeSearch();
       },
-      child: LayoutBuilder(
-        builder: (context, box) {
-          return Stack(
-            children: [
-              Column(
-                children: [
-                  _header(),
-                  if (_searching) _searchBar() else _filterRow(),
-                  if (!_searching) _leagueChips(),
-                  Expanded(
-                    child: _searching
-                        ? _searchBody()
-                        : ListenableBuilder(
-                            listenable: favorites,
-                            builder: (context, _) => _matchesBody(),
-                          ),
+      child: Column(
+        children: [
+          _header(),
+          if (_searching) _searchBar() else _filterRow(),
+          if (!_searching) _leagueChips(),
+          Expanded(
+            child: _searching
+                ? _searchBody()
+                : ListenableBuilder(
+                    listenable: favorites,
+                    builder: (context, _) => _matchesBody(),
                   ),
-                ],
-              ),
-              if (!_searching) _fab(box),
-            ],
-          );
-        },
+          ),
+        ],
       ),
     );
   }
@@ -332,6 +310,27 @@ class _ScoresScreenState extends State<ScoresScreen> {
               style: TextStyle(
                   fontSize: 28, fontWeight: FontWeight.w800, color: C.ink)),
           if (!_searching)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Semantics(
+                  button: true,
+                  label: 'Search',
+                  child: GestureDetector(
+                    onTap: _openSearch,
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(color: C.border),
+                      ),
+                      child: Icon(Icons.search, size: 22, color: C.ink),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
             Semantics(
               button: true,
               label: 'Pick a date',
@@ -365,6 +364,8 @@ class _ScoresScreenState extends State<ScoresScreen> {
                   ),
                 ),
               ),
+            ),
+              ],
             ),
         ],
       ),
@@ -550,7 +551,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
       onRefresh: () => _load(force: true),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(bottom: 96),
+        padding: const EdgeInsets.only(bottom: 24),
         children: [
           if (mine.isNotEmpty) ...[
             _myTeamsBand(),
@@ -594,55 +595,6 @@ class _ScoresScreenState extends State<ScoresScreen> {
       child: Text(name,
           style: TextStyle(
               fontSize: 13, fontWeight: FontWeight.w600, color: C.muted)),
-    );
-  }
-
-  // ------------------------------------------------------ floating button
-
-  Widget _fab(BoxConstraints box) {
-    final double spanX =
-        (box.maxWidth - _fabSize - _fabMargin * 2).clamp(1.0, 9999.0).toDouble();
-    final double spanY = (box.maxHeight - _fabSize - _fabMargin * 2)
-        .clamp(1.0, 9999.0)
-        .toDouble();
-    return AnimatedPositioned(
-      duration: _dragging ? Duration.zero : const Duration(milliseconds: 200),
-      curve: Curves.easeOut,
-      left: _fabMargin + _fx * spanX,
-      top: _fabMargin + _fy * spanY,
-      child: GestureDetector(
-        onTap: _openSearch,
-        onPanStart: (_) => setState(() => _dragging = true),
-        onPanUpdate: (d) {
-          setState(() {
-            _fx = (_fx + d.delta.dx / spanX).clamp(0.0, 1.0).toDouble();
-            _fy = (_fy + d.delta.dy / spanY).clamp(0.0, 1.0).toDouble();
-          });
-        },
-        onPanEnd: (_) {
-          setState(() {
-            _dragging = false;
-            _fx = _fx < 0.5 ? 0 : 1;
-          });
-          settings.saveFabPos(Offset(_fx, _fy));
-        },
-        child: Container(
-          width: _fabSize,
-          height: _fabSize,
-          decoration: BoxDecoration(
-            color: C.primary,
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.3),
-                blurRadius: 14,
-                offset: const Offset(0, 5),
-              ),
-            ],
-          ),
-          child: Icon(Icons.search, color: C.onPrimary, size: 26),
-        ),
-      ),
     );
   }
 
