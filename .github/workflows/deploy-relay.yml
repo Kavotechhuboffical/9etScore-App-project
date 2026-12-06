@@ -1,0 +1,37 @@
+name: Deploy relay
+
+# Puts worker/worker.js on Cloudflare as the "fulltime-relay" Worker.
+# Needs two repository secrets: CF_API_TOKEN and CF_ACCOUNT_ID.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'worker/**'
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Upload the Worker
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        run: |
+          curl -sS --fail-with-body -X PUT \
+            "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/workers/scripts/fulltime-relay" \
+            -H "Authorization: Bearer ${CF_API_TOKEN}" \
+            -F 'metadata={"main_module":"worker.js","compatibility_date":"2025-01-01"};type=application/json' \
+            -F 'worker.js=@worker/worker.js;type=application/javascript+module'
+
+      - name: Turn on the workers.dev address
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        run: |
+          curl -sS --fail-with-body -X POST \
+            "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/workers/scripts/fulltime-relay/subdomain" \
+            -H "Authorization: Bearer ${CF_API_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data '{"enabled":true}'
