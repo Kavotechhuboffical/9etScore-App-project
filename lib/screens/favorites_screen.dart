@@ -200,7 +200,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         SizedBox(
           height: 300,
           child: ErrorView(
-              'Could not load your matches. Check your connection and try again.',
+              "We couldn't load your matches right now. Please try again in a moment.",
               onRetry: () => _load(force: true)),
         )
       else if (mine.isEmpty)

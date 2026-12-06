@@ -139,7 +139,7 @@ class _MatchScreenState extends State<MatchScreen> {
       setState(() {
         if (_rows == null) {
           _tableError =
-              'Could not load the table. Check your connection and try again.';
+              "We couldn't load the table right now. Please try again in a moment.";
         }
       });
     }
