@@ -26,8 +26,14 @@ it to me.
 
 ## Using the app
 
-- **Scores**: pick a day (-4 to +4 days) and filter by league. Pull to refresh.
-  Today's view refreshes every minute.
+- **Scores**: tap the calendar icon (top right) to pick a day, 30 days back or
+  ahead, and filter by league. Under the title are the status filters: All, Live,
+  FT and HT on today; All and FT on past days; none on future days. Matches of teams you
+  follow are pinned at the top under "My teams" (on the All chip). Pull to
+  refresh. Today's view refreshes every minute.
+- **Match page**: Summary, Lineups, Form, Table, Stats. Form (recent form plus
+  last meetings) only shows when the feed has something for that match. A missing table shows a calm note, never
+  the system error.
 - **Tables**: choose a league. Long-press a row to follow that team.
 - **Favorites**: long-press any match to follow either team. The tab shows
   their matches over the next 3 days.
@@ -44,6 +50,7 @@ lib/
   services.dart                shared api and favorites instances
   screens/                     scores, tables, favorites
   widgets/match_tile.dart      match row, team logo, error view
+  widgets/date_sheet.dart      calendar bottom sheet for the Scores date
 test/models_test.dart          parsing tests
 tool/setup_android.py          switches the generated android/ to release signing
 .github/workflows/build-apk.yml
@@ -77,7 +84,36 @@ League codes (in `lib/config.dart`): `eng.1`, `esp.1`, `ita.1`, `ger.1`,
 - ESPN lists matches by US date, so a late-night kickoff in Nigeria can show
   under the neighbouring day.
 
-## Next ideas
+## Roadmap (step by step)
 
-Match detail page (events, stats, lineups; `feeds/scores.html` already shows
-the ESPN `summary` feed for this), Kambi odds, goal notifications, app icon.
+We build one step at a time. When a step is finished, tick it here and add a
+line to `REMAINING.md` ("DONE" list). Do the steps in order unless told otherwise.
+
+**Done**
+- [x] Scores, match page (Summary, Lineups, Table, Stats), Tables, Highlights,
+      Favorites, Settings
+- [x] Relay for ESPN, friendly error text, no technical wording on screen
+- [x] Form tab (last 5 results per team), hidden when there is no form
+- [x] Calendar date picker on Scores, status filters under the title,
+      Live/HT only on today
+- [x] Last meetings (head-to-head) card on the Form tab, same match feed,
+      no extra request
+- [x] "My teams" section pinned at the top of Scores (followed teams first)
+
+**Next steps**
+1. [ ] Finish loading skeletons on Tables and Favorites (they still use a spinner)
+2. [ ] Live score animations (goal flash on the tile, pulsing live minute)
+3. [ ] Team pages (tap a crest: next fixtures, recent results, league position)
+4. [ ] Share a match as a clean score card image (WhatsApp friendly)
+5. [ ] Home-screen widget (live scores or followed teams' next match)
+6. [ ] Goal alerts for followed teams (push notifications; needs a small server
+       or feed to send them, so it is its own project)
+7. [ ] Optional Odds tab from the Kambi feed (`feeds/odds.html` already works).
+       Check legal and app-store rules for your audience first
+8. [ ] Settings polish: language option, theme preview
+
+**Always**
+- Keep the app calm: no technical wording on screen, one friendly error text
+  (`busyMessage` in `lib/config.dart`), used only when nothing can load.
+- Keep ads tasteful (no clutter), keep offline saved data quiet.
+

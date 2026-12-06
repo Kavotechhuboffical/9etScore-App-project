@@ -140,3 +140,20 @@ E. (DONE, see 15 above) Tables and Favorites screens: recolour with C.*, remove 
 F. Update test/models_test.dart if model signatures change; update README.md;
    verify .github/workflows/build-apk.yml still matches; re-zip.
 G. Final review pass by reading all code carefully (no compiler available).
+21. Calendar update (owner request, mock approved): date strip removed. Scores header now has the title
+   and a calendar button (lib/widgets/date_sheet.dart, bottom sheet, 30 days back/ahead, "Back to today").
+   After picking another day the button shows that date. Status pills sit under the title: today All, Live,
+   FT, HT; past days All, FT; future days no row. Match page: tabs are built from the data, Form is hidden
+   when the match has no form; a missing Table shows "The table is not available for this competition
+   yet" instead of the system error; match details that fail to load say "Match details are not available
+   right now" (the system error text is only for Scores, Tables and Highlights when nothing loads).
+   README now has a step-by-step roadmap: tick a step there and add a line here when it is done.
+22. Last meetings (roadmap step 1): MatchDetail.meetings reads summary.headToHeadGames (PastMeeting,
+   newest first, max 5, outcome counted from this fixture's home/away side). Shown as a "Last meetings"
+   card under the form cards on the Form tab (tally, bar, list). The Form tab shows when there is form OR
+   meetings (MatchDetail.hasFormTab). UNVERIFIED against live ESPN data: if the card never appears, send
+   one raw summary JSON (look for "headToHeadGames").
+23. My teams (roadmap step 1): Scores pins matches of followed teams (favorites store) at the top under a
+   "My teams" band, each tile captioned with its competition; they are moved out of the competition groups
+   (not duplicated). Only when the All chip is selected; picking a competition shows it unchanged. The list
+   rebuilds when you follow or unfollow a team (ListenableBuilder on favorites).
