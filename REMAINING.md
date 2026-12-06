@@ -214,3 +214,51 @@ G. Final review pass by reading all code carefully (no compiler available).
 - Logos retry quietly (4 times) before the grey shield shows. Favorites "Following" is one sideways row.
 - Search: competition names match by every typed word against the short name, ESPN's full name and nicknames
   (`_leagueAliases`). If no day could load, search shows the friendly retry message, not "Nothing found".
+
+## PREMIUM PASS (owner approved on 6 Dec 2026, do in this order, one per "next")
+Owner rules for this pass: the home-screen widget stays in the repo but is NOT to be worked on (no
+background refresh, no removal). Do not suggest an Odds tab. Do not add anything that opens the browser
+or another app.
+P1. First-run onboarding.
+P2. Kickoff reminders (local notifications, no server).
+P3. Competition pages (tap a league name).
+P4. In-app goal banner for followed teams.
+P5. Polish: light haptics (tab switch, follow star, pull to refresh); screen motion (crest and name glide
+    into the team page with Hero, smooth tab indicator, match header that collapses but keeps the score
+    visible); fixed-width digits (FontFeature.tabularFigures) for scores, minutes, tables; friendly
+    empty states with a small illustration and one line ("no matches today", "no highlights yet");
+    themed (monochrome) Android 13+ icon; native splash colour matching the app (no white flash);
+    predictive back.
+P6. Business: one-time "Remove ads" purchase (keep the existing ad tasteful and rare); language option;
+    theme preview in Settings.
+P7. Goal alerts as push notifications (needs a small server or feed; its own project).
+
+### Premium pass status
+- P1 DONE. First-run onboarding: lib/screens/onboarding_screen.dart (3 steps: competitions, teams, reminders;
+  Skip on every step). Competitions are saved as My picks. Teams come from the standings of the chosen
+  competitions (first 4, or EPL/La Liga/Serie A/Bundesliga if none), followed with favorites.toggle. Shown once:
+  settings.onboarded (SharedPreferences "onboarded"); people who already had picks or followed teams skip it
+  (settings.dart load, main.dart _RootState). main.dart _Root shows it after the splash.
+- P2 DONE. Kickoff reminders (local notifications, no server): lib/reminder_plan.dart (pure planner, tested),
+  lib/reminders.dart (flutter_local_notifications ^18.0.1 + timezone ^0.10.0; schedules 15 min before each
+  coming match of a followed team, today + 2 days, max 30; replaces old ones; UTC instants so no timezone
+  plugin). Runs at start, on return to the app, when teams are followed/unfollowed, and when the switch
+  changes. Settings has a "Kickoff reminders" switch (asks the phone for permission; stays off with a friendly
+  note if refused). Onboarding step 3 can turn it on. Android needs desugaring, permissions and two receivers:
+  tool/setup_notifications.py, run by the workflow step "Set up kickoff reminders". Not compiled here;
+  UNVERIFIED on device. If the build fails on desugaring, check that script against the generated build.gradle.
+  Reminders are scheduled with inexact timing, so Android may deliver a few minutes late. Needs the app to have
+  been opened (it fetches fixtures when it runs); matches added later are picked up the next time it opens.
+- P3 DONE. Competition pages: lib/screens/competition_screen.dart (Matches and Table). Tap a competition name
+  band on Scores or the competition name on a team page (openCompetition(context, code)). Matches: Live now,
+  Coming up (15), Recent results (15) from api.leagueMatches (competition scoreboard for a week either side,
+  falls back to today + 2 days from the all-matches feed). UNVERIFIED against live ESPN data: the date-range
+  scoreboard address (api._leagueMatchesUrl); if a page shows no matches, send one raw response of it.
+  Top scorers are NOT built (no verified feed).
+- P4 DONE. In-app goal banner: lib/goal_watch.dart (compares each refresh of today's matches, tested),
+  lib/widgets/goal_banner.dart (GoalBannerHost wraps HomeShell body; slides in 5 s, tap opens the match, swipe
+  up closes, queue for several goals, medium haptic). The scorer's name is NOT shown (the matches feed does not
+  say who scored); it shows the team, minute and score. Hooked in scores_screen.dart _load for today only.
+  Banners only appear while the app is open and the Scores list is refreshing (live refresh on).
+- Note: the home-screen widget plugin is switched off in this zip (widget_sync.dart is a stub, workflow does not
+  run tool/setup_widget.py, pubspec has no home_widget). The owner wants the widget kept in the repo but not worked on.

@@ -163,12 +163,17 @@ line to `REMAINING.md` ("DONE" list). Do the steps in order unless told otherwis
 - [x] Home-screen widget (Android): My teams / live / coming up, 3 lines,
       tap opens the app (needs the app to have been opened to refresh it)
 
-**Next steps**
-1. [ ] Goal alerts for followed teams (push notifications; needs a small server
-       or feed to send them, so it is its own project)
-2. [ ] Optional Odds tab from the Kambi feed (`feeds/odds.html` already works).
-       Check legal and app-store rules for your audience first
-3. [ ] Settings polish: language option, theme preview
+**Next steps** (premium pass, in this order)
+1. [x] First-run onboarding (pick teams and competitions)
+2. [x] Kickoff reminders (local notifications for followed teams)
+3. [x] Competition pages (tap a league name: table, upcoming, recent)
+4. [x] In-app goal banner for followed teams
+5. [ ] Polish: haptics, screen transitions (crest glide, collapsing match
+       header), fixed-width digits, empty-state illustrations, themed Android
+       icon, native splash colour, predictive back
+6. [ ] Business: "Remove ads" one-time purchase, language option, theme preview
+7. [ ] Goal alerts as push notifications (needs a small server or feed, so it
+       is its own project)
 
 **Always**
 - Keep the app calm: no technical wording on screen, one friendly error text
