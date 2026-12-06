@@ -1,3 +1,8 @@
+/// Shown whenever data cannot be loaded. Plain words, nothing technical.
+const String busyMessage =
+    'System error. Our server seems to be busy with heavy traffic. '
+    'Please check your internet connection and try again in a few minutes.';
+
 /// Address of the Fulltime relay (the Cloudflare Worker in the `worker` folder).
 /// The app asks the relay for ESPN data first and only goes to ESPN directly if
 /// the relay does not answer. Leave empty to always go direct.

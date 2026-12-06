@@ -130,6 +130,49 @@ class PitchSpot {
   const PitchSpot(this.player, this.x, this.y);
 }
 
+/// One recent match of a team (for the Form tab).
+class FormGame {
+  final String result; // W, D or L
+  final String opponent;
+  final String? logo;
+  final String score;
+  final DateTime? date;
+  final String competition;
+  final bool away;
+  const FormGame({
+    required this.result,
+    required this.opponent,
+    required this.logo,
+    required this.score,
+    required this.date,
+    required this.competition,
+    required this.away,
+  });
+
+  static FormGame? fromEspn(Map<String, dynamic> e) {
+    final r = '${e['gameResult'] ?? ''}'.toUpperCase();
+    if (r != 'W' && r != 'D' && r != 'L') return null;
+    final opp = _m(e['opponent']);
+    var score = '${e['score'] ?? ''}';
+    if (score.isEmpty &&
+        e['homeTeamScore'] != null &&
+        e['awayTeamScore'] != null) {
+      score = '${e['homeTeamScore']}-${e['awayTeamScore']}';
+    }
+    score = score.replaceAll(RegExp(r'\s*-\s*'), ' - ');
+    final logo = opp['logo'];
+    return FormGame(
+      result: r,
+      opponent: '${opp['displayName'] ?? opp['name'] ?? ''}',
+      logo: logo is String && logo.isNotEmpty ? logo : null,
+      score: score,
+      date: DateTime.tryParse('${e['gameDate'] ?? ''}')?.toLocal(),
+      competition: '${e['leagueName'] ?? e['leagueAbbreviation'] ?? ''}',
+      away: '${e['atVs'] ?? ''}' == '@',
+    );
+  }
+}
+
 class MatchDetail {
   /// The match, refreshed from the summary feed (score, status).
   final MatchItem match;
@@ -138,6 +181,8 @@ class MatchDetail {
   final Lineup? awayLineup;
   final Map<String, String> homeStats;
   final Map<String, String> awayStats;
+  final List<FormGame> homeForm;
+  final List<FormGame> awayForm;
 
   const MatchDetail({
     required this.match,
@@ -146,6 +191,8 @@ class MatchDetail {
     required this.awayLineup,
     required this.homeStats,
     required this.awayStats,
+    this.homeForm = const [],
+    this.awayForm = const [],
   });
 
   bool get hasLineups =>
@@ -153,6 +200,8 @@ class MatchDetail {
       (awayLineup?.starters.isNotEmpty ?? false);
 
   bool get hasStats => homeStats.isNotEmpty || awayStats.isNotEmpty;
+
+  bool get hasForm => homeForm.isNotEmpty || awayForm.isNotEmpty;
 
   static Lineup? _lineup(Map<String, dynamic> r) {
     final players = <LineupPlayer>[];
@@ -175,6 +224,29 @@ class MatchDetail {
     final formation = f is String ? f : '';
     if (starters.isEmpty && players.isEmpty) return null;
     return Lineup(formation, starters, players);
+  }
+
+  /// Recent results of one team, newest first.
+  static List<FormGame> _formFor(Map<String, dynamic> json, String teamId) {
+    final sources = [_l(_m(json['boxscore'])['form']), _l(json['form'])];
+    for (final list in sources) {
+      for (final f in list) {
+        final fm = _m(f);
+        if ('${_m(fm['team'])['id'] ?? ''}' != teamId) continue;
+        final games = <FormGame>[];
+        for (final e in _l(fm['events'])) {
+          final g = FormGame.fromEspn(_m(e));
+          if (g != null) games.add(g);
+        }
+        games.sort((a, b) {
+          final x = a.date, y = b.date;
+          if (x == null || y == null) return 0;
+          return y.compareTo(x);
+        });
+        if (games.isNotEmpty) return games.take(5).toList();
+      }
+    }
+    return const [];
   }
 
   factory MatchDetail.fromEspn(Map<String, dynamic> json, MatchItem fallback) {
@@ -252,6 +324,8 @@ class MatchDetail {
       awayLineup: away,
       homeStats: homeStats,
       awayStats: awayStats,
+      homeForm: _formFor(json, fallback.home.id),
+      awayForm: _formFor(json, fallback.away.id),
     );
   }
 

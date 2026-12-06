@@ -159,10 +159,8 @@ class ApiClient {
     throw error ?? ApiException('The feed did not answer.');
   }
 
-  /// A friendly message for a failed download. It never blames the person's
-  /// connection: the feed itself is often the one that is not answering.
-  static String _explain(Object e, String what) =>
-      "We couldn't load $what right now. Please try again in a moment.";
+  /// The message people see when something could not be loaded.
+  static String _explain(Object e, String what) => busyMessage;
 
   /// Returns decoded JSON, or null when the feed has nothing (404/410).
   /// Tries twice (a fresh connection the second time) before giving up.
