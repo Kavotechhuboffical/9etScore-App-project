@@ -70,4 +70,19 @@ void main() {
     }, 'eng.1');
     expect(s.isEmpty, isTrue);
   });
+
+  test('an odd match or odd feed shape never breaks the page', () {
+    final s = parseTeamSchedule({
+      'team': 'not a map',
+      'events': [
+        {'id': 'bad', 'competitions': 'oops'},
+        _event('a', '2026-11-01T15:00Z', 'post', '1', '2', '2', '1'),
+        _event('b', '2026-12-06T17:30Z', 'pre', '1', '4', null, null),
+      ],
+    }, 'eng.1');
+    expect(s.results.map((m) => m.id), ['a']);
+    expect(s.upcoming.map((m) => m.id), ['b']);
+    final empty = parseTeamSchedule({'events': 'oops'}, 'eng.1');
+    expect(empty.isEmpty, isTrue);
+  });
 }
