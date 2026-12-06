@@ -73,7 +73,8 @@ Team _teamOf(Object? c) {
 TeamSchedule parseTeamSchedule(Map<String, dynamic> json, String leagueCode) {
   final up = <MatchItem>[];
   final done = <MatchItem>[];
-  for (final e in (json['events'] as List?) ?? const []) {
+  final events = json['events'];
+  for (final e in (events is List ? events : const [])) {
     if (e is! Map<String, dynamic>) continue;
     try {
       final comps = (e['competitions'] as List?) ?? const [];
@@ -114,10 +115,12 @@ TeamSchedule parseTeamSchedule(Map<String, dynamic> json, String leagueCode) {
   }
   up.sort((a, b) => a.kickoff.compareTo(b.kickoff));
   done.sort((a, b) => b.kickoff.compareTo(a.kickoff));
-  final team = json['team'] as Map<String, dynamic>?;
+  final teamRaw = json['team'];
+  final team = teamRaw is Map<String, dynamic> ? teamRaw : null;
   final id = '${team?['id'] ?? ''}';
+  final shownName = team?['displayName'];
   return TeamSchedule(
-    name: team?['displayName'] as String?,
+    name: shownName is String ? shownName : null,
     logo: team == null ? null : _logoOf(team, id),
     upcoming: up,
     results: done,

@@ -168,7 +168,9 @@ class ApiClient {
   Future<Map<String, dynamic>?> _get(String url,
       {Duration ttl = const Duration(seconds: 30),
       Duration timeout = const Duration(seconds: 20),
-      int attempts = 2}) async {
+      int attempts = 2,
+      Duration relayTimeout = const Duration(seconds: 12),
+      int relayAttempts = 1}) async {
     final hit = _cache[url];
     if (hit != null && DateTime.now().difference(hit.at) < ttl) {
       return hit.data as Map<String, dynamic>?;
@@ -178,7 +180,7 @@ class ApiClient {
     if (relay != null && DateTime.now().isAfter(_relayRetryAt)) {
       _Reply? viaRelay;
       try {
-        final r = await _download(relay, 1, const Duration(seconds: 12));
+        final r = await _download(relay, relayAttempts, relayTimeout);
         // A page that is not JSON (for example "nothing here yet" from an
         // address that is not set up) must not be taken for ESPN's answer.
         if (r.status == 200 || r.body.trimLeft().startsWith('{')) viaRelay = r;
@@ -237,6 +239,45 @@ class ApiClient {
     return code.toUpperCase();
   }
 
+  /// Competition number (as in "l700") to the feed's own code ("eng.1").
+  final Map<String, String> _slugs = {};
+
+  /// ESPN numbers we are sure of, so the common leagues need no lookup.
+  static const _knownLeagueIds = {
+    '700': 'eng.1',
+    '740': 'esp.1',
+    '730': 'ita.1',
+    '720': 'ger.1',
+    '710': 'fra.1',
+    '2': 'uefa.champions',
+  };
+
+  /// A match that has not been played yet may only tell us its competition by
+  /// number ("l700"). The team and table feeds need the real code ("eng.1"),
+  /// so this finds it (and remembers it). Any other code is returned as it is.
+  Future<String> resolveLeagueSlug(String code) async {
+    final m = RegExp(r'^l(\d+)$').firstMatch(code);
+    if (m == null) return code;
+    final id = m.group(1)!;
+    final known = _slugs[code] ?? _knownLeagueIds[id];
+    if (known != null) return known;
+    try {
+      final json = await _get(
+        '$espnCore/$id?lang=en&region=us',
+        ttl: const Duration(days: 1),
+        timeout: const Duration(seconds: 30),
+        relayTimeout: const Duration(seconds: 25),
+        relayAttempts: 2,
+      );
+      final slug = '${json?['slug'] ?? ''}';
+      if (slug.isNotEmpty) {
+        _slugs[code] = slug;
+        return slug;
+      }
+    } catch (_) {}
+    return code;
+  }
+
   /// Looks up names for league codes we have not seen yet (best effort).
   Future<void> resolveLeagueNames(Iterable<String> codes) async {
     final missing = codes.where((c) => c.isNotEmpty && !leagueNames.containsKey(c));
@@ -250,6 +291,8 @@ class ApiClient {
         );
         final name = (json?['name'] ?? json?['shortName'])?.toString();
         if (name != null && name.isNotEmpty) leagueNames[c] = name;
+        final slug = '${json?['slug'] ?? ''}';
+        if (idMatch != null && slug.isNotEmpty) _slugs[c] = slug;
       } catch (_) {
         // keep the fallback name
       }
@@ -507,8 +550,14 @@ class ApiClient {
       {bool force = false}) async {
     final Map<String, dynamic>? json;
     try {
+      // A team's whole season is a big answer, so wait longer for it and try
+      // more than once before giving up.
       json = await _get(_teamUrl(code, teamId),
-          ttl: force ? Duration.zero : const Duration(minutes: 5));
+          ttl: force ? Duration.zero : const Duration(minutes: 5),
+          timeout: const Duration(seconds: 30),
+          attempts: 3,
+          relayTimeout: const Duration(seconds: 25),
+          relayAttempts: 2);
     } catch (e) {
       throw ApiException(_explain(e, 'this team'));
     }
