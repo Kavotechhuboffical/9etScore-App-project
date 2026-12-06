@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../match_detail.dart';
-import '../config.dart';
 import '../models.dart';
 import '../services.dart';
 import '../theme.dart';
@@ -18,7 +17,9 @@ const _months = [
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 
-/// Match page: score header and four tabs (Summary, Lineups, Table, Stats).
+/// Match page: score header and tabs (Summary, Lineups, Form, Table, Stats).
+/// The Form tab (recent form and last meetings) only shows when the feed has
+/// something for this match.
 class MatchScreen extends StatefulWidget {
   final MatchItem match;
   const MatchScreen(this.match, {super.key});
@@ -28,13 +29,23 @@ class MatchScreen extends StatefulWidget {
 }
 
 class _MatchScreenState extends State<MatchScreen> {
-  static const _tabs = ['Summary', 'Lineups', 'Form', 'Table', 'Stats'];
+  static const _notReady =
+      'Match details are not available right now. Pull down or tap Try again in a moment.';
+
+  /// Tabs on show. Form is left out when there is nothing to show in it.
+  List<String> get _tabs => [
+        'Summary',
+        'Lineups',
+        if (_detail?.hasFormTab ?? false) 'Form',
+        'Table',
+        'Stats',
+      ];
 
   late MatchItem _m;
   MatchDetail? _detail;
   bool _loading = true;
   String? _error;
-  int _tab = 0;
+  String _tab = 'Summary';
   int _req = 0;
   Timer? _timer;
   List<StandingRow>? _rows;
@@ -112,7 +123,7 @@ class _MatchScreenState extends State<MatchScreen> {
       if (!mounted || req != _req) return;
       setState(() {
         _loading = false;
-        if (_detail == null) _error = '$e';
+        if (_detail == null) _error = _notReady;
       });
     }
   }
@@ -138,10 +149,8 @@ class _MatchScreenState extends State<MatchScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        if (_rows == null) {
-          _tableError =
-              busyMessage;
-        }
+        // A missing table is not a system problem: show the calm note.
+        _rows ??= const [];
       });
     }
   }
@@ -310,13 +319,13 @@ class _MatchScreenState extends State<MatchScreen> {
       ),
       child: Row(
         children: [
-          for (var i = 0; i < _tabs.length; i++)
+          for (final name in _tabs)
             Expanded(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () => setState(() {
-                  _tab = i;
-                  if (i == 3 && !_tableStarted) {
+                  _tab = name;
+                  if (name == 'Table' && !_tableStarted) {
                     _tableStarted = true;
                     _loadTable();
                   }
@@ -327,16 +336,16 @@ class _MatchScreenState extends State<MatchScreen> {
                   decoration: BoxDecoration(
                     border: Border(
                       bottom: BorderSide(
-                        color: _tab == i ? C.primary : Colors.transparent,
+                        color: _tab == name ? C.primary : Colors.transparent,
                         width: 2,
                       ),
                     ),
                   ),
-                  child: Text(_tabs[i],
+                  child: Text(name,
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: _tab == i ? C.primary : C.muted,
+                        color: _tab == name ? C.primary : C.muted,
                       )),
                 ),
               ),
@@ -348,7 +357,7 @@ class _MatchScreenState extends State<MatchScreen> {
 
   Widget _body() {
     // The table has its own feed, so it works even without match details.
-    if (_tab == 3) {
+    if (_tab == 'Table') {
       return RefreshIndicator(
         onRefresh: () => _loadTable(force: true),
         child: TableTab(
@@ -365,16 +374,19 @@ class _MatchScreenState extends State<MatchScreen> {
     final d = _detail;
     if (d == null) {
       if (_loading) return const MatchPageSkeleton();
-      return ErrorView(_error ?? 'Could not load this match.',
+      return ErrorView(_error ?? _notReady,
           onRetry: () => _load(force: true));
     }
     final Widget tab;
     switch (_tab) {
-      case 1:
+      case 'Lineups':
         tab = LineupsTab(match: _m, detail: d);
-      case 2:
-        tab = FormTab(match: _m, detail: d);
-      case 4:
+      case 'Form':
+        // Form can vanish after a refresh: fall back to the summary.
+        tab = d.hasFormTab
+            ? FormTab(match: _m, detail: d)
+            : SummaryTab(match: _m, detail: d);
+      case 'Stats':
         tab = StatsTab(match: _m, detail: d);
       default:
         tab = SummaryTab(match: _m, detail: d);

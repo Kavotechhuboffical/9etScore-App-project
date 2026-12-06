@@ -99,7 +99,7 @@ class _TablesScreenState extends State<TablesScreen> {
       if (!mounted || req != _req) return;
       setState(() {
         _loading = false;
-        if (!_data.containsKey(code)) _error = '$e';
+        if (!_data.containsKey(code)) _error = busyMessage;
       });
     }
   }

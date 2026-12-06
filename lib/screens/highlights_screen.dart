@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../config.dart';
 import '../highlights.dart';
 import '../services.dart';
 import '../theme.dart';
@@ -72,7 +73,7 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        if (_all.isEmpty) _error = '$e';
+        if (_all.isEmpty) _error = busyMessage;
       });
     }
   }

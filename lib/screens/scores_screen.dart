@@ -6,6 +6,7 @@ import '../config.dart';
 import '../models.dart';
 import '../services.dart';
 import '../theme.dart';
+import '../widgets/date_sheet.dart';
 import '../widgets/match_tile.dart';
 import '../widgets/skeleton.dart';
 
@@ -151,7 +152,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
       }
       setState(() {
         _loading = false;
-        if (_matches.isEmpty) _error = '$e';
+        if (_matches.isEmpty) _error = busyMessage;
       });
     }
   }
@@ -160,7 +161,11 @@ class _ScoresScreenState extends State<ScoresScreen> {
     if (d == _day) return;
     setState(() {
       _day = d;
+      // Live and HT only make sense today; FT only today and on past days.
       if (d != _today() && (_status == _Status.live || _status == _Status.ht)) {
+        _status = _Status.all;
+      }
+      if (d.isAfter(_today()) && _status == _Status.ft) {
         _status = _Status.all;
       }
       _matches = [];
@@ -290,10 +295,15 @@ class _ScoresScreenState extends State<ScoresScreen> {
               Column(
                 children: [
                   _header(),
-                  if (_searching) _searchBar() else _dateStrip(),
+                  if (_searching) _searchBar() else _filterRow(),
                   if (!_searching) _leagueChips(),
                   Expanded(
-                    child: _searching ? _searchBody() : _matchesBody(),
+                    child: _searching
+                        ? _searchBody()
+                        : ListenableBuilder(
+                            listenable: favorites,
+                            builder: (context, _) => _matchesBody(),
+                          ),
                   ),
                 ],
               ),
@@ -306,6 +316,8 @@ class _ScoresScreenState extends State<ScoresScreen> {
   }
 
   Widget _header() {
+    final today = _today();
+    final picked = _day != today;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       child: Row(
@@ -314,22 +326,79 @@ class _ScoresScreenState extends State<ScoresScreen> {
           Text('Scores',
               style: TextStyle(
                   fontSize: 28, fontWeight: FontWeight.w800, color: C.ink)),
-          Row(
-            children: [
-              _pill('All', _Status.all),
-              // Live and HT only make sense for today.
-              if (_day == _today()) ...[
-                const SizedBox(width: 6),
-                _pill('Live', _Status.live, dot: true),
-              ],
-              const SizedBox(width: 6),
-              _pill('FT', _Status.ft),
-              if (_day == _today()) ...[
-                const SizedBox(width: 6),
-                _pill('HT', _Status.ht),
-              ],
-            ],
-          ),
+          if (!_searching)
+            Semantics(
+              button: true,
+              label: 'Pick a date',
+              child: GestureDetector(
+                onTap: _openCalendar,
+                child: Container(
+                  height: 44,
+                  constraints: const BoxConstraints(minWidth: 44),
+                  padding: EdgeInsets.symmetric(horizontal: picked ? 14 : 0),
+                  decoration: BoxDecoration(
+                    color: picked ? C.primarySoft : Colors.transparent,
+                    borderRadius: BorderRadius.circular(22),
+                    border:
+                        Border.all(color: picked ? C.primary : C.border),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.calendar_today_outlined,
+                          size: 20, color: picked ? C.primary : C.ink),
+                      if (picked) ...[
+                        const SizedBox(width: 8),
+                        Text(_dayLabel(_day),
+                            style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: C.primary)),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openCalendar() async {
+    final today = _today();
+    final d = await showDateSheet(
+      context,
+      selected: _day,
+      today: today,
+      first: today.subtract(const Duration(days: 30)),
+      last: today.add(const Duration(days: 30)),
+    );
+    if (d != null && mounted) _pickDay(d);
+  }
+
+  /// Status filters under the title. Today: All, Live, FT, HT. Past days:
+  /// All, FT. Future days have nothing to filter, so no row at all.
+  Widget _filterRow() {
+    final today = _today();
+    if (_day.isAfter(today)) return const SizedBox(height: 4);
+    final isToday = _day == today;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      child: Row(
+        children: [
+          _pill('All', _Status.all),
+          if (isToday) ...[
+            const SizedBox(width: 8),
+            _pill('Live', _Status.live, dot: true),
+          ],
+          const SizedBox(width: 8),
+          _pill('FT', _Status.ft),
+          if (isToday) ...[
+            const SizedBox(width: 8),
+            _pill('HT', _Status.ht),
+          ],
         ],
       ),
     );
@@ -371,54 +440,6 @@ class _ScoresScreenState extends State<ScoresScreen> {
                 )),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _dateStrip() {
-    final days = _days;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: Row(
-        children: [
-          for (final d in days)
-            Expanded(
-              child: GestureDetector(
-                onTap: () => _pickDay(d),
-                child: Container(
-                  height: 56,
-                  margin: const EdgeInsets.symmetric(horizontal: 2),
-                  decoration: BoxDecoration(
-                    color: d == _day ? C.primary : Colors.transparent,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                        color: d == _day ? C.primary : Colors.transparent),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        d == _today() ? 'Today' : _weekdays[d.weekday - 1],
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: d == _day ? C.onPrimary : C.muted,
-                        ),
-                      ),
-                      Text(
-                        '${d.day}',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: d == _day ? C.onPrimary : C.ink,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
       ),
     );
   }
@@ -502,8 +523,20 @@ class _ScoresScreenState extends State<ScoresScreen> {
       );
     }
 
+    // Matches of followed teams go first, under "My teams" (only on the All
+    // chip; choosing a competition shows that competition as usual).
+    final mine = selected == null
+        ? list
+            .where((m) =>
+                favorites.isFavorite(m.home.id) ||
+                favorites.isFavorite(m.away.id))
+            .toList()
+        : <MatchItem>[];
+    final pinned = mine.map((m) => m.id).toSet();
+
     final byLeague = <String, List<MatchItem>>{};
     for (final m in list) {
+      if (pinned.contains(m.id)) continue;
       byLeague.putIfAbsent(m.leagueCode, () => []).add(m);
     }
     final ordered = _orderedCodes(byLeague.keys);
@@ -514,10 +547,32 @@ class _ScoresScreenState extends State<ScoresScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 96),
         children: [
+          if (mine.isNotEmpty) ...[
+            _myTeamsBand(),
+            for (final m in mine)
+              MatchTile(m, caption: api.leagueName(m.leagueCode)),
+          ],
           for (final code in ordered) ...[
             _leagueBand(api.leagueName(code)),
             for (final m in byLeague[code]!) MatchTile(m),
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _myTeamsBand() {
+    return Container(
+      width: double.infinity,
+      color: C.adBg,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        children: [
+          Icon(Icons.star, size: 16, color: C.gold),
+          const SizedBox(width: 6),
+          Text('My teams',
+              style: TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w700, color: C.ink)),
         ],
       ),
     );
