@@ -9,7 +9,6 @@ import 'config.dart';
 import 'disk_cache.dart';
 import 'highlights.dart';
 import 'models.dart';
-import 'news.dart';
 import 'team_data.dart';
 
 class ApiException implements Exception {
@@ -675,106 +674,5 @@ class ApiClient {
     if (found.isEmpty && error != null) throw ApiException(_explain(error, 'the matches'));
     found.sort((a, b) => a.kickoff.compareTo(b.kickoff));
     return found;
-  }
-
-  // ------------------------------------------------------ competition extras
-
-  /// League code -> logo address, filled in by [resolveLeagueLogo].
-  final Map<String, String> leagueLogos = {};
-
-  /// Logo of a competition from ESPN's league feed (best effort, cached).
-  Future<String?> resolveLeagueLogo(String code) async {
-    final known = leagueLogos[code];
-    if (known != null) return known;
-    try {
-      final idMatch = RegExp(r'^l(\d+)$').firstMatch(code);
-      final ref = idMatch != null ? idMatch.group(1)! : code;
-      final json = await _get('$espnCore/$ref?lang=en&region=us',
-          ttl: const Duration(days: 1));
-      final logos = (json?['logos'] as List?) ?? const [];
-      String? pick;
-      for (final l in logos) {
-        if (l is Map<String, dynamic>) {
-          final rel = '${l['rel'] ?? ''}';
-          final href = l['href'] as String?;
-          if (href == null || href.isEmpty) continue;
-          pick ??= href;
-          if (rel.contains('default') && !rel.contains('dark')) {
-            pick = href;
-            break;
-          }
-        }
-      }
-      if (pick != null) {
-        leagueLogos[code] = pick.replaceFirst('http://', 'https://');
-        return leagueLogos[code];
-      }
-    } catch (_) {}
-    return null;
-  }
-
-  /// Every finished match of the running season in one competition, used to
-  /// work out the Home and Away tables.
-  /// UNVERIFIED against live ESPN data: the date range plus limit=1000 on the
-  /// competition scoreboard. If Home/Away stays empty, send one raw response.
-  Future<List<MatchItem>> seasonResults(String code,
-      {bool force = false}) async {
-    final slug = await resolveLeagueSlug(code);
-    if (slug.isEmpty || RegExp(r'^l\d+$').hasMatch(slug)) {
-      throw ApiException(busyMessage);
-    }
-    final now = DateTime.now();
-    final url =
-        '$espnSite/$slug/scoreboard?dates=${_ymd(seasonStart(slug))}-${_ymd(now)}&limit=1000';
-    try {
-      final json = await _get(url,
-          ttl: force ? Duration.zero : const Duration(minutes: 10),
-          timeout: const Duration(seconds: 45),
-          relayTimeout: const Duration(seconds: 30));
-      return _parseLeagueMatches(json, code)
-          .where((m) => m.isFinished)
-          .toList();
-    } catch (e) {
-      throw ApiException(_explain(e, 'the table'));
-    }
-  }
-
-  // ------------------------------------------------------------------ news
-
-  /// UNVERIFIED against live ESPN soccer data: if the News tab stays empty or
-  /// fails, send one raw response of this address.
-  String _newsUrl(String slug) => '$espnSite/$slug/news?limit=25';
-
-  /// Saved news for a competition, shown instantly while fresh news loads.
-  Future<List<NewsItem>?> cachedNews(String code) async {
-    final slug = await resolveLeagueSlug(code);
-    if (slug.isEmpty || RegExp(r'^l\d+$').hasMatch(slug)) return null;
-    final json = await _stale(_newsUrl(slug));
-    if (json == null) return null;
-    final list = NewsItem.parseList(json);
-    return list.isEmpty ? null : list;
-  }
-
-  /// Latest stories for a competition. When its own feed has none, the
-  /// general football feed is used instead.
-  Future<List<NewsItem>> news(String code, {bool force = false}) async {
-    final slug = await resolveLeagueSlug(code);
-    final ttl = force ? Duration.zero : const Duration(minutes: 5);
-    Object? error;
-    if (slug.isNotEmpty && !RegExp(r'^l\d+$').hasMatch(slug)) {
-      try {
-        final json = await _get(_newsUrl(slug), ttl: ttl);
-        final list = NewsItem.parseList(json);
-        if (list.isNotEmpty) return list;
-      } catch (e) {
-        error = e;
-      }
-    }
-    try {
-      final json = await _get(_newsUrl('all'), ttl: ttl);
-      return NewsItem.parseList(json);
-    } catch (e) {
-      throw ApiException(_explain(error ?? e, 'the news'));
-    }
   }
 }
