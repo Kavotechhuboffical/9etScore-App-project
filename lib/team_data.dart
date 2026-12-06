@@ -1,3 +1,4 @@
+import 'config.dart';
 import 'models.dart';
 
 /// One team's matches from ESPN's team schedule feed: what is coming up and
@@ -96,6 +97,8 @@ TeamSchedule parseTeamSchedule(Map<String, dynamic> json, String leagueCode) {
       final type = (status['type'] as Map<String, dynamic>?) ?? const {};
       var state = '${type['state'] ?? ''}';
       if (state.isEmpty) state = type['completed'] == true ? 'post' : 'pre';
+      // The "all" team feed mixes competitions, so each match tells its own.
+      final ownCode = leagueCodeOf(e);
       final item = MatchItem(
         id: '${e['id']}',
         home: _teamOf(home),
@@ -106,7 +109,7 @@ TeamSchedule parseTeamSchedule(Map<String, dynamic> json, String leagueCode) {
         detail: '${type['shortDetail'] ?? ''}',
         clock: '${status['displayClock'] ?? ''}',
         kickoff: DateTime.tryParse('${e['date']}')?.toLocal() ?? DateTime.now(),
-        leagueCode: leagueCode,
+        leagueCode: ownCode.isNotEmpty ? ownCode : leagueCode,
       );
       (item.isFinished ? done : up).add(item);
     } catch (_) {
@@ -124,5 +127,34 @@ TeamSchedule parseTeamSchedule(Map<String, dynamic> json, String leagueCode) {
     logo: team == null ? null : _logoOf(team, id),
     upcoming: up,
     results: done,
+  );
+}
+
+/// Joins the finished matches and the coming matches (from two feeds) into one
+/// schedule, with no match twice.
+TeamSchedule mergeSchedules(TeamSchedule? a, TeamSchedule? b) {
+  final up = <String, MatchItem>{};
+  final done = <String, MatchItem>{};
+  for (final s in [a, b]) {
+    if (s == null) continue;
+    for (final m in s.upcoming) {
+      up[m.id] = m;
+    }
+    for (final m in s.results) {
+      done[m.id] = m;
+    }
+  }
+  for (final id in done.keys) {
+    up.remove(id);
+  }
+  final upList = up.values.toList()
+    ..sort((x, y) => x.kickoff.compareTo(y.kickoff));
+  final doneList = done.values.toList()
+    ..sort((x, y) => y.kickoff.compareTo(x.kickoff));
+  return TeamSchedule(
+    name: a?.name ?? b?.name,
+    logo: a?.logo ?? b?.logo,
+    upcoming: upList,
+    results: doneList,
   );
 }

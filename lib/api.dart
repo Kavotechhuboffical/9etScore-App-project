@@ -231,6 +231,10 @@ class ApiClient {
     for (final l in leagues) l.code: l.name,
   };
 
+  /// ESPN's long name for a code (for example "English Premier League"), kept
+  /// for search, next to the short name in [leagueNames].
+  final Map<String, String> fullLeagueNames = {};
+
   /// Name for a league code, or a readable fallback while it is unknown.
   String leagueName(String code) {
     final known = leagueNames[code];
@@ -290,7 +294,10 @@ class ApiClient {
           ttl: const Duration(days: 1),
         );
         final name = (json?['name'] ?? json?['shortName'])?.toString();
-        if (name != null && name.isNotEmpty) leagueNames[c] = name;
+        if (name != null && name.isNotEmpty) {
+          leagueNames[c] = name;
+          fullLeagueNames[c] = name;
+        }
         final slug = '${json?['slug'] ?? ''}';
         if (idMatch != null && slug.isNotEmpty) _slugs[c] = slug;
       } catch (_) {
@@ -325,7 +332,7 @@ class ApiClient {
       final info = index[id];
       slug = '${info?['slug'] ?? ''}';
       name = '${info?['name'] ?? ''}';
-      if (slug.isEmpty) slug = 'l$id';
+      if (slug.isEmpty) slug = _knownLeagueIds[id] ?? 'l$id';
     }
     final code = slug!;
     var label = name;
@@ -333,6 +340,7 @@ class ApiClient {
     if (label != null && label.isNotEmpty) {
       final shown = label;
       leagueNames.putIfAbsent(code, () => shown);
+      fullLeagueNames.putIfAbsent(code, () => shown);
     }
     return code;
   }
@@ -530,12 +538,20 @@ class ApiClient {
     return _parseStandings(json);
   }
 
-  static String _teamUrl(String code, String teamId) =>
-      '$espnSite/$code/teams/$teamId/schedule';
+  // The "all" version of the team feed needs no competition code, so it works
+  // for every league and cup. It lists FINISHED matches only, which is what
+  // the team page wants (form and recent results, never the match that is
+  // about to be played).
+  static String _teamUrl(String teamId) =>
+      '$espnSite/all/teams/$teamId/schedule';
+
+  // The same feed for one competition (used only if the "all" one fails).
+  static String _teamLeagueUrl(String slug, String teamId) =>
+      '$espnSite/$slug/teams/$teamId/schedule';
 
   /// Saved team matches, shown instantly while fresh ones load.
   Future<TeamSchedule?> cachedTeamSchedule(String code, String teamId) async {
-    final json = await _stale(_teamUrl(code, teamId));
+    final json = await _stale(_teamUrl(teamId));
     if (json == null) return null;
     try {
       return parseTeamSchedule(json, code);
@@ -544,24 +560,52 @@ class ApiClient {
     }
   }
 
-  /// Next and past matches of one team in one competition. Null when the
-  /// feed has nothing for this team.
+  /// Finished matches of one team, from every competition. Null when the feed
+  /// has nothing for this team. If the "all" feed fails or is empty, the
+  /// team's own league feed is tried before giving up.
   Future<TeamSchedule?> teamSchedule(String code, String teamId,
       {bool force = false}) async {
-    final Map<String, dynamic>? json;
+    final ttl = force ? Duration.zero : const Duration(minutes: 5);
+    Object? error;
+    TeamSchedule? found;
+
     try {
-      // A team's whole season is a big answer, so wait longer for it and try
-      // more than once before giving up.
-      json = await _get(_teamUrl(code, teamId),
-          ttl: force ? Duration.zero : const Duration(minutes: 5),
-          timeout: const Duration(seconds: 30),
-          attempts: 3,
-          relayTimeout: const Duration(seconds: 25),
-          relayAttempts: 2);
+      final json = await _get(
+        _teamUrl(teamId),
+        ttl: ttl,
+        timeout: const Duration(seconds: 20),
+        attempts: 1,
+        relayTimeout: const Duration(seconds: 20),
+      );
+      if (json != null) found = parseTeamSchedule(json, code);
     } catch (e) {
-      throw ApiException(_explain(e, 'this team'));
+      error = e;
     }
-    if (json == null) return null;
-    return parseTeamSchedule(json, code);
+    if (found != null && found.results.isNotEmpty) return found;
+
+    // Second try: the team's own competition (needs its real code).
+    final slug = await resolveLeagueSlug(code);
+    if (slug.isNotEmpty && !RegExp(r'^l\d+$').hasMatch(slug)) {
+      try {
+        final json = await _get(
+          _teamLeagueUrl(slug, teamId),
+          ttl: ttl,
+          timeout: const Duration(seconds: 20),
+          attempts: 1,
+          relayTimeout: const Duration(seconds: 20),
+        );
+        if (json != null) {
+          final s = parseTeamSchedule(json, slug);
+          if (s.results.isNotEmpty) return s;
+          found ??= s;
+          error = null;
+        }
+      } catch (e) {
+        error ??= e;
+      }
+    }
+    if (found != null) return found;
+    if (error != null) throw ApiException(_explain(error, 'this team'));
+    return null;
   }
 }
