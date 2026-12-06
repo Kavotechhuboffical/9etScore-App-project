@@ -292,3 +292,11 @@ P7. Goal alerts as push notifications (needs a small server or feed; its own pro
    /news for 5 min (redeploy the relay by pushing, deploy-relay.yml). Not used: BBC/Guardian RSS (licence not checked).
 
 34. Match page header: removed the round ring and white disc around the team crests (owner: show the logo natively); crests are now 52dp with no frame (match_screen.dart _teamColumn).
+
+35. (7 Dec 2026, owner decision) The big competition page and the News tab were REMOVED. Items 32 and 33 above no longer apply:
+   deleted lib/news.dart, lib/table_split.dart, lib/widgets/league_logo.dart, lib/widgets/news_list.dart,
+   lib/screens/article_screen.dart, test/news_test.dart, test/table_split_test.dart; api.dart, config.dart, skeleton.dart,
+   competition_screen.dart and worker.js are back to their earlier versions. The Tables tab is the earlier layout again
+   (title, league chips, table) with an info icon at the top right (opens "Table guide": zone colours + "Tap a team to open it.
+   Long press to follow it.") and the columns # Team P W D L GD Pts (tighter widths so team names have room). Tap a row opens
+   the team page, long press follows. No Home/Away, no dropdown, no league logo, no F/A. Do not add news or these again unless asked.
