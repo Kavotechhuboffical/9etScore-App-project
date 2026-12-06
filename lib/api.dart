@@ -9,6 +9,7 @@ import 'config.dart';
 import 'disk_cache.dart';
 import 'highlights.dart';
 import 'models.dart';
+import 'team_data.dart';
 
 class ApiException implements Exception {
   final String message;
@@ -484,5 +485,34 @@ class ApiClient {
       throw ApiException(_explain(e, 'the table'));
     }
     return _parseStandings(json);
+  }
+
+  static String _teamUrl(String code, String teamId) =>
+      '$espnSite/$code/teams/$teamId/schedule';
+
+  /// Saved team matches, shown instantly while fresh ones load.
+  Future<TeamSchedule?> cachedTeamSchedule(String code, String teamId) async {
+    final json = await _stale(_teamUrl(code, teamId));
+    if (json == null) return null;
+    try {
+      return parseTeamSchedule(json, code);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Next and past matches of one team in one competition. Null when the
+  /// feed has nothing for this team.
+  Future<TeamSchedule?> teamSchedule(String code, String teamId,
+      {bool force = false}) async {
+    final Map<String, dynamic>? json;
+    try {
+      json = await _get(_teamUrl(code, teamId),
+          ttl: force ? Duration.zero : const Duration(minutes: 5));
+    } catch (e) {
+      throw ApiException(_explain(e, 'this team'));
+    }
+    if (json == null) return null;
+    return parseTeamSchedule(json, code);
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -9,6 +11,7 @@ import 'screens/splash_screen.dart';
 import 'screens/tables_screen.dart';
 import 'services.dart';
 import 'theme.dart';
+import 'widget_sync.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -110,6 +113,9 @@ class _RootState extends State<_Root> {
     api
         .fixturesByDate(DateTime(now.year, now.month, now.day))
         .then<void>((_) {}, onError: (_) {});
+    // Keep the home-screen widget in step with the app (quiet, never fails).
+    unawaited(syncHomeWidget());
+    favorites.addListener(() => syncHomeWidget(minGap: Duration.zero));
     Future<void>.delayed(const Duration(milliseconds: 1500), () {
       if (mounted) setState(() => _splashDone = true);
     });
