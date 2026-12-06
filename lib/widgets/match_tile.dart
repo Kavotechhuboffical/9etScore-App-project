@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../models.dart';
 import '../screens/match_screen.dart';
+import '../screens/team_screen.dart';
 import '../services.dart';
 import '../theme.dart';
 
@@ -38,7 +39,10 @@ class TeamLogo extends StatelessWidget {
 }
 
 /// One match row: status on the left, both teams with their scores.
-class MatchTile extends StatelessWidget {
+///
+/// Live touches: the tile flashes gold when a goal goes in (a refresh brings a
+/// higher score than before) and the live minute gently pulses.
+class MatchTile extends StatefulWidget {
   final MatchItem match;
 
   /// Defaults to opening the match page.
@@ -47,7 +51,74 @@ class MatchTile extends StatelessWidget {
   /// Optional text above the row, e.g. "Premier League · Today" in search.
   final String? caption;
 
-  const MatchTile(this.match, {super.key, this.onTap, this.caption});
+  /// Tapping a crest opens that team's page. Off on the team page itself.
+  final bool teamLinks;
+
+  const MatchTile(this.match,
+      {super.key, this.onTap, this.caption, this.teamLinks = true});
+
+  @override
+  State<MatchTile> createState() => _MatchTileState();
+}
+
+class _MatchTileState extends State<MatchTile> with TickerProviderStateMixin {
+  late final AnimationController _flash = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2200),
+  );
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+
+  /// Which side just scored, so only that score gets the highlight.
+  bool _homeScored = false;
+  bool _awayScored = false;
+
+  MatchItem get match => widget.match;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncPulse();
+  }
+
+  @override
+  void didUpdateWidget(MatchTile old) {
+    super.didUpdateWidget(old);
+    // Only a tile that stays on screen and is live can show a goal. A tile
+    // that appears for the first time (new day, new list) never flashes.
+    if (old.match.id == match.id && match.isLive) {
+      final h = goalsOf(match.homeScore) > goalsOf(old.match.homeScore);
+      final a = goalsOf(match.awayScore) > goalsOf(old.match.awayScore);
+      if (h || a) {
+        _homeScored = h;
+        _awayScored = a;
+        if (!_reduceMotion) _flash.forward(from: 0);
+      }
+    }
+    _syncPulse();
+  }
+
+  bool get _reduceMotion => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
+  /// Pulse only while the ball is rolling (not at half time, not finished).
+  void _syncPulse() {
+    final shouldPulse = match.isLive && !match.isHalfTime;
+    if (shouldPulse && !_pulse.isAnimating) {
+      _pulse.repeat(reverse: true);
+    } else if (!shouldPulse && _pulse.isAnimating) {
+      _pulse.stop();
+      _pulse.value = 1;
+    }
+  }
+
+  @override
+  void dispose() {
+    _flash.dispose();
+    _pulse.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -56,23 +127,36 @@ class MatchTile extends StatelessWidget {
       builder: (context, _) {
         final live = match.isLive;
         return InkWell(
-          onTap: onTap ??
+          onTap: widget.onTap ??
               () => Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => MatchScreen(match)),
                   ),
           onLongPress: () => showFollowSheet(context, match),
-          child: Container(
-            decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: C.border)),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: AnimatedBuilder(
+            animation: _flash,
+            builder: (context, child) {
+              // 1 right after the goal, fading to 0.
+              final t = 1 - Curves.easeOut.transform(_flash.value);
+              final glow = _flash.isAnimating ? t : 0.0;
+              return Container(
+                decoration: BoxDecoration(
+                  color: glow > 0
+                      ? C.gold.withValues(alpha: 0.28 * glow)
+                      : null,
+                  border: Border(bottom: BorderSide(color: C.border)),
+                ),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                child: child,
+              );
+            },
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (caption != null)
+                if (widget.caption != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
-                    child: Text(caption!,
+                    child: Text(widget.caption!,
                         style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -82,21 +166,14 @@ class MatchTile extends StatelessWidget {
                   children: [
                     SizedBox(
                       width: 52,
-                      child: Text(
-                        match.statusLabel,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: live ? C.danger : C.muted,
-                        ),
-                      ),
+                      child: _statusText(live),
                     ),
                     Expanded(
                       child: Column(
                         children: [
-                          _teamRow(match.home, match.homeScore),
+                          _teamRow(match.home, match.homeScore, _homeScored),
                           const SizedBox(height: 8),
-                          _teamRow(match.away, match.awayScore),
+                          _teamRow(match.away, match.awayScore, _awayScored),
                         ],
                       ),
                     ),
@@ -110,12 +187,41 @@ class MatchTile extends StatelessWidget {
     );
   }
 
-  Widget _teamRow(Team team, String? goals) {
+  Widget _statusText(bool live) {
+    final text = Text(
+      match.statusLabel,
+      style: TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w700,
+        color: live ? C.danger : C.muted,
+      ),
+    );
+    if (!live || _reduceMotion) return text;
+    return FadeTransition(
+      opacity: Tween<double>(begin: 0.35, end: 1).animate(
+        CurvedAnimation(parent: _pulse, curve: Curves.easeInOut),
+      ),
+      child: text,
+    );
+  }
+
+  Widget _teamRow(Team team, String? goals, bool justScored) {
     final fav = favorites.isFavorite(team.id);
     return Row(
       children: [
-        TeamLogo(team.logo),
-        const SizedBox(width: 10),
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.teamLinks
+              ? () => openTeam(context, team, match.leagueCode)
+              : (widget.onTap ??
+                  () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => MatchScreen(match)),
+                      )),
+          child: Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: TeamLogo(team.logo),
+          ),
+        ),
         Expanded(
           child: Text(
             team.name,
@@ -132,15 +238,39 @@ class MatchTile extends StatelessWidget {
             padding: const EdgeInsets.only(right: 8),
             child: Icon(Icons.star, size: 16, color: C.gold),
           ),
-        Text(
-          match.notStarted ? '' : (goals ?? ''),
-          style: TextStyle(
-              fontSize: 15, fontWeight: FontWeight.w700, color: C.ink),
-        ),
+        _scoreText(match.notStarted ? '' : (goals ?? ''), justScored),
       ],
     );
   }
+
+  /// The score of the side that just scored pops up for a moment.
+  Widget _scoreText(String text, bool justScored) {
+    final label = Text(
+      text,
+      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: C.ink),
+    );
+    if (!justScored) return label;
+    return AnimatedBuilder(
+      animation: _flash,
+      builder: (context, child) {
+        final t = _flash.value;
+        // Quick grow in the first 15 %, then settle back.
+        final scale = t < 0.15
+            ? 1 + 0.5 * (t / 0.15)
+            : 1.5 - 0.5 * Curves.easeOut.transform((t - 0.15) / 0.85);
+        return Transform.scale(
+          scale: _flash.isAnimating ? scale : 1,
+          alignment: Alignment.centerRight,
+          child: child,
+        );
+      },
+      child: label,
+    );
+  }
 }
+
+/// Goals in a score string from the feed ("2"); anything unreadable is 0.
+int goalsOf(String? score) => int.tryParse(score ?? '') ?? 0;
 
 /// Bottom sheet to follow or unfollow either team of a match.
 void showFollowSheet(BuildContext context, MatchItem match) {
