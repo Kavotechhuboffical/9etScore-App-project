@@ -99,18 +99,19 @@ line to `REMAINING.md` ("DONE" list). Do the steps in order unless told otherwis
 - [x] Last meetings (head-to-head) card on the Form tab, same match feed,
       no extra request
 - [x] "My teams" section pinned at the top of Scores (followed teams first)
+- [x] Loading skeletons everywhere (Scores, match page, Tables, Favorites,
+      Highlights, search); no plain spinners left
 
 **Next steps**
-1. [ ] Finish loading skeletons on Tables and Favorites (they still use a spinner)
-2. [ ] Live score animations (goal flash on the tile, pulsing live minute)
-3. [ ] Team pages (tap a crest: next fixtures, recent results, league position)
-4. [ ] Share a match as a clean score card image (WhatsApp friendly)
-5. [ ] Home-screen widget (live scores or followed teams' next match)
-6. [ ] Goal alerts for followed teams (push notifications; needs a small server
+1. [ ] Live score animations (goal flash on the tile, pulsing live minute)
+2. [ ] Team pages (tap a crest: next fixtures, recent results, league position)
+3. [ ] Share a match as a clean score card image (WhatsApp friendly)
+4. [ ] Home-screen widget (live scores or followed teams' next match)
+5. [ ] Goal alerts for followed teams (push notifications; needs a small server
        or feed to send them, so it is its own project)
-7. [ ] Optional Odds tab from the Kambi feed (`feeds/odds.html` already works).
+6. [ ] Optional Odds tab from the Kambi feed (`feeds/odds.html` already works).
        Check legal and app-store rules for your audience first
-8. [ ] Settings polish: language option, theme preview
+7. [ ] Settings polish: language option, theme preview
 
 **Always**
 - Keep the app calm: no technical wording on screen, one friendly error text

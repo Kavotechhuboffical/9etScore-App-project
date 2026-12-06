@@ -157,3 +157,6 @@ G. Final review pass by reading all code carefully (no compiler available).
    "My teams" band, each tile captioned with its competition; they are moved out of the competition groups
    (not duplicated). Only when the All chip is selected; picking a competition shows it unchanged. The list
    rebuilds when you follow or unfollow a team (ListenableBuilder on favorites).
+24. Skeletons (roadmap step 1): Tables, Favorites, Highlights, match page and Scores already had skeleton
+   placeholders; the last two plain spinners (search "Playing today" and search results) now use
+   SearchRowsSkeleton (lib/widgets/skeleton.dart). No CircularProgressIndicator is left in lib/.
