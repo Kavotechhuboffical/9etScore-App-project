@@ -835,3 +835,170 @@ class StatsTab extends StatelessWidget {
     );
   }
 }
+
+
+// --------------------------------------------------------------------- Form
+
+const _formMonths = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/// How each team has played in its last five matches.
+class FormTab extends StatelessWidget {
+  final MatchItem match;
+  final MatchDetail detail;
+  const FormTab({super.key, required this.match, required this.detail});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!detail.hasForm) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          _emptyNote('Recent form is not available for this match yet.'),
+        ],
+      );
+    }
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(16),
+      children: [
+        _teamCard(match.home, detail.homeForm),
+        const SizedBox(height: 16),
+        _teamCard(match.away, detail.awayForm),
+      ],
+    );
+  }
+
+  Color _color(String r) {
+    switch (r) {
+      case 'W':
+        return C.primary;
+      case 'L':
+        return C.danger;
+      default:
+        return C.muted;
+    }
+  }
+
+  Widget _badge(String r, {double size = 26}) {
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: _color(r),
+        borderRadius: BorderRadius.circular(size / 3.2),
+      ),
+      child: Text(r,
+          style: TextStyle(
+            fontSize: size * 0.5,
+            fontWeight: FontWeight.w700,
+            color: r == 'W' ? C.onPrimary : Colors.white,
+          )),
+    );
+  }
+
+  Widget _teamCard(Team team, List<FormGame> games) {
+    final wins = games.where((g) => g.result == 'W').length;
+    final draws = games.where((g) => g.result == 'D').length;
+    final losses = games.where((g) => g.result == 'L').length;
+    return _card(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              TeamLogo(team.logo, size: 30),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(team.name,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: C.ink)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (games.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text('No recent matches',
+                  style: TextStyle(fontSize: 14, color: C.muted)),
+            )
+          else ...[
+            Row(
+              children: [
+                // Oldest on the left, newest on the right.
+                for (final g in games.reversed) ...[
+                  _badge(g.result),
+                  const SizedBox(width: 6),
+                ],
+                const Spacer(),
+                Text('${wins}W  ${draws}D  ${losses}L',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: C.muted)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            for (var i = 0; i < games.length; i++) _gameRow(games[i], i == 0),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _gameRow(FormGame g, bool first) {
+    final d = g.date;
+    final when = d == null ? '' : '${d.day} ${_formMonths[d.month - 1]}';
+    return Container(
+      constraints: const BoxConstraints(minHeight: 52),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: C.border)),
+      ),
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 50,
+            child: Text(when,
+                style: TextStyle(fontSize: 12, color: C.muted)),
+          ),
+          TeamLogo(g.logo, size: 22),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${g.away ? 'at ' : ''}${g.opponent}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: C.ink)),
+                if (g.competition.isNotEmpty)
+                  Text(g.competition,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11, color: C.muted)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(g.score,
+              style: TextStyle(
+                  fontSize: 14, fontWeight: FontWeight.w700, color: C.ink)),
+          const SizedBox(width: 10),
+          _badge(g.result, size: 22),
+        ],
+      ),
+    );
+  }
+}
