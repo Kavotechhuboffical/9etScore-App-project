@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show HttpClient, InternetAddress, Socket, SocketException;
+import 'dart:io' show HttpClient, InternetAddress, Socket;
 
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
@@ -128,19 +128,41 @@ class ApiClient {
     return null;
   }
 
-  /// A plain-words reason for a failed download.
-  static String _explain(Object e, String what) {
-    if (e is TimeoutException) {
-      return 'The $what is slow to answer right now. Please try again in a moment.';
-    }
-    final s = '$e'.toLowerCase();
-    if (e is SocketException ||
-        s.contains('host lookup') ||
-        s.contains('unreachable')) {
-      return 'No internet connection. Check your data or Wi-Fi and try again.';
-    }
-    return 'Could not reach the $what. Check your connection and try again.';
+  DateTime _relayRetryAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// The same address through the relay, or null if it is not a feed the
+  /// relay serves (or no relay is set).
+  static String? _relayUrl(String url) {
+    if (relayBase.isEmpty) return null;
+    const site = 'https://site.api.espn.com';
+    const core = 'https://sports.core.api.espn.com';
+    if (url.startsWith(site)) return '$relayBase/site${url.substring(site.length)}';
+    if (url.startsWith(core)) return '$relayBase/core${url.substring(core.length)}';
+    return null;
   }
+
+  /// One address, tried [attempts] times (a fresh connection each time).
+  Future<_Reply> _download(String url, int attempts, Duration timeout) async {
+    Object? error;
+    for (var i = 0; i < attempts; i++) {
+      try {
+        final r = await _fetch(
+            url, i == 0 ? timeout : timeout + const Duration(seconds: 15));
+        if (r.status >= 500) {
+          throw ApiException('The feed did not answer (${r.status}).');
+        }
+        return r;
+      } catch (e) {
+        error = e;
+      }
+    }
+    throw error ?? ApiException('The feed did not answer.');
+  }
+
+  /// A friendly message for a failed download. It never blames the person's
+  /// connection: the feed itself is often the one that is not answering.
+  static String _explain(Object e, String what) =>
+      "We couldn't load $what right now. Please try again in a moment.";
 
   /// Returns decoded JSON, or null when the feed has nothing (404/410).
   /// Tries twice (a fresh connection the second time) before giving up.
@@ -152,22 +174,26 @@ class ApiClient {
     if (hit != null && DateTime.now().difference(hit.at) < ttl) {
       return hit.data as Map<String, dynamic>?;
     }
-    _Reply? res;
-    Object? error;
-    for (var i = 0; i < attempts; i++) {
+    final _Reply res;
+    final relay = _relayUrl(url);
+    if (relay != null && DateTime.now().isAfter(_relayRetryAt)) {
+      _Reply? viaRelay;
       try {
-        final r = await _fetch(
-            url, i == 0 ? timeout : timeout + const Duration(seconds: 15));
-        if (r.status >= 500) {
-          throw ApiException('The feed did not answer (${r.status}).');
-        }
-        res = r;
-        break;
-      } catch (e) {
-        error = e;
+        final r = await _download(relay, 1, const Duration(seconds: 12));
+        // A page that is not JSON (for example "nothing here yet" from an
+        // address that is not set up) must not be taken for ESPN's answer.
+        if (r.status == 200 || r.body.trimLeft().startsWith('{')) viaRelay = r;
+      } catch (_) {}
+      if (viaRelay != null) {
+        res = viaRelay;
+      } else {
+        // Skip the relay for a couple of minutes, go straight to ESPN.
+        _relayRetryAt = DateTime.now().add(const Duration(minutes: 2));
+        res = await _download(url, attempts, timeout);
       }
+    } else {
+      res = await _download(url, attempts, timeout);
     }
-    if (res == null) throw error ?? ApiException('The feed did not answer.');
     if (res.status == 404 || res.status == 410) {
       _cache[url] = _Cached(DateTime.now(), null);
       return null;
@@ -314,7 +340,7 @@ class ApiClient {
         ttl: forceRefresh ? Duration.zero : const Duration(seconds: 30),
       );
     } catch (e) {
-      throw ApiException(_explain(e, 'scores feed'));
+      throw ApiException(_explain(e, 'the scores'));
     }
     if (json == null) return [];
     final items = _parseFixtures(json);
@@ -351,7 +377,7 @@ class ApiClient {
         ttl: force ? Duration.zero : const Duration(minutes: 10),
       );
     } catch (e) {
-      throw ApiException(_explain(e, 'highlights feed'));
+      throw ApiException(_explain(e, 'the highlights'));
     }
     return _parseHighlights(json);
   }
@@ -389,7 +415,7 @@ class ApiClient {
       }
     }
     if (lastError != null) {
-      throw ApiException(_explain(lastError, 'match feed'));
+      throw ApiException(_explain(lastError, 'this match'));
     }
     return null;
   }
@@ -440,7 +466,7 @@ class ApiClient {
       json = await _get(_standingsUrl(code),
           ttl: force ? Duration.zero : const Duration(minutes: 10));
     } catch (e) {
-      throw ApiException(_explain(e, 'table feed'));
+      throw ApiException(_explain(e, 'the table'));
     }
     return _parseStandings(json);
   }
