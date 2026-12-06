@@ -59,11 +59,9 @@ class StandingsTable extends StatelessWidget {
       final n = r.note;
       if (n != null && n.isNotEmpty) notes.putIfAbsent(n, () => _zone(r));
     }
-    final hasGoals = rows.any((r) => r.goalsFor > 0 || r.goalsAgainst > 0);
 
     return LayoutBuilder(builder: (context, box) {
-      // Goals column only when there is room, so names stay readable.
-      final showGoals = hasGoals && box.maxWidth >= 380;
+      const showGoals = false;
       final body = <Widget>[];
       String? lastGroup;
       for (var i = 0; i < rows.length; i++) {
@@ -143,16 +141,16 @@ class StandingsTable extends StatelessWidget {
       child: Row(
         children: [
           const SizedBox(width: 4),
-          c('#', 30),
-          const SizedBox(width: 8),
+          c('#', 26),
+          const SizedBox(width: 6),
           Expanded(child: Text('Team', style: _label)),
-          c('P', 24),
-          c('W', 24),
-          c('D', 24),
-          c('L', 24),
+          c('P', 20),
+          c('W', 20),
+          c('D', 20),
+          c('L', 20),
           if (goals) c('F/A', 48),
-          c('GD', 34),
-          c('Pts', 36),
+          c('GD', 30),
+          c('Pts', 32),
         ],
       ),
     );
@@ -165,7 +163,7 @@ class StandingsTable extends StatelessWidget {
         ? C.primary
         : (r.goalDiff < 0 ? C.danger : C.muted);
     TextStyle num(Color color, {FontWeight w = FontWeight.w500}) => TextStyle(
-        fontSize: 13.5, fontWeight: w, color: color, fontFeatures: _digits);
+        fontSize: 13, fontWeight: w, color: color, fontFeatures: _digits);
     Widget c(String t, double width, TextStyle s) =>
         SizedBox(width: width, child: Text(t, textAlign: TextAlign.center, style: s));
 
@@ -205,32 +203,32 @@ class StandingsTable extends StatelessWidget {
                     const BorderRadius.horizontal(right: Radius.circular(4)),
               ),
             ),
-            c('${r.rank}', 30, num(C.muted, w: FontWeight.w700)),
-            const SizedBox(width: 8),
+            c('${r.rank}', 26, num(C.muted, w: FontWeight.w700)),
+            const SizedBox(width: 6),
             Expanded(
               child: Row(
                 children: [
-                  TeamLogo(r.team.logo, size: 24),
-                  const SizedBox(width: 10),
+                  TeamLogo(r.team.logo, size: 22),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(r.team.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                            fontSize: 14,
+                            fontSize: 13.5,
                             fontWeight: hi ? FontWeight.w800 : FontWeight.w600,
                             color: C.ink)),
                   ),
                 ],
               ),
             ),
-            c('${r.played}', 24, num(C.muted)),
-            c('${r.won}', 24, num(C.muted)),
-            c('${r.drawn}', 24, num(C.muted)),
-            c('${r.lost}', 24, num(C.muted)),
+            c('${r.played}', 20, num(C.muted)),
+            c('${r.won}', 20, num(C.muted)),
+            c('${r.drawn}', 20, num(C.muted)),
+            c('${r.lost}', 20, num(C.muted)),
             if (goals) c('${r.goalsFor}/${r.goalsAgainst}', 48, num(C.muted)),
-            c(gd, 34, num(gdColor)),
-            c('${r.points}', 36, num(C.ink, w: FontWeight.w800)),
+            c(gd, 30, num(gdColor)),
+            c('${r.points}', 32, num(C.ink, w: FontWeight.w800)),
           ],
         ),
       ),
