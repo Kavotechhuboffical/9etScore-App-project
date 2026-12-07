@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'ad_offer.dart';
 import 'ads_config.dart';
 
 /// Starts the ads SDK once, shows the rewarded video, and keeps the
@@ -16,6 +17,7 @@ class AdService extends ChangeNotifier {
 
   static const _kAdFreeUntil = 'ad_free_until';
   static const _kFirstRun = 'first_run_ms';
+  static const _kOfferSnooze = 'offer_snooze_until';
 
   Future<void>? _initFuture;
 
@@ -39,6 +41,12 @@ class AdService extends ChangeNotifier {
 
   int _adFreeUntil = 0;
   int _firstRun = 0;
+
+  // The "watch a video, no ads" offer: after the 2nd interstitial of a
+  // session, once per session, and not again for a day after "Not now".
+  int _offerSnoozeUntil = 0;
+  int _interstitialsThisSession = 0;
+  bool _offeredThisSession = false;
   Timer? _adFreeTimer;
 
   static int _now() => DateTime.now().millisecondsSinceEpoch;
@@ -57,6 +65,7 @@ class AdService extends ChangeNotifier {
       final p = await SharedPreferences.getInstance();
       _adFreeUntil = p.getInt(_kAdFreeUntil) ?? 0;
       _firstRun = p.getInt(_kFirstRun) ?? 0;
+      _offerSnoozeUntil = p.getInt(_kOfferSnooze) ?? 0;
       if (_firstRun == 0) {
         _firstRun = _now();
         await p.setInt(_kFirstRun, _firstRun);
@@ -149,6 +158,7 @@ class AdService extends ChangeNotifier {
         ad.dispose();
         _fullscreenEnded();
         _loadInterstitial();
+        _maybeOfferAdFree();
       },
       onAdFailedToShowFullScreenContent: (ad, error) {
         ad.dispose();
@@ -161,6 +171,30 @@ class AdService extends ChangeNotifier {
     } catch (_) {
       _fullscreenEnded();
     }
+  }
+
+  /// Called when an interstitial was closed. Opens the "no ads for 30
+  /// minutes" offer when it is a good moment. Never while an ad-free period
+  /// is still running, even if only a second is left.
+  void _maybeOfferAdFree() {
+    _interstitialsThisSession++;
+    if (_offeredThisSession || adFree) return;
+    if (_interstitialsThisSession < 2) return;
+    if (_now() < _offerSnoozeUntil) return;
+    _offeredThisSession = true;
+    Future<void>.delayed(const Duration(milliseconds: 600), () {
+      if (adFree) return;
+      showAdFreeOffer();
+    });
+  }
+
+  /// The person closed the offer without watching: ask again in a day.
+  void offerDeclined() {
+    _offerSnoozeUntil =
+        _now() + const Duration(days: 1).inMilliseconds;
+    SharedPreferences.getInstance()
+        .then((p) => p.setInt(_kOfferSnooze, _offerSnoozeUntil))
+        .catchError((_) => false);
   }
 
   void _fullscreenEnded() {
