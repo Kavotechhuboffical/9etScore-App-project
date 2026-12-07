@@ -642,7 +642,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
                   caption: api.leagueName(m.leagueCode)),
           ],
           for (final code in ordered) ...[
-            _leagueBand(api.leagueName(code), code),
+            _leagueBand(api.leagueName(code), code, byLeague[code]!),
             for (final m in byLeague[code]!)
               MatchTile(m, key: ValueKey('m-${m.id}')),
           ],
@@ -669,10 +669,12 @@ class _ScoresScreenState extends State<ScoresScreen> {
   }
 
   /// The competition name above its matches. Tap it to open the competition.
-  Widget _leagueBand(String name, String code) {
+  Widget _leagueBand(String name, String code, List<MatchItem> shown) {
     final canOpen = code.isNotEmpty;
     return InkWell(
-      onTap: canOpen ? () => openCompetition(context, code) : null,
+      onTap: canOpen
+          ? () => openCompetition(context, code, seed: shown)
+          : null,
       child: Container(
         width: double.infinity,
         color: C.adBg,

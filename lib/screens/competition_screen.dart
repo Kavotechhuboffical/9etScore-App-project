@@ -27,10 +27,14 @@ String _day(DateTime d) {
 }
 
 /// Opens a competition page. Ignored when the code is unknown.
-void openCompetition(BuildContext context, String code) {
+///
+/// [seed] is the list of matches the person was just looking at. They show
+/// straight away and stay even if the competition's own feed has nothing.
+void openCompetition(BuildContext context, String code,
+    {List<MatchItem> seed = const []}) {
   if (code.isEmpty) return;
   Navigator.of(context).push(
-    MaterialPageRoute(builder: (_) => CompetitionScreen(code)),
+    MaterialPageRoute(builder: (_) => CompetitionScreen(code, seed: seed)),
   );
 }
 
@@ -39,7 +43,8 @@ void openCompetition(BuildContext context, String code) {
 /// then refreshes quietly.
 class CompetitionScreen extends StatefulWidget {
   final String code;
-  const CompetitionScreen(this.code, {super.key});
+  final List<MatchItem> seed;
+  const CompetitionScreen(this.code, {super.key, this.seed = const []});
 
   @override
   State<CompetitionScreen> createState() => _CompetitionScreenState();
@@ -59,6 +64,11 @@ class _CompetitionScreenState extends State<CompetitionScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.seed.isNotEmpty) {
+      _matches = [...widget.seed]
+        ..sort((a, b) => a.kickoff.compareTo(b.kickoff));
+      _matchesLoading = false;
+    }
     _loadMatches();
     _loadTable();
   }
@@ -76,8 +86,15 @@ class _CompetitionScreenState extends State<CompetitionScreen> {
     try {
       final fresh = await api.leagueMatches(widget.code, force: force);
       if (!mounted) return;
+      // Keep the matches the person came from if the feed does not list them.
+      final ids = {for (final m in fresh) m.id};
+      final merged = [
+        ...fresh,
+        for (final m in widget.seed)
+          if (!ids.contains(m.id)) m,
+      ]..sort((a, b) => a.kickoff.compareTo(b.kickoff));
       setState(() {
-        _matches = fresh;
+        _matches = merged;
         _matchesLoading = false;
       });
     } catch (_) {

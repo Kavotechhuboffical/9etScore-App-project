@@ -10,7 +10,7 @@ import '../widgets/skeleton.dart';
 import '../widgets/standings_table.dart';
 import 'team_screen.dart';
 
-/// League tables. The chips follow "My picks" from Settings when it is on.
+/// League tables. Picked competitions come first and the first one opens.
 class TablesScreen extends StatefulWidget {
   const TablesScreen({super.key});
 
@@ -38,10 +38,19 @@ class _TablesScreenState extends State<TablesScreen> {
     super.dispose();
   }
 
+  String _picksKey = settings.picks.join(',');
+
   void _onSettings() {
     if (!mounted) return;
     final before = _code;
-    setState(_ensureSelection);
+    // When the picks change, jump to the first picked competition.
+    final key = settings.picks.join(',');
+    final picksChanged = key != _picksKey;
+    _picksKey = key;
+    setState(() {
+      if (picksChanged) _code = null;
+      _ensureSelection();
+    });
     if (_code != before) _load(_code!);
   }
 
