@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -20,6 +21,19 @@ class AdService extends ChangeNotifier {
   RewardedAd? _rewarded;
   bool _loadingRewarded = false;
   bool _showing = false;
+
+  // Interstitial (every kInterstitialEvery screens).
+  InterstitialAd? _interstitial;
+  bool _loadingInterstitial = false;
+  int _screens = 0;
+
+  // App open ad (after the splash and when the app comes back).
+  AppOpenAd? _appOpen;
+  DateTime? _appOpenLoadedAt;
+  bool _loadingAppOpen = false;
+  bool _appOpenShownOnLaunch = false;
+  DateTime? _leftAt;
+  DateTime _lastFullscreenEnd = DateTime.fromMillisecondsSinceEpoch(0);
 
   int _adFreeUntil = 0;
   Timer? _adFreeTimer;
@@ -50,11 +64,180 @@ class AdService extends ChangeNotifier {
     try {
       // Let the app finish opening first, so the ads library never starts
       // at the same moment as the app itself.
-      await Future<void>.delayed(const Duration(seconds: 3));
+      await Future<void>.delayed(const Duration(seconds: 2));
       await MobileAds.instance.initialize();
       _loadRewarded();
+      _loadInterstitial();
+      _loadAppOpen();
     } catch (e) {
       debugPrint('Ads could not start: $e');
+    }
+  }
+
+  // ---------------------------------------------------------- interstitial
+
+  void _loadInterstitial() {
+    if (_interstitial != null || _loadingInterstitial) return;
+    _loadingInterstitial = true;
+    try {
+      InterstitialAd.load(
+        adUnitId: kInterstitialUnitId,
+        request: const AdRequest(),
+        adLoadCallback: InterstitialAdLoadCallback(
+          onAdLoaded: (ad) {
+            _interstitial = ad;
+            _loadingInterstitial = false;
+          },
+          onAdFailedToLoad: (error) {
+            _loadingInterstitial = false;
+          },
+        ),
+      );
+    } catch (_) {
+      _loadingInterstitial = false;
+    }
+  }
+
+  /// Call once for every screen the person opens (a pushed page or a tab).
+  /// Every [kInterstitialEvery]th screen shows an interstitial. If the ad is
+  /// not ready yet it is tried again on the next screen.
+  void countScreen() {
+    _screens++;
+    if (_screens < kInterstitialEvery) return;
+    if (adFree || _showing) return;
+    final ad = _interstitial;
+    if (ad == null) {
+      _loadInterstitial();
+      return;
+    }
+    _screens = 0;
+    _interstitial = null;
+    _showing = true;
+    ad.fullScreenContentCallback = FullScreenContentCallback(
+      onAdDismissedFullScreenContent: (ad) {
+        ad.dispose();
+        _fullscreenEnded();
+        _loadInterstitial();
+      },
+      onAdFailedToShowFullScreenContent: (ad, error) {
+        ad.dispose();
+        _fullscreenEnded();
+        _loadInterstitial();
+      },
+    );
+    try {
+      ad.show();
+    } catch (_) {
+      _fullscreenEnded();
+    }
+  }
+
+  void _fullscreenEnded() {
+    _showing = false;
+    _lastFullscreenEnd = DateTime.now();
+  }
+
+  // -------------------------------------------------------------- app open
+
+  void _loadAppOpen() {
+    if (_appOpen != null || _loadingAppOpen) return;
+    _loadingAppOpen = true;
+    try {
+      AppOpenAd.load(
+        adUnitId: kAppOpenUnitId,
+        request: const AdRequest(),
+        adLoadCallback: AppOpenAdLoadCallback(
+          onAdLoaded: (ad) {
+            _appOpen = ad;
+            _appOpenLoadedAt = DateTime.now();
+            _loadingAppOpen = false;
+          },
+          onAdFailedToLoad: (error) {
+            _loadingAppOpen = false;
+          },
+        ),
+      );
+    } catch (_) {
+      _loadingAppOpen = false;
+    }
+  }
+
+  /// An app open ad is good for 4 hours after it loaded.
+  bool get _appOpenFresh {
+    final at = _appOpenLoadedAt;
+    return _appOpen != null &&
+        at != null &&
+        DateTime.now().difference(at) < const Duration(hours: 4);
+  }
+
+  /// Tries to show the app open ad now. Does nothing while another full
+  /// screen ad is up, while the 30 minute reward runs, or when no fresh ad
+  /// is ready (it then loads one for next time).
+  bool _showAppOpenNow() {
+    if (adFree || _showing) return false;
+    if (!_appOpenFresh) {
+      _appOpen?.dispose();
+      _appOpen = null;
+      _loadAppOpen();
+      return false;
+    }
+    final ad = _appOpen!;
+    _appOpen = null;
+    _showing = true;
+    ad.fullScreenContentCallback = FullScreenContentCallback(
+      onAdDismissedFullScreenContent: (ad) {
+        ad.dispose();
+        _fullscreenEnded();
+        _loadAppOpen();
+      },
+      onAdFailedToShowFullScreenContent: (ad, error) {
+        ad.dispose();
+        _fullscreenEnded();
+        _loadAppOpen();
+      },
+    );
+    try {
+      ad.show();
+    } catch (_) {
+      _fullscreenEnded();
+      return false;
+    }
+    return true;
+  }
+
+  /// Right after the splash screen, once per launch. The ads library starts a
+  /// moment after the app, so this waits a few seconds for the ad to arrive.
+  Future<void> showAppOpenOnLaunch() async {
+    if (_appOpenShownOnLaunch) return;
+    _appOpenShownOnLaunch = true;
+    try {
+      await init().timeout(const Duration(seconds: 8), onTimeout: () {});
+      _loadAppOpen();
+      for (var i = 0; i < 24 && !_appOpenFresh && _loadingAppOpen; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      }
+      _showAppOpenNow();
+    } catch (_) {}
+  }
+
+  /// Call from the app lifecycle: when the person leaves the app and comes
+  /// back (not after a full screen ad, which also pauses the app).
+  void onAppLifecycle(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      _leftAt ??= DateTime.now();
+    } else if (state == AppLifecycleState.resumed) {
+      final left = _leftAt;
+      _leftAt = null;
+      if (left == null) return;
+      final now = DateTime.now();
+      final away = now.difference(left);
+      final sinceAd = now.difference(_lastFullscreenEnd);
+      if (_showing ||
+          away < const Duration(seconds: 3) ||
+          sinceAd < const Duration(seconds: 3)) {
+        return;
+      }
+      _showAppOpenNow();
     }
   }
 
@@ -115,7 +298,7 @@ class AdService extends ChangeNotifier {
       await ad.show(onUserEarnedReward: (_, __) => earned = true);
       await closed.future.timeout(const Duration(minutes: 3), onTimeout: () {});
     } catch (_) {}
-    _showing = false;
+    _fullscreenEnded();
     _loadRewarded();
     if (earned) await _grantAdFree();
     return earned;

@@ -11,7 +11,8 @@ const String kAdmobAppId = 'ca-app-pub-1639107082881113~6757948526';
 
 // Real ad units.
 const String _bannerLive = 'ca-app-pub-1639107082881113/1505621847';
-// Ready for the next steps (not shown anywhere yet):
+// Full screen ads: app open (after splash and when coming back to the app)
+// and interstitial (every 4th screen).
 const String kAppOpenLive = 'ca-app-pub-1639107082881113/8183865787';
 const String kInterstitialLive = 'ca-app-pub-1639107082881113/6206062992';
 // "Watch a short video, no ads for a while" (Settings and the ad label).
@@ -20,8 +21,18 @@ const String _rewardedLive = 'ca-app-pub-1639107082881113/7633201444';
 // Google's official test ad units.
 const String _bannerTest = 'ca-app-pub-3940256099942544/6300978111';
 const String _rewardedTest = 'ca-app-pub-3940256099942544/5224354917';
+const String _appOpenTest = 'ca-app-pub-3940256099942544/9257395921';
+const String _interstitialTest = 'ca-app-pub-3940256099942544/1033173712';
 
 String get kBannerUnitId => kTestAds ? _bannerTest : _bannerLive;
+
+String get kAppOpenUnitId => kTestAds ? _appOpenTest : kAppOpenLive;
+
+String get kInterstitialUnitId =>
+    kTestAds ? _interstitialTest : kInterstitialLive;
+
+/// An interstitial shows on every Nth screen the person opens.
+const int kInterstitialEvery = 4;
 
 String get kRewardedUnitId => kTestAds ? _rewardedTest : _rewardedLive;
 
