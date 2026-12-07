@@ -15,6 +15,7 @@ class AdService extends ChangeNotifier {
   static final AdService instance = AdService._();
 
   static const _kAdFreeUntil = 'ad_free_until';
+  static const _kFirstRun = 'first_run_ms';
 
   Future<void>? _initFuture;
 
@@ -22,7 +23,7 @@ class AdService extends ChangeNotifier {
   bool _loadingRewarded = false;
   bool _showing = false;
 
-  // Interstitial (every kInterstitialEvery screens).
+  // Interstitial (considered every kInterstitialEvery screens).
   InterstitialAd? _interstitial;
   bool _loadingInterstitial = false;
   int _screens = 0;
@@ -33,9 +34,11 @@ class AdService extends ChangeNotifier {
   bool _loadingAppOpen = false;
   bool _appOpenShownOnLaunch = false;
   DateTime? _leftAt;
+  DateTime _notificationOpenedAt = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime _lastFullscreenEnd = DateTime.fromMillisecondsSinceEpoch(0);
 
   int _adFreeUntil = 0;
+  int _firstRun = 0;
   Timer? _adFreeTimer;
 
   static int _now() => DateTime.now().millisecondsSinceEpoch;
@@ -53,6 +56,11 @@ class AdService extends ChangeNotifier {
     try {
       final p = await SharedPreferences.getInstance();
       _adFreeUntil = p.getInt(_kAdFreeUntil) ?? 0;
+      _firstRun = p.getInt(_kFirstRun) ?? 0;
+      if (_firstRun == 0) {
+        _firstRun = _now();
+        await p.setInt(_kFirstRun, _firstRun);
+      }
       _scheduleEnd();
     } catch (_) {}
   }
@@ -98,13 +106,36 @@ class AdService extends ChangeNotifier {
     }
   }
 
+  /// Call when the person opens the app by tapping a notification. They want
+  /// to see the match, so no app open ad or interstitial right now.
+  void openedFromNotification() {
+    _notificationOpenedAt = DateTime.now();
+    _screens = 0;
+  }
+
+  bool get _justOpenedFromNotification =>
+      DateTime.now().difference(_notificationOpenedAt) <
+      const Duration(seconds: 10);
+
   /// Call once for every screen the person opens (a pushed page or a tab).
-  /// Every [kInterstitialEvery]th screen shows an interstitial. If the ad is
-  /// not ready yet it is tried again on the next screen.
-  void countScreen() {
-    _screens++;
+  /// It only counts; the ad is shown by [maybeShowInterstitial].
+  void countScreen() => _screens++;
+
+  /// Call at a natural pause (going back, switching tab). Shows an
+  /// interstitial when [kInterstitialEvery] screens have been opened, the
+  /// last full screen ad was at least [kInterstitialGap] ago and the app has
+  /// been installed for [kNoInterstitialAfterInstall]. If the ad is not ready
+  /// yet it is tried again at the next pause.
+  void maybeShowInterstitial() {
     if (_screens < kInterstitialEvery) return;
-    if (adFree || _showing) return;
+    if (adFree || _showing || _justOpenedFromNotification) return;
+    if (_firstRun == 0 ||
+        _now() - _firstRun < kNoInterstitialAfterInstall.inMilliseconds) {
+      return;
+    }
+    if (DateTime.now().difference(_lastFullscreenEnd) < kInterstitialGap) {
+      return;
+    }
     final ad = _interstitial;
     if (ad == null) {
       _loadInterstitial();
@@ -174,7 +205,7 @@ class AdService extends ChangeNotifier {
   /// screen ad is up, while the 30 minute reward runs, or when no fresh ad
   /// is ready (it then loads one for next time).
   bool _showAppOpenNow() {
-    if (adFree || _showing) return false;
+    if (adFree || _showing || _justOpenedFromNotification) return false;
     if (!_appOpenFresh) {
       _appOpen?.dispose();
       _appOpen = null;
@@ -237,7 +268,10 @@ class AdService extends ChangeNotifier {
           sinceAd < const Duration(seconds: 3)) {
         return;
       }
-      _showAppOpenNow();
+      // The tap on a notification can arrive just after the app resumes, so
+      // wait a moment before deciding.
+      Future<void>.delayed(
+          const Duration(milliseconds: 700), _showAppOpenNow);
     }
   }
 
