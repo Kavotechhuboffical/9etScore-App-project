@@ -10,6 +10,7 @@ import '../models.dart';
 import '../services.dart';
 import 'team_screen.dart';
 import '../theme.dart';
+import '../widgets/goal_score.dart';
 import '../widgets/match_tabs.dart';
 import '../widgets/match_tile.dart';
 import '../widgets/share_card.dart';
@@ -380,24 +381,24 @@ class _MatchScreenState extends State<MatchScreen> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
-            child: Column(
-              children: [
-                Text(big,
-                    style: TextStyle(
-                      fontSize: big.length > 6 ? 22 : 38,
-                      fontWeight: FontWeight.w700,
-                      height: 1.1,
-                      color: C.ink,
-                    )),
-                const SizedBox(height: 4),
-                Text(_statusText,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 1.2,
-                      color: _m.isLive && !_m.isHalfTime ? C.danger : C.muted,
-                    )),
-              ],
+            child: PopScore(
+              text: big,
+              home: started ? _m.homeScore : null,
+              away: started ? _m.awayScore : null,
+              animate: _m.isLive,
+              style: TextStyle(
+                fontSize: big.length > 6 ? 22 : 38,
+                fontWeight: FontWeight.w700,
+                height: 1.1,
+                color: C.ink,
+              ),
+              status: Text(_statusText,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 1.2,
+                    color: _m.isLive && !_m.isHalfTime ? C.danger : C.muted,
+                  )),
             ),
           ),
           Expanded(
