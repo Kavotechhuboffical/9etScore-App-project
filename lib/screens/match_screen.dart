@@ -258,22 +258,20 @@ class _MatchScreenState extends State<MatchScreen> {
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: name())),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(big,
-                    style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        color: C.ink)),
-                Text(_statusText,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 1,
-                      color: _m.isLive && !_m.isHalfTime ? C.danger : C.muted,
-                    )),
-              ],
+            child: PopScore(
+              text: big,
+              home: started ? _m.homeScore : null,
+              away: started ? _m.awayScore : null,
+              animate: _m.isLive,
+              style: TextStyle(
+                  fontSize: 20, fontWeight: FontWeight.w800, color: C.ink),
+              status: Text(_statusText,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 1,
+                    color: _m.isLive && !_m.isHalfTime ? C.danger : C.muted,
+                  )),
             ),
           ),
           Expanded(
