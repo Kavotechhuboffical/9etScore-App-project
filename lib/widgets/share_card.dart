@@ -92,7 +92,7 @@ class _ShareDialogState extends State<_ShareDialog> {
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       if (data == null) throw StateError('no image');
       final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/fulltime_${widget.match.id}.png');
+      final file = File('${dir.path}/9etscore_${widget.match.id}.png');
       await file.writeAsBytes(data.buffer.asUint8List(), flush: true);
       await Share.shareXFiles(
         [XFile(file.path, mimeType: 'image/png')],
@@ -184,7 +184,7 @@ class ScoreCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Text('FULLTIME',
+                const Text('9ETSCORE',
                     style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
@@ -242,7 +242,7 @@ class ScoreCard extends StatelessWidget {
             const SizedBox(height: 22),
             Container(height: 1, color: Colors.white12),
             const SizedBox(height: 10),
-            const Text('Live scores on Fulltime',
+            const Text('Live scores on 9etScore',
                 style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
