@@ -367,3 +367,6 @@ P7. Goal alerts as push notifications (needs a small server or feed; its own pro
    for ads_off). Interstitials older than kAdMaxAge (1 h) are thrown away and loaded again. Also: kInterstitialGap and
    kNoInterstitialAfterInstall were missing from ads_config.dart (analyze errors), now defined; ads_off stub got the
    missing methods. Not compiled here; UNVERIFIED on device.
+
+41. Team page banner (7 Dec 2026, owner request): small AdBanner as Scaffold.bottomNavigationBar in team_screen.dart, same
+   setup as the match page. UNVERIFIED on device.
