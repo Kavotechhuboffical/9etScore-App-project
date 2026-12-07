@@ -29,18 +29,6 @@ PLUGIN_ID = "com.google.gms.google-services"
 PLUGIN_VERSION = "4.4.2"
 MARK = "getscore-push"
 
-ICON_XML = """<?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM12,4.1l3.1,2.25 -1.18,3.65h-3.84L8.9,6.35 12,4.1zM5.1,9.1l2.6,-1.9 1.2,3.7 -3.1,2.25L4.1,11.2c0,-0.7 0.4,-1.5 1,-2.1zM8.2,18.2l-1.4,-2.4 3.1,-2.25h4.2l3.1,2.25 -1.4,2.4C14.6,19 13.4,19.4 12,19.4s-2.6,-0.4 -3.8,-1.2zM18.9,13.2l-3.1,-2.25 1.2,-3.7 2.6,1.9c0.6,0.6 1,1.4 1,2.1l-1.7,2z"/>
-</vector>
-"""
-
 META = """<!-- getscore-push -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
@@ -157,8 +145,16 @@ def patch_manifest():
 
 def write_resources():
     res = APP / "src" / "main" / "res"
-    (res / "drawable").mkdir(parents=True, exist_ok=True)
-    (res / "drawable" / "ic_stat_notify.xml").write_text(ICON_XML)
+    # The small status bar icon: the app's whistle, white on transparent, one
+    # PNG per screen density (made from assets/icon/icon_mono.png).
+    src = ROOT / "tool" / "push_icons"
+    for d in ("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"):
+        png = src / f"ic_stat_notify_{d}.png"
+        if not png.exists():
+            fail(f"{png} is missing (tool/push_icons).")
+        dest = res / f"drawable-{d}"
+        dest.mkdir(parents=True, exist_ok=True)
+        (dest / "ic_stat_notify.png").write_bytes(png.read_bytes())
     values = res / "values"
     values.mkdir(parents=True, exist_ok=True)
     colors = values / "getscore_push_colors.xml"
