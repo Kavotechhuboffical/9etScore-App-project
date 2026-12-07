@@ -34,6 +34,13 @@ String get kInterstitialUnitId =>
 /// An interstitial shows on every Nth screen the person opens.
 const int kInterstitialEvery = 4;
 
+/// At least this long between two full screen ads (interstitial or app open).
+const Duration kInterstitialGap = Duration(seconds: 60);
+
+/// No interstitials until the app has been installed this long, so a new
+/// person can look around first.
+const Duration kNoInterstitialAfterInstall = Duration(minutes: 10);
+
 String get kRewardedUnitId => kTestAds ? _rewardedTest : _rewardedLive;
 
 /// How long ads stay away after a rewarded video is watched to the end.
