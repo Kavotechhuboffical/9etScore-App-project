@@ -13,7 +13,11 @@ import 'team_data.dart';
 
 class ApiException implements Exception {
   final String message;
-  ApiException(this.message);
+
+  /// The HTTP status when the feed itself answered with an error. Null when
+  /// nothing answered at all (no network, timeout), which is a real failure.
+  final int? status;
+  ApiException(this.message, {this.status});
   @override
   String toString() => message;
 }
@@ -158,7 +162,8 @@ class ApiClient {
         final r = await _fetch(
             url, i == 0 ? timeout : timeout + const Duration(seconds: 15));
         if (r.status >= 500) {
-          throw ApiException('The feed did not answer (${r.status}).');
+          throw ApiException('The feed did not answer (${r.status}).',
+              status: r.status);
         }
         return r;
       } catch (e) {
@@ -166,6 +171,17 @@ class ApiClient {
       }
     }
     throw error ?? ApiException('The feed did not answer.');
+  }
+
+  /// True when the feed answered "I have nothing for this" (a client error or
+  /// a plain 500 from the feed) as opposed to being unreachable or overloaded.
+  /// Those cases mean the data is not available, not that the network is slow.
+  static bool _isNoData(Object e) {
+    if (e is! ApiException) return false;
+    final c = e.status;
+    if (c == null) return false;
+    if (c == 408 || c == 429) return false;
+    return (c >= 400 && c < 500) || c == 500;
   }
 
   /// The message people see when something could not be loaded.
@@ -208,7 +224,8 @@ class ApiClient {
       return null;
     }
     if (res.status != 200) {
-      throw ApiException('The feed did not answer (${res.status}).');
+      throw ApiException('The feed did not answer (${res.status}).',
+          status: res.status);
     }
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     _cache[url] = _Cached(DateTime.now(), data);
@@ -541,6 +558,9 @@ class ApiClient {
       json = await _get(_standingsUrl(code),
           ttl: force ? Duration.zero : const Duration(minutes: 10));
     } catch (e) {
+      // The feed answered that it has no table: report an empty table, which
+      // the screens show as "not available", not as a slow connection.
+      if (_isNoData(e)) return <StandingRow>[];
       throw ApiException(_explain(e, 'the table'));
     }
     return _parseStandings(json);
@@ -679,7 +699,9 @@ class ApiClient {
         error ??= e;
       }
     }
-    if (found.isEmpty && error != null) throw ApiException(_explain(error, 'the matches'));
+    if (found.isEmpty && error != null && !_isNoData(error)) {
+      throw ApiException(_explain(error, 'the matches'));
+    }
     found.sort((a, b) => a.kickoff.compareTo(b.kickoff));
     return found;
   }
