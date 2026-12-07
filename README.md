@@ -1,4 +1,4 @@
-# Fulltime
+# 9etScore
 
 Live scores, fixtures and results, league tables and favorite teams for the
 Premier League, La Liga, Serie A, Bundesliga, Champions League and NPFL.
@@ -87,7 +87,7 @@ League codes (in `lib/config.dart`): `eng.1`, `esp.1`, `ita.1`, `ger.1`,
 ## Project structure
 
 ```
-Fulltime/
+9etScore/
 ├── lib/                          App code (Flutter)
 │   ├── main.dart                 App start, 5-tab bar, splash
 │   ├── theme.dart                Colours and fonts (Kavo theme)
@@ -118,12 +118,12 @@ Fulltime/
 │   ├── setup_android.py          Release signing
 │   ├── setup_widget.py           Copies the widget into android/
 │   └── android_widget/           Home-screen widget (Android)
-│       ├── FulltimeWidgetProvider.kt   Kotlin: reads saved lines, shows them,
+│       ├── GetScoreWidgetProvider.kt   Kotlin: reads saved lines, shows them,
 │       │                               tap opens the app
 │       └── res/                  Android resources for the widget
-│           ├── layout/fulltime_widget.xml        Widget layout
-│           ├── drawable/fulltime_widget_bg.xml   Navy rounded background
-│           └── xml/fulltime_widget_info.xml      Size (4x2) and refresh
+│           ├── layout/getscore_widget.xml        Widget layout
+│           ├── drawable/getscore_widget_bg.xml   Navy rounded background
+│           └── xml/getscore_widget_info.xml      Size (4x2) and refresh
 ├── .github/workflows/
 │   ├── build-apk.yml             Builds the APK
 │   └── deploy-relay.yml          Deploys the relay

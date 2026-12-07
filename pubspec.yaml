@@ -1,5 +1,5 @@
-name: fulltime
-description: Fulltime - live football scores, tables, fixtures and favorite teams.
+name: getscore
+description: 9etScore - live football scores, tables, fixtures and favorite teams.
 publish_to: "none"
 version: 1.0.0+1
 

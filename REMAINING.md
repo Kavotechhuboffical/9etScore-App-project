@@ -1,10 +1,10 @@
-# Fulltime - progress and remaining work
+# 9etScore - progress and remaining work
 
 Hand this file to Claude in a new chat together with this zip and say
 "continue from REMAINING.md, one step at a time".
 
 ## Rules from the owner
-- Brand: Kavo Tech Hub. Package com.fulltime.app (NOT cynofred). App name Fulltime.
+- Brand: Kavo Tech Hub. Package com.getscore.app (NOT cynofred). App name 9etScore (package com.getscore.app).
 - Same setup as Grabit: android/ is generated in GitHub Actions, only the 4 keystore
   secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD). No API key.
 - Theme = Grabit's Kavo theme (lib/theme.dart, done). Status bar must never change
@@ -98,7 +98,7 @@ Hand this file to Claude in a new chat together with this zip and say
    (loadHtmlString with baseUrl scorebat.com so YouTube accepts the embed). If the owner blocks
    embedding, the full YouTube page opens in the same view (still in the app).
 19. RELAY: owner's phone often cannot reach site.api.espn.com (errno 7 host lookup; his own browser
-   prototype failed too). worker/worker.js (Cloudflare Worker "fulltime-relay", deployed by
+   prototype failed too). worker/worker.js (Cloudflare Worker "9etscore-relay", deployed by
    .github/workflows/deploy-relay.yml, secrets CF_API_TOKEN and CF_ACCOUNT_ID) proxies ESPN. api._get
    asks relayBase (config.dart) first (12 s, one try), then ESPN directly (and the DNS-over-HTTPS
    fallback); relay is skipped for 2 minutes after a failure. Relay non-JSON replies count as failure.
@@ -179,7 +179,7 @@ G. Final review pass by reading all code carefully (no compiler available).
    schedule URL. Favorites chips do not open team pages (no competition saved for followed teams).
 27. Share a match (roadmap step 1): share icon in the match page top bar opens a preview dialog with the
    score card (lib/widgets/share_card.dart: fixed brand colours, crests on white circles, score or kickoff
-   time, status pill, scorers if known, "Live scores on Fulltime" footer) and a Share button. The card is
+   time, status pill, scorers if known, "Live scores on 9etScore" footer) and a Share button. The card is
    captured with RepaintBoundary.toImage (3x), saved as a PNG in the temp folder and handed to the phone's
    share sheet with share_plus (new dependency ^10.1.0, uses Share.shareXFiles; no manifest change
    needed). The share sheet is the system's, opened only when the user taps Share (does not break rule 16).
@@ -189,7 +189,7 @@ G. Final review pass by reading all code carefully (no compiler available).
 28. Home-screen widget (roadmap step 1), Android only. Flutter side: lib/widget_sync.dart builds up to 3
    lines (buildWidgetLines: followed teams' live, then next, then today's results; with no followed teams,
    live matches everywhere, then next kick-offs) and saves them with home_widget (hw_title, hw_line1-3,
-   hw_empty), then updateWidget(androidName: 'FulltimeWidgetProvider'). syncHomeWidget() is throttled
+   hw_empty), then updateWidget(androidName: 'GetScoreWidgetProvider'). syncHomeWidget() is throttled
    to once per 2 min, fetches today + 2 days, never throws; called at app start (main.dart _Root), after
    each successful Scores load, and when favourites change. Native side lives in tool/android_widget/
    (Kotlin provider extending HomeWidgetProvider, layout, background, appwidget info) and is copied into
@@ -198,7 +198,7 @@ G. Final review pass by reading all code carefully (no compiler available).
    The widget only shows what the app last saved: it does NOT fetch by itself, so it can be stale until
    the app is opened (no background fetching yet; would need WorkManager). New dependency home_widget
    ^0.7.0. Tests: test/widget_sync_test.dart. Not compiled here; UNVERIFIED on device. If the build fails on
-   FulltimeWidgetProvider.kt (e.g. HomeWidgetProvider signature), check the home_widget version's README.
+   GetScoreWidgetProvider.kt (e.g. HomeWidgetProvider signature), check the home_widget version's README.
 29. Match page header: removed the scorers list under the team names (owner: key events already show who
    scored and how). The share card still lists scorers.
 30. Build fix: team_screen.dart was missing `import '../config.dart'` (busyMessage), which failed
