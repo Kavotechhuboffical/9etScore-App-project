@@ -877,34 +877,42 @@ class _ScoresScreenState extends State<ScoresScreen> {
             ),
           ),
         _sectionTitle('Competitions'),
+        // One full-width row per competition: logo and name on the left,
+        // chevron on the right. Long names are cut with "..." inside the box.
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          child: Column(
             children: [
               for (final c in comps)
-                GestureDetector(
-                  onTap: () => _setQuery(api.leagueName(c)),
-                  child: Container(
-                    height: 38,
-                    padding: const EdgeInsets.only(left: 10, right: 14),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: C.border),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        LeagueLogo(c, size: 20),
-                        const SizedBox(width: 8),
-                        Text(api.leagueName(c),
-                            style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: C.ink)),
-                      ],
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _setQuery(api.leagueName(c)),
+                    child: Container(
+                      height: 44,
+                      width: double.infinity,
+                      padding: const EdgeInsets.only(left: 12, right: 8),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: C.border),
+                      ),
+                      child: Row(
+                        children: [
+                          LeagueLogo(c, size: 22),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(api.leagueName(c),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: C.ink)),
+                          ),
+                          Icon(Icons.chevron_right, size: 22, color: C.muted),
+                        ],
+                      ),
                     ),
                   ),
                 ),

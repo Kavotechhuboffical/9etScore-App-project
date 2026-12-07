@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../match_detail.dart';
+import '../widgets/ad_banner.dart';
 import '../models.dart';
 import '../services.dart';
 import 'team_screen.dart';
@@ -185,6 +186,15 @@ class _MatchScreenState extends State<MatchScreen> {
       value: overlayStyle(dark: C.dark),
       child: Scaffold(
         backgroundColor: C.bg,
+        // Banner under the match details. It takes no space until it loads.
+        bottomNavigationBar: Container(
+          width: double.infinity,
+          color: C.nav,
+          child: const SafeArea(
+            top: false,
+            child: Center(child: AdBanner()),
+          ),
+        ),
         body: SafeArea(
           child: Column(
             children: [
