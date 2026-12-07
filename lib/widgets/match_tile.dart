@@ -263,33 +263,48 @@ class _MatchTileState extends State<MatchTile> with TickerProviderStateMixin {
     );
   }
 
+  /// Unique per tile, so the same match shown on two tabs never shares a Hero tag.
+  final Object _heroScope = Object();
+
   Widget _teamRow(Team team, String? goals, bool justScored) {
     final fav = favorites.isFavorite(team.id);
+    final glide = widget.teamLinks &&
+        team.id.isNotEmpty &&
+        match.leagueCode.isNotEmpty;
+    final tag = (_heroScope, team.id);
+    final logo = TeamLogo(team.logo);
+    final nameText = Text(
+      team.name,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: 15,
+        fontWeight: fav ? FontWeight.w700 : FontWeight.w500,
+        color: C.ink,
+      ),
+    );
     return Row(
       children: [
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: widget.teamLinks
-              ? () => openTeam(context, team, match.leagueCode)
+              ? () => openTeam(context, team, match.leagueCode,
+                  heroTag: glide ? tag : null)
               : (widget.onTap ??
                   () => Navigator.of(context).push(
                         MaterialPageRoute(builder: (_) => MatchScreen(match)),
                       )),
           child: Padding(
             padding: const EdgeInsets.only(right: 10),
-            child: TeamLogo(team.logo),
+            child: glide ? Hero(tag: tag, child: logo) : logo,
           ),
         ),
         Expanded(
-          child: Text(
-            team.name,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: fav ? FontWeight.w700 : FontWeight.w500,
-              color: C.ink,
-            ),
-          ),
+          child: glide
+              ? Hero(
+                  tag: (tag, 'name'),
+                  child: Material(
+                      type: MaterialType.transparency, child: nameText))
+              : nameText,
         ),
         if (fav)
           Padding(
