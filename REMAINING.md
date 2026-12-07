@@ -300,3 +300,24 @@ P7. Goal alerts as push notifications (needs a small server or feed; its own pro
    (title, league chips, table) with an info icon at the top right (opens "Table guide": zone colours + "Tap a team to open it.
    Long press to follow it.") and the columns # Team P W D L GD Pts (tighter widths so team names have room). Tap a row opens
    the team page, long press follows. No Home/Away, no dropdown, no league logo, no F/A. Do not add news or these again unless asked.
+
+36. Glass bar navigation DONE (7 Dec 2026, owner chose the Kavopay look). lib/widgets/glass_nav_bar.dart: floating capsule
+   (16dp side margin, 64dp tall, radius 30), BackdropFilter blur 22, translucent fill (dark navy 58% / white 70%), thin
+   border, icon + label, active tab teal (C.primary) with a small scale, light selection haptic on tab change. main.dart
+   HomeShell now uses a Stack (pages + Positioned GlassNavBar) instead of NavigationBar; theme.dart overlayStyle makes the
+   system navigation bar transparent. Lists add bottom space with glassClearance(context) (Scores x3, Tables, Favorites);
+   Highlights pads its whole body so the pager and up/down pill stay above the bar. Not compiled here; UNVERIFIED on device.
+   Pushed screens (match, team, player) have no bar, as before. P5 list: the "smooth tab indicator" item is dropped (the
+   glass bar replaces it); the tab-switch haptic is already in the bar.
+
+37. P5 Polish DONE (7 Dec 2026). Haptics: favorites.toggle gives a selection click (every follow star), HapticRefresh
+   (lib/widgets/haptic_refresh.dart) replaces every RefreshIndicator and taps lightly on pull, the glass bar taps on tab change.
+   Motion: crest and name Hero from match tiles and the match page header into the team page (tags are (unique object, teamId),
+   see MatchTile._heroScope and MatchScreen._heroScope, so tabs never clash); match header collapses to one compact row with the
+   score once the page is scrolled (MatchScreen._onScroll, only when there is >200 to scroll). Sliding tab indicator NOT built
+   (glass bar replaces it). Digits: main.dart builder merges FontFeature.tabularFigures into every text. Empty states:
+   lib/widgets/empty_state.dart (Scores, Favorites, Highlights, competition page). Native: tool/setup_polish.py (workflow step
+   "Native polish"): splash colour light/dark incl. Android 12+, predictive back flag; theme uses
+   PredictiveBackPageTransitionsBuilder; themed icon via adaptive_icon_monochrome (assets/icon/icon_mono.png, made from the
+   foreground's alpha). Not compiled here; UNVERIFIED on device. If the build fails on PredictiveBackPageTransitionsBuilder
+   the Flutter version is too old: remove pageTransitionsTheme in theme.dart.
