@@ -190,9 +190,14 @@ class _MatchScreenState extends State<MatchScreen> {
         bottomNavigationBar: Container(
           width: double.infinity,
           color: C.nav,
+          // A Column that shrinks to the ad. (A Center here would grow to the
+          // whole screen and cover the match page.)
           child: const SafeArea(
             top: false,
-            child: Center(child: AdBanner()),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [AdBanner()],
+            ),
           ),
         ),
         body: SafeArea(
