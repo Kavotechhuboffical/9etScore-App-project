@@ -321,3 +321,13 @@ P7. Goal alerts as push notifications (needs a small server or feed; its own pro
    PredictiveBackPageTransitionsBuilder; themed icon via adaptive_icon_monochrome (assets/icon/icon_mono.png, made from the
    foreground's alpha). Not compiled here; UNVERIFIED on device. If the build fails on PredictiveBackPageTransitionsBuilder
    the Flutter version is too old: remove pageTransitionsTheme in theme.dart.
+
+38. Banner ads (7 Dec 2026, same setup as Grabit). lib/ads/ads_config.dart (AdMob app ID ...~6757948526, banner
+   ...1505621847; app-open ...8183865787 and interstitial ...6206062992 are saved as kAppOpenLive / kInterstitialLive but NOT
+   used yet), lib/ads/ad_service.dart (starts the SDK), lib/widgets/ad_banner.dart (takes no space until an ad loads, nothing
+   shown on failure). Placed: Highlights first page (replaces the "Ad space" box, 300x250 with an ADVERTISEMENT label) and the
+   empty space under the video on the highlight player (300x250). pubspec has google_mobile_ads (same version as Grabit).
+   tool/setup_ads.py (workflow step "Set up ads") writes the app ID into the manifest and keeps minSdk >= 24. Builds show
+   Google TEST ads by default; tick "live_ads" when running the workflow for the build you publish (adds
+   --dart-define=TEST_ADS=false). Never tap your own real ads. NEXT (owner's rule): interstitial shown on every 4th screen visit,
+   then app-open ad. P6 remaining: Remove ads purchase (will hide these), Kavo-style Theme screen. Language option DROPPED.
