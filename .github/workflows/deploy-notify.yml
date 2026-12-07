@@ -1,9 +1,9 @@
 name: Deploy notify
 
-# Puts notify-worker/worker.js on Cloudflare as the "9etscore-notify" Worker,
-# with a one-minute timer and a small storage space (KV) for what it has sent.
-# Repository secrets needed:
-#   CF_API_TOKEN          Cloudflare token with "Workers Scripts: Edit" AND "Workers KV Storage: Edit"
+# Puts notify-worker/worker.js on Cloudflare as the "9etscore-notify" Worker
+# using Wrangler, with a D1 database for what it has already sent and a
+# one-minute timer. Repository secrets needed:
+#   CF_API_TOKEN          Cloudflare token (Workers Scripts: Edit and D1: Edit)
 #   CF_ACCOUNT_ID         your Cloudflare account id
 #   FCM_SERVICE_ACCOUNT   the whole Firebase service-account JSON file, pasted as text
 #   NOTIFY_ADMIN_KEY      any long random text; it unlocks the /run and /test addresses
@@ -17,73 +17,45 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
 
       - name: Check the alert logic
         run: node notify-worker/test.mjs
 
-      - name: Find or create the storage space
-        id: kv
-        env:
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+      - name: Find or create the database
         run: |
           set -euo pipefail
-          API="https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/storage/kv/namespaces"
-          ID=$(curl -sS --fail-with-body "${API}?per_page=100" \
-            -H "Authorization: Bearer ${CF_API_TOKEN}" \
-            | jq -r '.result[] | select(.title=="9etscore-notify-state") | .id' | head -n1)
+          find_id() { npx --yes wrangler@4 d1 list --json | jq -r '.[] | select(.name=="9etscore-notify") | .uuid' | head -n1; }
+          ID=$(find_id)
           if [ -z "${ID}" ]; then
-            ID=$(curl -sS --fail-with-body -X POST "${API}" \
-              -H "Authorization: Bearer ${CF_API_TOKEN}" \
-              -H "Content-Type: application/json" \
-              --data '{"title":"9etscore-notify-state"}' | jq -r '.result.id')
+            npx --yes wrangler@4 d1 create 9etscore-notify < /dev/null
+            ID=$(find_id)
           fi
-          echo "id=${ID}" >> "$GITHUB_OUTPUT"
+          test -n "${ID}"
+          sed -i "s/__DB_ID__/${ID}/" notify-worker/wrangler.toml
 
-      - name: Upload the Worker
+      - name: Create the table
+        working-directory: notify-worker
+        run: npx --yes wrangler@4 d1 execute 9etscore-notify --remote --file=schema.sql
+
+      - name: Deploy the Worker
+        working-directory: notify-worker
+        run: npx --yes wrangler@4 deploy
+
+      - name: Save the secrets
+        working-directory: notify-worker
         env:
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-          KV_ID: ${{ steps.kv.outputs.id }}
           FCM_SERVICE_ACCOUNT: ${{ secrets.FCM_SERVICE_ACCOUNT }}
           NOTIFY_ADMIN_KEY: ${{ secrets.NOTIFY_ADMIN_KEY }}
         run: |
           set -euo pipefail
-          jq -n --arg kv "${KV_ID}" --arg sa "${FCM_SERVICE_ACCOUNT}" --arg key "${NOTIFY_ADMIN_KEY}" '{
-            main_module: "worker.js",
-            compatibility_date: "2025-01-01",
-            bindings: [
-              {type: "kv_namespace", name: "STATE", namespace_id: $kv},
-              {type: "secret_text", name: "FCM_SERVICE_ACCOUNT", text: $sa},
-              {type: "secret_text", name: "ADMIN_KEY", text: $key}
-            ]
-          }' > meta.json
-          curl -sS --fail-with-body -X PUT \
-            "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/workers/scripts/9etscore-notify" \
-            -H "Authorization: Bearer ${CF_API_TOKEN}" \
-            -F 'metadata=<meta.json;type=application/json' \
-            -F 'worker.js=@notify-worker/worker.js;type=application/javascript+module'
-
-      - name: Set the one-minute timer
-        env:
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-        run: |
-          curl -sS --fail-with-body -X PUT \
-            "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/workers/scripts/9etscore-notify/schedules" \
-            -H "Authorization: Bearer ${CF_API_TOKEN}" \
-            -H "Content-Type: application/json" \
-            --data '[{"cron":"* * * * *"}]'
-
-      - name: Turn on the workers.dev address
-        env:
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-        run: |
-          curl -sS --fail-with-body -X POST \
-            "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/workers/scripts/9etscore-notify/subdomain" \
-            -H "Authorization: Bearer ${CF_API_TOKEN}" \
-            -H "Content-Type: application/json" \
-            --data '{"enabled":true}'
+          jq -n --arg sa "${FCM_SERVICE_ACCOUNT}" --arg key "${NOTIFY_ADMIN_KEY}" \
+            '{FCM_SERVICE_ACCOUNT: $sa, ADMIN_KEY: $key}' \
+            | npx --yes wrangler@4 secret bulk
