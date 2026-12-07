@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../config.dart';
@@ -81,13 +80,6 @@ class SettingsScreen extends StatelessWidget {
                           subtitle: _clockName(settings.timeFormat),
                           onTap: () => _pickClock(context),
                         ),
-                        _group('STORAGE'),
-                        _item(
-                          icon: Icons.storage_outlined,
-                          title: 'Clear cache',
-                          subtitle: 'Saved logos and scores',
-                          onTap: () => _clearCache(context),
-                        ),
                         _group('SUPPORT'),
                         _item(
                           icon: Icons.chat_bubble_outline,
@@ -158,17 +150,6 @@ class SettingsScreen extends StatelessWidget {
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
-  static Future<void> _clearCache(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      await api.clearCache();
-      PaintingBinding.instance.imageCache.clear();
-      await DefaultCacheManager().emptyCache();
-    } catch (_) {}
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('Cache cleared')));
-  }
 
   static void _feedback(BuildContext context) {
     // Placeholder until a feedback address is set in config.dart.
