@@ -345,3 +345,6 @@ P7. Goal alerts as push notifications (needs a small server or feed; its own pro
    away while the person scrolls down a vertical list (UserScrollNotification, reverse) and returns on scroll up or tab change.
    Highlights: every page now shows its own big ad (was page 1 only). Theme row in Settings opens lib/screens/theme_screen.dart
    (Light / Dark / Device cards, like Kavopay) instead of a bottom sheet. Not compiled here (no Flutter SDK); UNVERIFIED on device.
+
+39. (7 Dec 2026, owner request) EmptyState now shows the app icon (assets/icon/icon.png, 96dp rounded square, declared in pubspec assets)
+   instead of the generic ball in rings. UNVERIFIED on device.
