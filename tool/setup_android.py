@@ -15,8 +15,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / "android" / "app"
-MARK = "fulltime-setup"
-KEYSTORE_FILE = "fulltime-release.jks"
+MARK = "getscore-setup"
+KEYSTORE_FILE = "getscore-release.jks"
 
 
 def fail(msg: str) -> None:

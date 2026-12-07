@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Adds the Fulltime home-screen widget to the generated android/ project.
+"""Adds the 9etScore home-screen widget to the generated android/ project.
 
 Run from the repo root AFTER `android/` exists (the GitHub workflow does it):
 
@@ -17,16 +17,16 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "tool" / "android_widget"
 MAIN = ROOT / "android" / "app" / "src" / "main"
 MANIFEST = MAIN / "AndroidManifest.xml"
-MARK = "fulltime-widget"
+MARK = "getscore-widget"
 
 RECEIVER = """
-        <!-- fulltime-widget -->
-        <receiver android:name=".FulltimeWidgetProvider" android:exported="true">
+        <!-- getscore-widget -->
+        <receiver android:name=".GetScoreWidgetProvider" android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
             </intent-filter>
             <meta-data android:name="android.appwidget.provider"
-                       android:resource="@xml/fulltime_widget_info"/>
+                       android:resource="@xml/getscore_widget_info"/>
         </receiver>
 """
 
@@ -54,8 +54,8 @@ def main():
         fail("could not read the package of MainActivity")
     package = m.group(1)
 
-    kt = SRC / "FulltimeWidgetProvider.kt"
-    target = activity.parent / "FulltimeWidgetProvider.kt"
+    kt = SRC / "GetScoreWidgetProvider.kt"
+    target = activity.parent / "GetScoreWidgetProvider.kt"
     target.write_text(kt.read_text().replace("__PACKAGE__", package))
     print(f"widget class written to {target.relative_to(ROOT)} (package {package})")
 

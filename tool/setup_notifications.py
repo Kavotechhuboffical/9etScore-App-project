@@ -19,17 +19,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / "android" / "app"
 MANIFEST = APP / "src" / "main" / "AndroidManifest.xml"
-MARK = "fulltime-notifications"
+MARK = "getscore-notifications"
 DESUGAR = "com.android.tools:desugar_jdk_libs:2.1.4"
 
 PERMISSIONS = """<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
-    <!-- fulltime-notifications -->
+    <!-- getscore-notifications -->
     """
 
 RECEIVERS = """
-        <!-- fulltime-notifications -->
+        <!-- getscore-notifications -->
         <receiver android:exported="false"
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>
         <receiver android:exported="false"
