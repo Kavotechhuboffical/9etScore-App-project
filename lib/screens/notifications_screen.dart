@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../push_sync.dart';
 import '../reminders.dart';
 import '../services.dart';
 import '../theme.dart';
@@ -65,11 +66,15 @@ class NotificationsScreen extends StatelessWidget {
                           onPressed: () => Navigator.of(context).maybePop(),
                           icon: Icon(Icons.arrow_back, color: C.ink),
                         ),
-                        Text('Notifications',
-                            style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w700,
-                                color: C.ink)),
+                        GestureDetector(
+                          // Hidden: long press joins the test topic.
+                          onLongPress: toggleTestTopic,
+                          child: Text('Notifications',
+                              style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w700,
+                                  color: C.ink)),
+                        ),
                       ],
                     ),
                   ),
