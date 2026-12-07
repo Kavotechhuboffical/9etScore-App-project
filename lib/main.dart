@@ -10,6 +10,7 @@ import 'ads/ad_offer.dart';
 import 'ads/ad_observer.dart';
 import 'ads/ad_service.dart';
 import 'push.dart';
+import 'push_sync.dart';
 import 'reminders.dart';
 import 'screens/highlights_screen.dart';
 import 'screens/onboarding_screen.dart';
@@ -150,6 +151,8 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
     favorites.addListener(_remind);
     settings.addListener(_onSettings);
     unawaited(syncReminders());
+    // Push notifications: subscribe to followed teams and alert switches.
+    unawaited(startPushSync());
     Future<void>.delayed(const Duration(milliseconds: 1500), () {
       if (!mounted) return;
       setState(() => _splashDone = true);
@@ -174,7 +177,10 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // App open ad when the person comes back to the app.
     AdService.instance.onAppLifecycle(state);
-    if (state == AppLifecycleState.resumed) unawaited(syncReminders());
+    if (state == AppLifecycleState.resumed) {
+      unawaited(syncReminders());
+      pushResync();
+    }
   }
 
   @override
