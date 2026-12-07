@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'screens/favorites_screen.dart';
+import 'ads/ad_service.dart';
 import 'reminders.dart';
 import 'screens/highlights_screen.dart';
 import 'screens/onboarding_screen.dart';
@@ -19,7 +20,12 @@ import 'widgets/goal_banner.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Future.wait([favorites.load(), settings.load(), api.init()]);
+  await Future.wait([
+    favorites.load(),
+    settings.load(),
+    api.init(),
+    AdService.instance.load(),
+  ]);
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   runApp(const GetScoreApp());
 }
