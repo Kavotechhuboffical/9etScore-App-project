@@ -358,3 +358,12 @@ P7. Goal alerts as push notifications (needs a small server or feed; its own pro
    right after another full screen ad). Skipped while the 30 minute no-ads reward runs. (d) Match page now has a banner
    at the bottom (bottomNavigationBar). (e) HomeShell hides its small banner on the Highlights tab (that tab keeps
    its big rectangle). Ads SDK start delay 3 s -> 2 s. tool/ads_stub updated to match. Not compiled here; UNVERIFIED on device.
+
+40. Ad hang guard (7 Dec 2026, owner: a full screen ad sometimes hung on a black screen with only "Test Ad"). Every full
+   screen ad (interstitial, app open, rewarded) now goes through AdService._guarded: if it has not opened after
+   kAdOpenTimeout (5 s), or opened but no impression came after kAdBlankTimeout (8 s), it is skipped and the stuck ad
+   screen is closed through the "getscore/ad_guard" channel (closeAdScreen brings MainActivity back with CLEAR_TOP).
+   The native part is written into MainActivity by tool/setup_ad_guard.py (workflow step "Set up ad guard", skipped
+   for ads_off). Interstitials older than kAdMaxAge (1 h) are thrown away and loaded again. Also: kInterstitialGap and
+   kNoInterstitialAfterInstall were missing from ads_config.dart (analyze errors), now defined; ads_off stub got the
+   missing methods. Not compiled here; UNVERIFIED on device.
