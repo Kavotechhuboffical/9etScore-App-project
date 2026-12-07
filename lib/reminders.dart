@@ -4,6 +4,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'ads/ad_service.dart';
 import 'models.dart';
 import 'reminder_plan.dart';
 import 'services.dart';
@@ -18,9 +19,20 @@ Future<bool> _init() async {
   if (_ready) return true;
   try {
     tzdata.initializeTimeZones();
-    await _plugin.initialize(const InitializationSettings(
-      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-    ));
+    await _plugin.initialize(
+      const InitializationSettings(
+        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      ),
+      // Tapping a reminder opens the app: no ad in front of it.
+      onDidReceiveNotificationResponse: (_) =>
+          AdService.instance.openedFromNotification(),
+    );
+    try {
+      final launch = await _plugin.getNotificationAppLaunchDetails();
+      if (launch?.didNotificationLaunchApp ?? false) {
+        AdService.instance.openedFromNotification();
+      }
+    } catch (_) {}
     _ready = true;
   } catch (_) {
     _ready = false;
