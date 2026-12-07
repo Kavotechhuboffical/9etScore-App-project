@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../match_detail.dart';
 import '../models.dart';
+import '../screens/team_screen.dart';
 import '../theme.dart';
 import 'match_tile.dart';
 import 'skeleton.dart';
@@ -325,7 +327,8 @@ class LineupsTab extends StatelessWidget {
     }
     final home = detail.homeLineup;
     final away = detail.awayLineup;
-    return ListView(
+    return LayoutBuilder(
+      builder: (context, box) => ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(16),
       children: [
@@ -354,6 +357,7 @@ class LineupsTab extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         _Pitch(
+          height: _pitchHeight(box),
           home: home == null ? const [] : layoutLineup(home, top: true),
           away: away == null ? const [] : layoutLineup(away, top: false),
         ),
@@ -368,7 +372,20 @@ class LineupsTab extends StatelessWidget {
             ],
           ),
       ],
+      ),
     );
+  }
+
+  /// The whole pitch fits on screen without scrolling: it takes the space
+  /// left under the formation line, never taller than its natural shape and
+  /// never so small that the players overlap. Substitutes sit below it.
+  double _pitchHeight(BoxConstraints box) {
+    final natural = (box.maxWidth - 32) / 0.62;
+    if (!box.hasBoundedHeight) return natural;
+    // 16 top padding, ~18 formation line, 8 gap, 12 breathing room.
+    final fit = box.maxHeight - 16 - 18 - 8 - 12;
+    if (fit >= natural) return natural;
+    return fit < 340 ? 340 : fit;
   }
 
   String _title(String name, Lineup? l) {
@@ -412,37 +429,42 @@ class LineupsTab extends StatelessWidget {
 }
 
 class _Pitch extends StatelessWidget {
+  final double height;
   final List<PitchSpot> home;
   final List<PitchSpot> away;
-  const _Pitch({required this.home, required this.away});
+  const _Pitch({required this.height, required this.home, required this.away});
 
   @override
   Widget build(BuildContext context) {
-    return AspectRatio(
-      aspectRatio: 0.62,
+    return SizedBox(
+      height: height,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
         child: LayoutBuilder(
           builder: (context, box) {
             final w = box.maxWidth;
             final h = box.maxHeight;
+            // A spot is about 40 tall: 26 circle, 2 gap, 12 name.
             Widget spot(PitchSpot s, Color fill) {
+              var top = s.y / 100 * h - 13;
+              if (top > h - 42) top = h - 42;
+              if (top < 2) top = 2;
               return Positioned(
                 left: s.x / 100 * w - 32,
-                top: s.y / 100 * h - 16,
+                top: top,
                 width: 64,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
-                      width: 30,
-                      height: 30,
+                      width: 26,
+                      height: 26,
                       alignment: Alignment.center,
                       decoration:
                           BoxDecoration(color: fill, shape: BoxShape.circle),
                       child: Text(s.player.jersey,
                           style: TextStyle(
-                              fontSize: 13,
+                              fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: C.onPrimary)),
                     ),
@@ -452,7 +474,8 @@ class _Pitch extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
-                            fontSize: 11,
+                            fontSize: 10,
+                            height: 1.2,
                             fontWeight: FontWeight.w500,
                             color: Colors.white)),
                   ],
@@ -485,7 +508,8 @@ class _PitchPainter extends CustomPainter {
     canvas.drawRect(Offset.zero & size, p);
     canvas.drawLine(
         Offset(0, size.height / 2), Offset(size.width, size.height / 2), p);
-    canvas.drawCircle(Offset(size.width / 2, size.height / 2), 36, p);
+    canvas.drawCircle(
+        Offset(size.width / 2, size.height / 2), size.height * 0.07, p);
     final bw = size.width * 0.5;
     final bh = size.height * 0.12;
     canvas.drawRect(Rect.fromLTWH((size.width - bw) / 2, 0, bw, bh), p);
@@ -540,7 +564,7 @@ class TableTab extends StatelessWidget {
         list = list.where((r) => groups.contains(r.group)).toList();
       }
     }
-    return _table(list);
+    return _table(context, list);
   }
 
   Color _zone(StandingRow r) {
@@ -550,7 +574,7 @@ class TableTab extends StatelessWidget {
     return C.primary;
   }
 
-  Widget _table(List<StandingRow> rows) {
+  Widget _table(BuildContext context, List<StandingRow> rows) {
     final notes = <String, Color>{};
     for (final r in rows) {
       final n = r.note;
@@ -568,7 +592,7 @@ class TableTab extends StatelessWidget {
                   fontSize: 12, fontWeight: FontWeight.w700, color: C.muted)),
         ));
       }
-      children.add(_row(r));
+      children.add(_row(context, r));
     }
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -620,15 +644,23 @@ class TableTab extends StatelessWidget {
     );
   }
 
-  Widget _row(StandingRow r) {
+  Widget _row(BuildContext context, StandingRow r) {
     final isHome = r.team.id == match.home.id;
     final isAway = r.team.id == match.away.id;
     final hi = isHome || isAway;
     final tint = isHome ? _homeColor : _awayColor;
     final gd = r.goalDiff > 0 ? '+${r.goalDiff}' : '${r.goalDiff}';
-    return Container(
-      constraints: const BoxConstraints(minHeight: 46),
+    // Tap a team to open its page (form and recent results), same as the
+    // Tables screen.
+    return Material(
       color: hi ? tint.withValues(alpha: 0.14) : Colors.transparent,
+      child: InkWell(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        openTeam(context, r.team, match.leagueCode);
+      },
+      child: Container(
+      constraints: const BoxConstraints(minHeight: 46),
       child: Row(
         children: [
           Container(width: 4, height: 46, color: _zone(r)),
@@ -681,6 +713,8 @@ class TableTab extends StatelessWidget {
             ),
           ),
         ],
+      ),
+      ),
       ),
     );
   }
