@@ -14,8 +14,16 @@ const String _bannerLive = 'ca-app-pub-1639107082881113/1505621847';
 // Ready for the next steps (not shown anywhere yet):
 const String kAppOpenLive = 'ca-app-pub-1639107082881113/8183865787';
 const String kInterstitialLive = 'ca-app-pub-1639107082881113/6206062992';
+// "Watch a short video, no ads for a while" (Settings and the ad label).
+const String _rewardedLive = 'ca-app-pub-1639107082881113/7633201444';
 
 // Google's official test ad units.
 const String _bannerTest = 'ca-app-pub-3940256099942544/6300978111';
+const String _rewardedTest = 'ca-app-pub-3940256099942544/5224354917';
 
 String get kBannerUnitId => kTestAds ? _bannerTest : _bannerLive;
+
+String get kRewardedUnitId => kTestAds ? _rewardedTest : _rewardedLive;
+
+/// How long ads stay away after a rewarded video is watched to the end.
+const Duration kAdFreeFor = Duration(minutes: 30);
