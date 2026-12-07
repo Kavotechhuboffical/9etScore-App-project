@@ -4,7 +4,7 @@ import { run, buildMessage, keyEventsOf } from './worker.js';
 
 const T0 = Date.parse('2026-12-07T20:00:00Z'); // kick-off
 let clock = T0 - 20 * 60000;
-let store = null;
+let store = {};
 let ev = null; // current fake ESPN event
 let sum = null; // current fake summary
 
@@ -30,8 +30,8 @@ const ros = (f) => ({ formation: f, roster: Array.from({ length: 11 }, () => ({ 
 const io = {
   dry: false,
   now: () => clock,
-  load: async () => (store ? JSON.parse(store) : null),
-  save: async (s) => { store = JSON.stringify(s); },
+  load: async () => JSON.parse(JSON.stringify(store)),
+  save: async (changed, removed) => { Object.assign(store, JSON.parse(JSON.stringify(changed))); for (const id of removed) delete store[id]; },
   scoreboards: async () => ({ events: [ev], leagueNames: { 'esp.1': 'La Liga' } }),
   summary: async () => sum,
   send: async () => ({ ok: true }),
@@ -90,7 +90,7 @@ assert.deepEqual(types(a), ['match_end']);
 assert.equal(a[0].title, 'Full time: Sevilla 2-1 Málaga');
 
 // First time seeing a live match: nothing old is announced.
-store = null;
+store = {};
 ev = event('in', 3, 2); sum = { keyEvents: [goal("8'", '1', 'A', ''), card('Red Card', "5'", '1', 'B')] };
 assert.deepEqual(types(await tick(60)), []);
 

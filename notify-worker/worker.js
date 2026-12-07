@@ -20,16 +20,7 @@ const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 
 const LOOKAHEAD_MS = 100 * 60 * 1000; // start tracking a match 100 min before kick-off
 const KEEP_MS = 36 * 60 * 60 * 1000; // forget a match 36 h after kick-off
-const MAX_SUMMARIES = 20; // match-detail lookups per pass (Cloudflare free plan allows 50 calls in total)
-
-// Leagues watched when the LEAGUES variable is not set. Use "*" to watch all.
-const DEFAULT_LEAGUES = [
-  'eng.1', 'eng.2', 'eng.fa', 'eng.league_cup', 'esp.1', 'esp.copa_del_rey', 'ita.1', 'ita.coppa_italia',
-  'ger.1', 'ger.dfb_pokal', 'fra.1', 'fra.coupe_de_france', 'ned.1', 'por.1', 'tur.1', 'sau.1',
-  'usa.1', 'mex.1', 'bra.1', 'arg.1', 'uefa.champions', 'uefa.europa', 'uefa.europa.conf',
-  'afc.champions', 'caf.champions', 'conmebol.libertadores', 'concacaf.champions',
-  'fifa.world', 'uefa.nations', 'uefa.euro', 'conmebol.america', 'caf.nations',
-];
+const MAX_SUMMARIES = 25; // match-detail lookups per pass (Cloudflare free plan allows 50 calls in total)
 
 const CHANNELS = {
   goal: 'goals',
@@ -148,19 +139,20 @@ function makeAlert(type, m, title, body, image) {
   };
 }
 
+// All competitions by default. Set a LEAGUES variable ("eng.1,esp.1") to watch only some.
 function allowList(env) {
   const v = (env.LEAGUES || '').trim();
-  if (v === '*') return null;
-  return new Set(v ? v.split(',').map((s) => s.trim()).filter(Boolean) : DEFAULT_LEAGUES);
+  if (!v || v === '*') return null;
+  return new Set(v.split(',').map((x) => x.trim()).filter(Boolean));
 }
 
 // One pass. `io` supplies the clock, ESPN, saved state and sending, so the
 // same code runs for real and in tests.
 export async function run(env, io) {
   const now = io.now();
-  const state = (await io.load()) || { m: {} };
-  state.m = state.m || {};
-  const before = JSON.stringify(state);
+  const state = { m: (await io.load()) || {} };
+  const snap = {};
+  for (const id of Object.keys(state.m)) snap[id] = JSON.stringify(state.m[id]);
 
   const { events, leagueNames } = await io.scoreboards(now);
   const allow = allowList(env);
@@ -291,7 +283,11 @@ export async function run(env, io) {
     if (now - state.m[id].k > KEEP_MS) delete state.m[id];
   }
 
-  if (!io.dry && JSON.stringify(state) !== before) await io.save(state);
+  // Save only the matches that changed (D1 counts every row written).
+  const changed = {};
+  for (const id of Object.keys(state.m)) if (snap[id] !== JSON.stringify(state.m[id])) changed[id] = state.m[id];
+  const removed = Object.keys(snap).filter((id) => !(id in state.m));
+  if (!io.dry && (Object.keys(changed).length || removed.length)) await io.save(changed, removed);
 
   const results = [];
   if (!io.dry) {
@@ -395,8 +391,25 @@ function realIO(env, dry) {
   return {
     dry,
     now: () => Date.now(),
-    load: () => env.STATE.get('state', 'json'),
-    save: (s) => env.STATE.put('state', JSON.stringify(s)),
+    async load() {
+      const { results } = await env.DB.prepare('SELECT id, data FROM matches').all();
+      const m = {};
+      for (const r of results || []) {
+        try {
+          m[r.id] = JSON.parse(r.data);
+        } catch (_) {}
+      }
+      return m;
+    },
+    async save(changed, removed) {
+      const up = Object.entries(changed).map(([id, st]) =>
+        env.DB.prepare('INSERT INTO matches (id, k, data) VALUES (?1, ?2, ?3) ON CONFLICT(id) DO UPDATE SET k = ?2, data = ?3')
+          .bind(id, st.k, JSON.stringify(st)),
+      );
+      const del = removed.map((id) => env.DB.prepare('DELETE FROM matches WHERE id = ?1').bind(id));
+      const all = [...up, ...del];
+      for (let i = 0; i < all.length; i += 50) await env.DB.batch(all.slice(i, i + 50));
+    },
     async scoreboards(now) {
       const days = [-1, 0, 1].map((d) => ymd(now + d * 86400000));
       const all = await Promise.all(days.map((d) => getJson(`${ESPN}/all/scoreboard?dates=${d}`)));
