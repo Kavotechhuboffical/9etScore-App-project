@@ -8,6 +8,7 @@ import '../screens/match_screen.dart';
 import '../screens/team_screen.dart';
 import '../services.dart';
 import '../theme.dart';
+import 'goal_score.dart';
 
 /// Team crest. Saved on the phone (memory and disk), so it does not reload
 /// or flash when you scroll away and come back.
@@ -316,28 +317,12 @@ class _MatchTileState extends State<MatchTile> with TickerProviderStateMixin {
     );
   }
 
-  /// The score of the side that just scored pops up for a moment.
+  /// The score flips over like an airport board when that side scores.
   Widget _scoreText(String text, bool justScored) {
-    final label = Text(
+    return FlipScore(
       text,
+      animate: match.isLive,
       style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: C.ink),
-    );
-    if (!justScored) return label;
-    return AnimatedBuilder(
-      animation: _flash,
-      builder: (context, child) {
-        final t = _flash.value;
-        // Quick grow in the first 15 %, then settle back.
-        final scale = t < 0.15
-            ? 1 + 0.5 * (t / 0.15)
-            : 1.5 - 0.5 * Curves.easeOut.transform((t - 0.15) / 0.85);
-        return Transform.scale(
-          scale: _flash.isAnimating ? scale : 1,
-          alignment: Alignment.centerRight,
-          child: child,
-        );
-      },
-      child: label,
     );
   }
 }
