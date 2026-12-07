@@ -48,7 +48,9 @@ class ApiClient {
       final raw = await _disk.read(_namesKey);
       if (raw != null) {
         final m = jsonDecode(raw) as Map<String, dynamic>;
-        m.forEach((k, v) => leagueNames.putIfAbsent(k, () => '$v'));
+        m.forEach((k, v) {
+          if (!isGenericName('$v')) leagueNames.putIfAbsent(k, () => '$v');
+        });
       }
     } catch (_) {}
     unawaited(_disk.prune());
@@ -253,8 +255,72 @@ class ApiClient {
 
   /// ESPN league code -> display name, filled in as leagues are met.
   final Map<String, String> leagueNames = {
+    ..._knownNames,
     for (final l in leagues) l.code: l.name,
   };
+
+  /// Names for common competitions, so a feed that only says "Regular
+  /// Season" or "Second Round" never becomes the competition's name.
+  static const Map<String, String> _knownNames = {
+    'eng.2': 'Championship',
+    'eng.3': 'League One',
+    'eng.4': 'League Two',
+    'eng.5': 'National League',
+    'eng.fa': 'FA Cup',
+    'eng.league_cup': 'EFL Cup',
+    'esp.2': 'La Liga 2',
+    'esp.copa_del_rey': 'Copa del Rey',
+    'ita.2': 'Serie B',
+    'ita.coppa_italia': 'Coppa Italia',
+    'ger.2': '2. Bundesliga',
+    'ger.dfb_pokal': 'DFB Pokal',
+    'fra.2': 'Ligue 2',
+    'fra.coupe_de_france': 'Coupe de France',
+    'ned.1': 'Eredivisie',
+    'ned.2': 'Eerste Divisie',
+    'por.1': 'Liga Portugal',
+    'gre.1': 'Greek Super League',
+    'den.1': 'Danish Superliga',
+    'tur.1': 'Turkish Super Lig',
+    'ksa.1': 'Saudi Pro League',
+    'sco.1': 'Scottish Premiership',
+    'bel.1': 'Belgian Pro League',
+    'sui.1': 'Swiss Super League',
+    'aut.1': 'Austrian Bundesliga',
+    'nor.1': 'Eliteserien',
+    'swe.1': 'Allsvenskan',
+    'rus.1': 'Russian Premier League',
+    'usa.1': 'MLS',
+    'mex.1': 'Liga MX',
+    'bra.1': 'Brazilian Serie A',
+    'arg.1': 'Argentine Liga Profesional',
+    'bol.1': 'Bolivian Liga Profesional',
+    'col.1': 'Colombian Primera A',
+    'chi.1': 'Chilean Primera Division',
+    'jpn.1': 'J1 League',
+    'chn.1': 'Chinese Super League',
+    'aus.1': 'A-League Men',
+    'ind.1': 'Indian Super League',
+    'rsa.1': 'South African Premier Division',
+    'egy.1': 'Egyptian Premier League',
+    'uefa.europa': 'Europa League',
+    'uefa.europa.conf': 'Conference League',
+    'uefa.champions': 'Champions League',
+    'conmebol.libertadores': 'Copa Libertadores',
+    'conmebol.sudamericana': 'Copa Sudamericana',
+    'fifa.world': 'World Cup',
+    'caf.nations': 'Africa Cup of Nations',
+  };
+
+  /// True for names that only describe a stage ("Regular Season", "Second
+  /// Round"), not a competition.
+  static bool isGenericName(String name) {
+    final n = name.trim().toLowerCase();
+    if (n.isEmpty) return true;
+    return RegExp(
+            r'^(regular season|group stage|league phase|league stage|knockout( stage)?|play-?offs?|(first|second|third|fourth|fifth) round|round( of)? \d+|quarter-?finals?|semi-?finals?|final|finals|preliminary round|qualifying.*|matchday \d+|apertura|clausura)$')
+        .hasMatch(n);
+  }
 
   /// ESPN's long name for a code (for example "English Premier League"), kept
   /// for search, next to the short name in [leagueNames].
@@ -263,7 +329,7 @@ class ApiClient {
   /// Name for a league code, or a readable fallback while it is unknown.
   String leagueName(String code) {
     final known = leagueNames[code];
-    if (known != null) return known;
+    if (known != null && !isGenericName(known)) return known;
     if (code.isEmpty) return 'Football';
     return code.toUpperCase();
   }
@@ -319,7 +385,7 @@ class ApiClient {
           ttl: const Duration(days: 1),
         );
         final name = (json?['name'] ?? json?['shortName'])?.toString();
-        if (name != null && name.isNotEmpty) {
+        if (name != null && name.isNotEmpty && !isGenericName(name)) {
           leagueNames[c] = name;
           fullLeagueNames[c] = name;
         }
@@ -362,7 +428,7 @@ class ApiClient {
     final code = slug!;
     var label = name;
     if (label == null || label.isEmpty) label = _seasonName(event);
-    if (label != null && label.isNotEmpty) {
+    if (label != null && label.isNotEmpty && !isGenericName(label)) {
       final shown = label;
       leagueNames.putIfAbsent(code, () => shown);
       fullLeagueNames.putIfAbsent(code, () => shown);
