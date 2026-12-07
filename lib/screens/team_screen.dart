@@ -7,6 +7,7 @@ import '../models.dart';
 import '../services.dart';
 import '../team_data.dart';
 import '../theme.dart';
+import '../widgets/ad_banner.dart';
 import '../widgets/match_tile.dart';
 import '../widgets/skeleton.dart';
 import 'competition_screen.dart';
@@ -140,6 +141,19 @@ class _TeamScreenState extends State<TeamScreen> {
       value: overlayStyle(dark: C.dark),
       child: Scaffold(
         backgroundColor: C.bg,
+        // Small banner under the team page, same as the match page. It takes
+        // no space until it loads and hides while the no-ads reward runs.
+        bottomNavigationBar: Container(
+          width: double.infinity,
+          color: C.nav,
+          child: const SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [AdBanner()],
+            ),
+          ),
+        ),
         body: SafeArea(
           child: Column(
             children: [
