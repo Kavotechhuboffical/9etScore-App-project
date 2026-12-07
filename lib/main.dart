@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 
 import 'screens/favorites_screen.dart';
+import 'ads/ad_observer.dart';
 import 'ads/ad_service.dart';
 import 'reminders.dart';
 import 'screens/highlights_screen.dart';
@@ -104,6 +105,7 @@ class _GetScoreAppState extends State<GetScoreApp> with WidgetsBindingObserver {
                 fontFeatures: [FontFeature.tabularFigures()]),
             child: child ?? const SizedBox.shrink(),
           ),
+          navigatorObservers: [AdNavObserver()],
           home: const _Root(),
         );
       },
@@ -144,7 +146,10 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
     settings.addListener(_onSettings);
     unawaited(syncReminders());
     Future<void>.delayed(const Duration(milliseconds: 1500), () {
-      if (mounted) setState(() => _splashDone = true);
+      if (!mounted) return;
+      setState(() => _splashDone = true);
+      // App open ad right after the splash screen.
+      unawaited(AdService.instance.showAppOpenOnLaunch());
     });
   }
 
@@ -162,6 +167,8 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // App open ad when the person comes back to the app.
+    AdService.instance.onAppLifecycle(state);
     if (state == AppLifecycleState.resumed) unawaited(syncReminders());
   }
 
@@ -217,6 +224,8 @@ class _HomeShellState extends State<HomeShell> {
       FavoritesScreen(),
     ];
     final dark = C.dark;
+    // Highlights already has its own big banner, so no second small one.
+    final showBanner = _index != 2;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: overlayStyle(dark: dark),
       child: Scaffold(
@@ -239,13 +248,16 @@ class _HomeShellState extends State<HomeShell> {
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeOut,
               padding: EdgeInsets.only(
-                  bottom:
-                      _barVisible ? 0 : MediaQuery.of(context).padding.bottom),
-              child: Container(
-                width: double.infinity,
-                color: C.nav,
-                child: const Center(child: AdBanner()),
-              ),
+                  bottom: (_barVisible || !showBanner)
+                      ? 0
+                      : MediaQuery.of(context).padding.bottom),
+              child: showBanner
+                  ? Container(
+                      width: double.infinity,
+                      color: C.nav,
+                      child: const Center(child: AdBanner()),
+                    )
+                  : const SizedBox(width: double.infinity),
             ),
             ClipRect(
               child: AnimatedAlign(
@@ -255,10 +267,15 @@ class _HomeShellState extends State<HomeShell> {
                 heightFactor: _barVisible ? 1.0 : 0.0,
                 child: NavigationBar(
                   selectedIndex: _index,
-                  onDestinationSelected: (i) => setState(() {
-                    _index = i;
-                    _barVisible = true;
-                  }),
+                  onDestinationSelected: (i) {
+                    // Opening another tab counts as a screen for the
+                    // interstitial (every 4th).
+                    if (i != _index) AdService.instance.countScreen();
+                    setState(() {
+                      _index = i;
+                      _barVisible = true;
+                    });
+                  },
                   destinations: const [
                     NavigationDestination(
                       icon: Icon(Icons.sports_soccer_outlined),
