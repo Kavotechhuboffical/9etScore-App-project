@@ -347,7 +347,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text('Scores',
+          Text('9etScore',
               style: TextStyle(
                   fontSize: 22, fontWeight: FontWeight.w800, color: C.ink)),
           if (!_searching)
