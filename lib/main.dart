@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 
 import 'screens/favorites_screen.dart';
+import 'ads/ad_offer.dart';
 import 'ads/ad_observer.dart';
 import 'ads/ad_service.dart';
 import 'reminders.dart';
@@ -105,6 +106,7 @@ class _GetScoreAppState extends State<GetScoreApp> with WidgetsBindingObserver {
                 fontFeatures: [FontFeature.tabularFigures()]),
             child: child ?? const SizedBox.shrink(),
           ),
+          navigatorKey: appNavigatorKey,
           navigatorObservers: [AdNavObserver()],
           home: const _Root(),
         );
@@ -269,8 +271,12 @@ class _HomeShellState extends State<HomeShell> {
                   selectedIndex: _index,
                   onDestinationSelected: (i) {
                     // Opening another tab counts as a screen for the
-                    // interstitial (every 4th).
-                    if (i != _index) AdService.instance.countScreen();
+                    // interstitial (every 6th). Highlights has its own big
+                    // banner, so no interstitial when landing there.
+                    if (i != _index) {
+                      AdService.instance.countScreen();
+                      if (i != 2) AdService.instance.maybeShowInterstitial();
+                    }
                     setState(() {
                       _index = i;
                       _barVisible = true;
