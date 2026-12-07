@@ -348,3 +348,13 @@ P7. Goal alerts as push notifications (needs a small server or feed; its own pro
 
 39. (7 Dec 2026, owner request) EmptyState now shows the app icon (assets/icon/icon.png, 96dp rounded square, declared in pubspec assets)
    instead of the generic ball in rings. UNVERIFIED on device.
+
+29. Ads + search fixes (7 Dec 2026). (a) Scores search "Competitions" is now one full-width row per league: logo
+   and name on the left (1 line, "..." when long), chevron on the right (scores_screen.dart). (b) Interstitial every
+   4th screen: lib/ads/ad_observer.dart (AdNavObserver in MaterialApp.navigatorObservers) counts pushed pages, and
+   HomeShell counts tab switches; AdService.countScreen() shows it (kInterstitialEvery in ads_config.dart); if the ad
+   is not ready it tries again on the next screen. (c) App open ad: AdService.showAppOpenOnLaunch() right after the
+   splash (waits up to ~6 s for the ad), and AdService.onAppLifecycle() when the app returns after 3+ s away (skipped
+   right after another full screen ad). Skipped while the 30 minute no-ads reward runs. (d) Match page now has a banner
+   at the bottom (bottomNavigationBar). (e) HomeShell hides its small banner on the Highlights tab (that tab keeps
+   its big rectangle). Ads SDK start delay 3 s -> 2 s. tool/ads_stub updated to match. Not compiled here; UNVERIFIED on device.
