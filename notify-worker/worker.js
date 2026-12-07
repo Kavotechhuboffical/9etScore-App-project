@@ -1,0 +1,458 @@
+// 9etScore alerts: a Cloudflare Worker that wakes up every minute, looks at
+// ESPN's free football feeds and sends finished push notifications through
+// Firebase Cloud Messaging (FCM). The phone just shows what arrives.
+//
+// Who gets what is decided by FCM topics the app subscribes to:
+//   t_<teamId>   a team the person follows        (e.g. t_243)
+//   a_<alert>    an alert type switched on        (e.g. a_goal)
+// A message goes to: (home team OR away team) AND alert type.
+// Alert types: match_reminder, match_start, match_end, goal, lineups,
+//              end_of_half, red_card, yellow_card.
+//
+// Web address (same name as the relay's workers.dev address):
+//   /                          health check
+//   /run?key=KEY&dry=1         one pass, shows what WOULD be sent (nothing sent or saved)
+//   /test?key=KEY&topic=test   sends one test notification to a topic
+
+const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
+const FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
+const TOKEN_URL = 'https://oauth2.googleapis.com/token';
+
+const LOOKAHEAD_MS = 100 * 60 * 1000; // start tracking a match 100 min before kick-off
+const KEEP_MS = 36 * 60 * 60 * 1000; // forget a match 36 h after kick-off
+const MAX_SUMMARIES = 20; // match-detail lookups per pass (Cloudflare free plan allows 50 calls in total)
+
+// Leagues watched when the LEAGUES variable is not set. Use "*" to watch all.
+const DEFAULT_LEAGUES = [
+  'eng.1', 'eng.2', 'eng.fa', 'eng.league_cup', 'esp.1', 'esp.copa_del_rey', 'ita.1', 'ita.coppa_italia',
+  'ger.1', 'ger.dfb_pokal', 'fra.1', 'fra.coupe_de_france', 'ned.1', 'por.1', 'tur.1', 'sau.1',
+  'usa.1', 'mex.1', 'bra.1', 'arg.1', 'uefa.champions', 'uefa.europa', 'uefa.europa.conf',
+  'afc.champions', 'caf.champions', 'conmebol.libertadores', 'concacaf.champions',
+  'fifa.world', 'uefa.nations', 'uefa.euro', 'conmebol.america', 'caf.nations',
+];
+
+const CHANNELS = {
+  goal: 'goals',
+  match_start: 'match_events',
+  match_end: 'match_events',
+  end_of_half: 'match_events',
+  red_card: 'cards',
+  yellow_card: 'cards',
+  lineups: 'lineups',
+  match_reminder: 'reminders',
+};
+
+// ---------- reading ESPN ----------
+
+function leagueCodeOf(e) {
+  const re = /\/league\/(?:_\/name\/)?([a-z0-9][a-z0-9._]*)/;
+  for (const l of e.links || []) {
+    const m = re.exec(String((l && l.href) || ''));
+    if (m) return m[1];
+  }
+  return '';
+}
+
+export function parseEvent(e) {
+  const comp = (e.competitions || [])[0];
+  if (!comp) return null;
+  const cs = comp.competitors || [];
+  const h = cs.find((c) => c.homeAway === 'home');
+  const a = cs.find((c) => c.homeAway === 'away');
+  if (!h || !a) return null;
+  const side = (c) => ({
+    id: String((c.team && c.team.id) || ''),
+    name: String((c.team && c.team.displayName) || ''),
+    logo: (c.team && c.team.logo) || null,
+    score: parseInt(c.score, 10) || 0,
+  });
+  const status = e.status || {};
+  const type = status.type || {};
+  return {
+    id: String(e.id),
+    home: side(h),
+    away: side(a),
+    state: type.state || 'pre',
+    typeName: String(type.name || ''),
+    detail: String(type.shortDetail || type.detail || ''),
+    clock: String(status.displayClock || ''),
+    kick: Date.parse(e.date) || 0,
+    league: leagueCodeOf(e),
+  };
+}
+
+function isHalftime(m) {
+  return m.state === 'in' && (m.typeName === 'STATUS_HALFTIME' || /half\s*time|^ht$/i.test(m.detail));
+}
+
+function kindOf(e) {
+  const t = String((e.type && e.type.text) || '').toLowerCase();
+  if (/kickoff|kick off|start/.test(t)) return null;
+  if (t.includes('disallow') || t.includes('no goal')) return null;
+  if (t.includes('red card')) return 'red_card';
+  if (t.includes('yellow')) return 'yellow_card';
+  if (t.includes('substitution')) return null;
+  if (e.scoringPlay === true || t.includes('goal') || t === 'penalty - scored') return 'goal';
+  return null;
+}
+
+// Goals and cards from a match summary, in the order the feed lists them.
+export function keyEventsOf(summary) {
+  const out = [];
+  for (const e of summary.keyEvents || []) {
+    const kind = kindOf(e);
+    if (!kind) continue;
+    const parts = e.participants || [];
+    const nameAt = (i) => {
+      const a = parts[i] && parts[i].athlete;
+      return String((a && (a.displayName || a.shortName)) || '');
+    };
+    const typeText = String((e.type && e.type.text) || '').toLowerCase();
+    out.push({
+      kind,
+      clock: String((e.clock && e.clock.displayValue) || ''),
+      teamId: String((e.team && e.team.id) || ''),
+      player: nameAt(0),
+      assist: kind === 'goal' ? nameAt(1) : '',
+      own: kind === 'goal' && typeText.includes('own'),
+    });
+  }
+  return out;
+}
+
+// Starting line-ups, once the feed has them: { home: '4-3-3', away: '4-4-2' }.
+export function lineupsOf(summary) {
+  const rosters = summary.rosters || [];
+  let ready = 0;
+  const f = {};
+  for (const r of rosters) {
+    const starters = (r.roster || []).filter((p) => p.starter === true).length;
+    if (starters >= 9) ready++;
+    f[r.homeAway] = typeof r.formation === 'string' ? r.formation : '';
+  }
+  return ready >= 2 ? { home: f.home || '', away: f.away || '' } : null;
+}
+
+// ---------- deciding what to send ----------
+
+function makeAlert(type, m, title, body, image) {
+  const teams = [m.home.id, m.away.id].filter(Boolean).map((id) => `'t_${id}' in topics`);
+  return {
+    type,
+    matchId: m.id,
+    league: m.league,
+    title,
+    body,
+    image: image || null,
+    condition: `(${teams.join(' || ')}) && 'a_${type}' in topics`,
+  };
+}
+
+function allowList(env) {
+  const v = (env.LEAGUES || '').trim();
+  if (v === '*') return null;
+  return new Set(v ? v.split(',').map((s) => s.trim()).filter(Boolean) : DEFAULT_LEAGUES);
+}
+
+// One pass. `io` supplies the clock, ESPN, saved state and sending, so the
+// same code runs for real and in tests.
+export async function run(env, io) {
+  const now = io.now();
+  const state = (await io.load()) || { m: {} };
+  state.m = state.m || {};
+  const before = JSON.stringify(state);
+
+  const { events, leagueNames } = await io.scoreboards(now);
+  const allow = allowList(env);
+  const alerts = [];
+  const seenLeagues = {};
+  let used = 0;
+  const summary = async (m) => (used >= MAX_SUMMARIES ? null : (used++, io.summary(m)));
+
+  for (const raw of events) {
+    const m = parseEvent(raw);
+    if (!m || !m.kick) continue;
+    if (m.league) seenLeagues[m.league] = (seenLeagues[m.league] || 0) + 1;
+    // A match whose league code cannot be read is let through, not dropped.
+    if (allow && m.league && !allow.has(m.league)) continue;
+
+    let st = state.m[m.id];
+    if (!st) {
+      if (m.state === 'post') continue;
+      if (m.state === 'pre' && m.kick - now > LOOKAHEAD_MS) continue;
+      // First sight: remember where things stand, announce nothing old.
+      st = state.m[m.id] = {
+        k: m.kick,
+        s: m.state,
+        h: m.home.score,
+        a: m.away.score,
+        ga: m.home.score + m.away.score,
+        r: m.state === 'pre' ? 0 : null,
+        y: m.state === 'pre' ? 0 : null,
+        ht: isHalftime(m) ? 1 : 0,
+        rem: 0,
+        lu: 0,
+      };
+    }
+
+    const H = m.home.name;
+    const A = m.away.name;
+    const line = `${H} ${m.home.score}-${m.away.score} ${A}`;
+    const league = leagueNames[m.league] || '';
+    const mk = (type, title, body, image) => alerts.push(makeAlert(type, m, title, body, image));
+    const teamName = (id) => (id === m.home.id ? H : id === m.away.id ? A : '');
+    const prev = st.s;
+
+    if (m.state === 'pre') {
+      const mins = (m.kick - now) / 60000;
+      if (!st.rem && mins <= 15 && mins > -10) {
+        st.rem = 1;
+        const n = Math.max(1, Math.round(mins));
+        mk('match_reminder', `Starts in ${n} minute${n === 1 ? '' : 's'}`, `${H} vs ${A}`, m.home.logo);
+      }
+      if (!st.lu && mins <= 90 && Math.floor(now / 60000) % 2 === 0) {
+        const s = await summary(m);
+        const lu = s && lineupsOf(s);
+        if (lu) {
+          st.lu = 1;
+          const body = lu.home && lu.away ? `${H} (${lu.home}) · ${A} (${lu.away})` : league || 'See who starts';
+          mk('lineups', `Lineups are out: ${H} vs ${A}`, body, m.home.logo);
+        }
+      }
+    }
+
+    if (m.state === 'in' && prev === 'pre') {
+      mk('match_start', `Kick-off: ${H} vs ${A}`, league || 'The match has started', m.home.logo);
+    }
+
+    const wasLive = prev === 'in';
+    if (m.state === 'in' || (m.state === 'post' && wasLive)) {
+      const s = await summary(m);
+      const evs = s ? keyEventsOf(s) : null;
+
+      // Goals: the score is the truth; the summary only adds who scored.
+      const goalsNow = m.home.score + m.away.score;
+      if (goalsNow < st.ga) st.ga = goalsNow; // a goal was taken back
+      if (goalsNow > st.ga) {
+        const n = goalsNow - st.ga;
+        const named = (evs || []).filter((e) => e.kind === 'goal').slice(-n);
+        for (let i = 0; i < n - named.length; i++) {
+          const homeUp = m.home.score > st.h;
+          mk('goal', 'GOAL!', line, homeUp ? m.home.logo : m.away.logo);
+        }
+        for (const e of named) {
+          let scorerSide = e.teamId === m.home.id ? m.home : e.teamId === m.away.id ? m.away : null;
+          if (scorerSide && e.own) scorerSide = scorerSide === m.home ? m.away : m.home;
+          const who = e.player
+            ? e.own
+              ? `${e.player} (${teamName(e.teamId)}), ${line}`
+              : `${e.player}${e.assist ? ` (assist ${e.assist})` : ''}, ${line}`
+            : line;
+          const title = `${e.own ? 'Own goal!' : 'GOAL!'} ${e.clock}`.trim();
+          mk('goal', title, who, (scorerSide || m.home).logo);
+        }
+        st.ga = goalsNow;
+      }
+
+      // Cards.
+      if (evs) {
+        const reds = evs.filter((e) => e.kind === 'red_card');
+        const yels = evs.filter((e) => e.kind === 'yellow_card');
+        if (st.r === null || st.y === null) {
+          st.r = reds.length;
+          st.y = yels.length;
+        } else {
+          for (const e of reds.slice(st.r)) {
+            mk('red_card', `Red card · ${line}`, `${e.player || 'A player'} (${teamName(e.teamId)}) was sent off${e.clock ? ` at ${e.clock}` : ''}`, null);
+          }
+          for (const e of yels.slice(st.y)) {
+            mk('yellow_card', `Yellow card ${e.clock}`.trim(), `${e.player || 'A player'} (${teamName(e.teamId)}), ${line}`, null);
+          }
+          st.r = Math.max(st.r, reds.length);
+          st.y = Math.max(st.y, yels.length);
+        }
+      }
+
+      if (m.state === 'in') {
+        const ht = isHalftime(m);
+        if (ht && !st.ht) mk('end_of_half', `Half time: ${line}`, league, m.home.logo);
+        st.ht = ht ? 1 : 0;
+      } else {
+        mk('match_end', `Full time: ${line}`, league, m.home.logo);
+      }
+    }
+
+    st.s = m.state;
+    st.h = m.home.score;
+    st.a = m.away.score;
+  }
+
+  for (const id of Object.keys(state.m)) {
+    if (now - state.m[id].k > KEEP_MS) delete state.m[id];
+  }
+
+  if (!io.dry && JSON.stringify(state) !== before) await io.save(state);
+
+  const results = [];
+  if (!io.dry) {
+    for (const a of alerts) {
+      try {
+        results.push(await io.send(a));
+      } catch (err) {
+        results.push({ ok: false, error: String(err) });
+      }
+    }
+  }
+  return { tracked: Object.keys(state.m).length, alerts, results, leaguesSeen: seenLeagues };
+}
+
+// ---------- sending through FCM ----------
+
+let tokenCache = { token: '', exp: 0 };
+
+function b64u(bytes) {
+  let s = '';
+  for (const b of new Uint8Array(bytes)) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function accessToken(sa) {
+  const nowS = Math.floor(Date.now() / 1000);
+  if (tokenCache.token && tokenCache.exp - 60 > nowS) return tokenCache.token;
+  const enc = new TextEncoder();
+  const head = b64u(enc.encode(JSON.stringify({ alg: 'RS256', typ: 'JWT' })));
+  const claims = b64u(
+    enc.encode(JSON.stringify({ iss: sa.client_email, scope: FCM_SCOPE, aud: TOKEN_URL, iat: nowS, exp: nowS + 3600 })),
+  );
+  const der = Uint8Array.from(atob(sa.private_key.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '')), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, enc.encode(`${head}.${claims}`));
+  const res = await fetch(TOKEN_URL, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion: `${head}.${claims}.${b64u(sig)}`,
+    }),
+  });
+  const j = await res.json();
+  if (!res.ok || !j.access_token) throw new Error('Google sign-in failed: ' + JSON.stringify(j));
+  tokenCache = { token: j.access_token, exp: nowS + (j.expires_in || 3600) };
+  return tokenCache.token;
+}
+
+export function buildMessage(a) {
+  const noTag = a.type === 'goal' || a.type === 'red_card' || a.type === 'yellow_card';
+  const message = {
+    notification: { title: a.title, body: a.body || '', ...(a.image ? { image: a.image } : {}) },
+    data: { type: String(a.type), matchId: String(a.matchId || ''), leagueCode: String(a.league || '') },
+    android: {
+      priority: 'HIGH',
+      notification: {
+        channel_id: CHANNELS[a.type] || 'match_events',
+        ...(noTag || !a.matchId ? {} : { tag: `${a.matchId}_${a.type}` }),
+      },
+    },
+  };
+  if (a.topic) message.topic = a.topic;
+  else message.condition = a.condition;
+  return { message };
+}
+
+async function sendFcm(env, a) {
+  if (!env.FCM_SERVICE_ACCOUNT) return { ok: false, error: 'FCM_SERVICE_ACCOUNT is not set' };
+  const sa = JSON.parse(env.FCM_SERVICE_ACCOUNT);
+  const token = await accessToken(sa);
+  const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify(buildMessage(a)),
+  });
+  return { ok: res.ok, status: res.status, text: res.ok ? '' : (await res.text()).slice(0, 300) };
+}
+
+// ---------- the real world ----------
+
+async function getJson(url) {
+  try {
+    const res = await fetch(url, {
+      headers: { accept: 'application/json', 'user-agent': 'Mozilla/5.0 (compatible; 9etScoreNotify/1.0)' },
+      cf: { cacheTtl: 15, cacheEverything: true },
+    });
+    return res.ok ? await res.json() : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function ymd(ms) {
+  const d = new Date(ms);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getUTCFullYear()}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}`;
+}
+
+function realIO(env, dry) {
+  return {
+    dry,
+    now: () => Date.now(),
+    load: () => env.STATE.get('state', 'json'),
+    save: (s) => env.STATE.put('state', JSON.stringify(s)),
+    async scoreboards(now) {
+      const days = [-1, 0, 1].map((d) => ymd(now + d * 86400000));
+      const all = await Promise.all(days.map((d) => getJson(`${ESPN}/all/scoreboard?dates=${d}`)));
+      const seen = new Map();
+      const leagueNames = {};
+      for (const j of all) {
+        if (!j) continue;
+        for (const l of j.leagues || []) if (l.slug && l.name) leagueNames[l.slug] = l.name;
+        for (const e of j.events || []) seen.set(String(e.id), e);
+      }
+      return { events: [...seen.values()], leagueNames };
+    },
+    async summary(m) {
+      const urls = [...(m.league ? [`${ESPN}/${m.league}/summary?event=${m.id}`] : []), `${ESPN}/all/summary?event=${m.id}`];
+      for (const u of urls) {
+        const j = await getJson(u);
+        if (j) return j;
+      }
+      return null;
+    },
+    send: (a) => sendFcm(env, a),
+  };
+}
+
+function json(body, status = 200) {
+  return new Response(JSON.stringify(body, null, 2), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8' },
+  });
+}
+
+export default {
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(run(env, realIO(env, false)).catch((e) => console.log('pass failed', String(e))));
+  },
+
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === '/') return json({ ok: true, service: '9etscore-notify' });
+    const authed = env.ADMIN_KEY && url.searchParams.get('key') === env.ADMIN_KEY;
+    if (!authed) return json({ error: 'key missing or wrong' }, 401);
+
+    if (url.pathname === '/run') {
+      const dry = url.searchParams.get('dry') !== '0';
+      return json(await run(env, realIO(env, dry)));
+    }
+    if (url.pathname === '/test') {
+      const a = {
+        type: 'goal',
+        topic: url.searchParams.get('topic') || 'test',
+        title: url.searchParams.get('title') || 'GOAL! 30\'',
+        body: url.searchParams.get('body') || 'Gabriel Suazo (assist Juan Iglesias), Sevilla 2-1 Málaga',
+        matchId: 'test',
+      };
+      return json(await sendFcm(env, a));
+    }
+    return json({ error: 'not found' }, 404);
+  },
+};
