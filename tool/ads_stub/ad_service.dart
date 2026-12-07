@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 
 /// ads_off build: same names as the real AdService, but no ads library.
 class AdService extends ChangeNotifier {
@@ -11,4 +12,7 @@ class AdService extends ChangeNotifier {
   Future<void> load() async {}
   Future<void> init() async {}
   Future<bool> watchForAdFree() async => false;
+  void countScreen() {}
+  Future<void> showAppOpenOnLaunch() async {}
+  void onAppLifecycle(AppLifecycleState state) {}
 }
