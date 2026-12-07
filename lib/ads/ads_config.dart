@@ -1,1 +1,21 @@
+/// Ad settings. The real AdMob IDs of 9etScore live here.
+///
+/// Real ads are OFF by default: builds show Google's test ads, which are safe
+/// to tap. Never tap your own real ads: AdMob can ban the account.
+/// The workflow's "live_ads" box turns real ads on for the build you publish
+/// (it passes --dart-define=TEST_ADS=false).
+const bool kTestAds = bool.fromEnvironment('TEST_ADS', defaultValue: true);
 
+/// AdMob app ID (also written into the Android manifest by tool/setup_ads.py).
+const String kAdmobAppId = 'ca-app-pub-1639107082881113~6757948526';
+
+// Real ad units.
+const String _bannerLive = 'ca-app-pub-1639107082881113/1505621847';
+// Ready for the next steps (not shown anywhere yet):
+const String kAppOpenLive = 'ca-app-pub-1639107082881113/8183865787';
+const String kInterstitialLive = 'ca-app-pub-1639107082881113/6206062992';
+
+// Google's official test ad units.
+const String _bannerTest = 'ca-app-pub-3940256099942544/6300978111';
+
+String get kBannerUnitId => kTestAds ? _bannerTest : _bannerLive;
