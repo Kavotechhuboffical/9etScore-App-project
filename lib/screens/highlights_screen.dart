@@ -1,6 +1,5 @@
 import '../widgets/ad_banner.dart';
 import '../widgets/empty_state.dart';
-import '../widgets/glass_nav_bar.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -12,8 +11,8 @@ import '../widgets/match_tile.dart';
 import '../widgets/skeleton.dart';
 import 'highlight_player_screen.dart';
 
-/// Vertical pager of highlight clips, one per page. The first page also has a
-/// big banner ad slot (placeholder until an ad network is added).
+/// Vertical pager of highlight clips, one per page. Every page has its own
+/// big banner ad slot.
 class HighlightsScreen extends StatefulWidget {
   const HighlightsScreen({super.key});
 
@@ -147,10 +146,7 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
         ),
         if (_all.isNotEmpty) _chipRow(),
         Expanded(
-          child: Padding(
-            padding: EdgeInsets.only(bottom: glassClearance(context)),
-            child: _body(),
-          ),
+          child: _body(),
         ),
       ],
     );
@@ -220,7 +216,7 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
           onPageChanged: (i) => setState(() => _page = i),
           itemBuilder: (context, i) => _HighlightPage(
             item: list[i],
-            showAd: i == 0,
+            showAd: true,
             onOpen: () => _open(list[i]),
           ),
         ),

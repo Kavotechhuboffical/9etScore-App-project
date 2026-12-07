@@ -1,6 +1,5 @@
 import '../widgets/empty_state.dart';
 import '../widgets/haptic_refresh.dart';
-import '../widgets/glass_nav_bar.dart';
 import 'package:flutter/material.dart';
 
 import '../config.dart';
@@ -108,7 +107,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
           onRefresh: () => _load(force: true),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.only(bottom: glassClearance(context) + 8),
+            padding: const EdgeInsets.only(bottom: 8),
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),

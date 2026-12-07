@@ -11,6 +11,7 @@ import '../widgets/reward_dialog.dart';
 import 'competitions_screen.dart';
 import 'info_page.dart';
 import 'notifications_screen.dart';
+import 'theme_screen.dart';
 
 /// Settings, opened from the top bar of Scores. Grouped rows: icon, title,
 /// short note and an arrow.
@@ -75,7 +76,7 @@ class SettingsScreen extends StatelessWidget {
                           icon: Icons.palette_outlined,
                           title: 'Theme',
                           subtitle: _themeName(settings.themeMode),
-                          onTap: () => _pickTheme(context),
+                          onTap: () => _push(context, const ThemeScreen()),
                         ),
                         _item(
                           icon: Icons.access_time,
@@ -200,16 +201,6 @@ class SettingsScreen extends StatelessWidget {
       default:
         return 'Follow phone';
     }
-  }
-
-  static void _pickTheme(BuildContext context) {
-    _sheet<ThemeMode>(
-      context,
-      title: 'Theme',
-      current: settings.themeMode,
-      options: [for (final m in ThemeMode.values) (m, _themeName(m))],
-      onPick: settings.setThemeMode,
-    );
   }
 
   static void _pickClock(BuildContext context) {

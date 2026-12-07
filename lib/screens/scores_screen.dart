@@ -1,6 +1,5 @@
 import '../widgets/empty_state.dart';
 import '../widgets/haptic_refresh.dart';
-import '../widgets/glass_nav_bar.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -636,7 +635,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
       onRefresh: () => _load(force: true),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.only(bottom: glassClearance(context) + 8),
+        padding: const EdgeInsets.only(bottom: 8),
         children: [
           if (mine.isNotEmpty) ...[
             _myTeamsBand(),
@@ -790,7 +789,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
     ]).where(settings.allows).toList();
 
     return ListView(
-      padding: EdgeInsets.only(bottom: glassClearance(context) + 8),
+      padding: const EdgeInsets.only(bottom: 8),
       children: [
         if (settings.recents.isNotEmpty) ...[
           Padding(
@@ -967,7 +966,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
     }
 
     return ListView(
-      padding: EdgeInsets.only(bottom: glassClearance(context) + 8),
+      padding: const EdgeInsets.only(bottom: 8),
       children: [
         if (teamHits.isNotEmpty) ...[
           _sectionTitle('Teams'),
