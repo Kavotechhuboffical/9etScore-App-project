@@ -1,6 +1,6 @@
 name: Deploy relay
 
-# Puts worker/worker.js on Cloudflare as the "fulltime-relay" Worker.
+# Puts worker/worker.js on Cloudflare as the "9etscore-relay" Worker.
 # Needs two repository secrets: CF_API_TOKEN and CF_ACCOUNT_ID.
 on:
   workflow_dispatch:
@@ -20,7 +20,7 @@ jobs:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
         run: |
           curl -sS --fail-with-body -X PUT \
-            "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/workers/scripts/fulltime-relay" \
+            "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/workers/scripts/9etscore-relay" \
             -H "Authorization: Bearer ${CF_API_TOKEN}" \
             -F 'metadata={"main_module":"worker.js","compatibility_date":"2025-01-01"};type=application/json' \
             -F 'worker.js=@worker/worker.js;type=application/javascript+module'
@@ -31,7 +31,7 @@ jobs:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
         run: |
           curl -sS --fail-with-body -X POST \
-            "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/workers/scripts/fulltime-relay/subdomain" \
+            "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/workers/scripts/9etscore-relay/subdomain" \
             -H "Authorization: Bearer ${CF_API_TOKEN}" \
             -H "Content-Type: application/json" \
             --data '{"enabled":true}'

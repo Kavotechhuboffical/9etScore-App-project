@@ -31,7 +31,7 @@ jobs:
       # android/ over. Your lib/, pubspec.yaml and tests stay untouched.
       - name: Generate Android project
         run: |
-          flutter create /tmp/shell --platforms=android --org com.fulltime --project-name app
+          flutter create /tmp/shell --platforms=android --org com.getscore --project-name app
           cp -r /tmp/shell/android ./android
 
       # Release builds need the INTERNET permission (flutter create only adds
@@ -40,7 +40,7 @@ jobs:
         run: |
           MANIFEST=android/app/src/main/AndroidManifest.xml
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' "$MANIFEST"
-          sed -i 's|android:label="[^"]*"|android:label="Fulltime"|' "$MANIFEST"
+          sed -i 's|android:label="[^"]*"|android:label="9etScore"|' "$MANIFEST"
           grep -n "INTERNET\|android:label" "$MANIFEST"
 
       # Kickoff reminders: permissions, receivers and desugaring that the
@@ -61,9 +61,9 @@ jobs:
           for v in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
             if [ -z "${!v}" ]; then echo "::error::Missing GitHub secret $v"; exit 1; fi
           done
-          echo "$KEYSTORE_BASE64" | base64 -d > android/app/fulltime-release.jks
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/getscore-release.jks
           {
-            echo "storeFile=fulltime-release.jks"
+            echo "storeFile=getscore-release.jks"
             echo "storePassword=$KEYSTORE_PASSWORD"
             echo "keyAlias=$KEY_ALIAS"
             echo "keyPassword=$KEY_PASSWORD"
@@ -104,13 +104,13 @@ jobs:
 
       - uses: actions/upload-artifact@v6
         with:
-          name: fulltime-apk
+          name: 9etscore-apk
           path: build/app/outputs/flutter-apk/*.apk
           retention-days: 14
 
       - uses: actions/upload-artifact@v6
         with:
-          name: fulltime-symbols
+          name: 9etscore-symbols
           path: build/symbols
           retention-days: 14
 
@@ -118,6 +118,6 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: build-${{ github.run_number }}
-          name: Fulltime build ${{ github.run_number }}
+          name: 9etScore build ${{ github.run_number }}
           prerelease: true
           files: build/app/outputs/flutter-apk/*.apk
