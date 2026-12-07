@@ -95,12 +95,9 @@ class SettingsStore extends ChangeNotifier {
     onboarded = p.getBool(_kOnboarded) ?? picks.isNotEmpty;
   }
 
-  /// Should a match from this competition be shown?
-  bool allows(String leagueCode) {
-    // With no picks saved yet, show everything rather than a blank screen.
-    if (!picksOnly || picks.isEmpty) return true;
-    return picks.contains(leagueCode);
-  }
+  /// Every competition is shown. Picked competitions are only moved up
+  /// (see the Scores and Tables screens), never hidden.
+  bool allows(String leagueCode) => true;
 
   void _changed() => notifyListeners();
 
