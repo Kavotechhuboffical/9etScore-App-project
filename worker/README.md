@@ -1,4 +1,4 @@
-# Fulltime relay
+# 9etScore relay
 
 A tiny Cloudflare Worker. The app asks it for ESPN football data first, so scores
 still load when a phone cannot reach ESPN's own address. If the relay does not
@@ -10,7 +10,7 @@ answer, the app goes to ESPN directly.
    - `CF_ACCOUNT_ID`: your Cloudflare account id.
 2. Go to Actions, choose "Deploy relay", press "Run workflow".
 3. Open this in your phone browser. It should show data, not an error:
-   `https://fulltime-relay.<your-workers-subdomain>.workers.dev/site/apis/site/v2/sports/soccer/all/scoreboard?dates=20261205`
+   `https://9etscore-relay.<your-workers-subdomain>.workers.dev/site/apis/site/v2/sports/soccer/all/scoreboard?dates=20261205`
 4. If your workers.dev name is not `godstimesunju`, change `relayBase` in `lib/config.dart`.
 
 ## What it serves

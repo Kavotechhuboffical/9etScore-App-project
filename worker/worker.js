@@ -1,4 +1,4 @@
-// Fulltime relay: a small Cloudflare Worker that fetches ESPN's free football
+// 9etScore relay: a small Cloudflare Worker that fetches ESPN's free football
 // feeds for the app. The app asks this address first, so it does not matter
 // whether the phone can look up ESPN's own address. Answers are cached for a
 // short time at Cloudflare, and Cloudflare compresses them for the phone.
@@ -42,7 +42,7 @@ export default {
 
     const url = new URL(request.url);
     const m = url.pathname.match(/^\/(site|core)(\/.*)$/);
-    if (!m) return reply('{"ok":true,"service":"fulltime-relay"}', 200);
+    if (!m) return reply('{"ok":true,"service":"9etscore-relay"}', 200);
 
     const target = HOSTS[m[1]] + m[2] + url.search;
     const ttl = ttlFor(m[2]);
@@ -61,7 +61,7 @@ export default {
       origin = await fetch(target, {
         headers: {
           accept: 'application/json',
-          'user-agent': 'Mozilla/5.0 (compatible; FulltimeRelay/1.0)',
+          'user-agent': 'Mozilla/5.0 (compatible; 9etScoreRelay/1.0)',
         },
       });
     } catch (e) {
