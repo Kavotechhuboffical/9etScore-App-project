@@ -48,6 +48,10 @@ jobs:
       - name: Set up kickoff reminders
         run: python3 tool/setup_notifications.py
 
+      # Splash colour (no white flash) and predictive back.
+      - name: Native polish
+        run: python3 tool/setup_polish.py
+
       - name: Wire in release signing
         run: python3 tool/setup_android.py
 
