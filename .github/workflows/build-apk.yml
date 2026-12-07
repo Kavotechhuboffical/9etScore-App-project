@@ -7,10 +7,6 @@ on:
         description: "Show REAL ads (use only for the build you publish; never tap your own ads)"
         type: boolean
         default: false
-      ads_off:
-        description: "Build with NO ads library at all (to test if ads cause a launch crash)"
-        type: boolean
-        default: false
       all_abis:
         description: "Also build 32-bit and x86 APKs (about 3x bigger; most phones only need arm64)"
         type: boolean
@@ -58,13 +54,7 @@ jobs:
 
       # AdMob app ID and minSdk for the ads SDK.
       - name: Set up ads
-        if: ${{ !inputs.ads_off }}
         run: python3 tool/setup_ads.py
-
-      # Test build only: take the ads library out completely.
-      - name: Remove ads (ads_off)
-        if: ${{ inputs.ads_off }}
-        run: python3 tool/ads_off.py
 
       # Splash colour (no white flash) and predictive back.
       - name: Native polish
