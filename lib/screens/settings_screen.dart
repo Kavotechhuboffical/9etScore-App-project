@@ -55,9 +55,9 @@ class SettingsScreen extends StatelessWidget {
                         _item(
                           icon: Icons.emoji_events_outlined,
                           title: 'Choose competition',
-                          subtitle: settings.picksOnly && count > 0
-                              ? 'My picks · $count selected'
-                              : 'All available',
+                          subtitle: count > 0
+                              ? '$count shown first'
+                              : 'All shown',
                           onTap: () => _push(
                               context, const CompetitionsScreen()),
                         ),

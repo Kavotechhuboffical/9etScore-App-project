@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../config.dart';
 import '../services.dart';
 import '../theme.dart';
+import '../widgets/league_logo.dart';
 
 class _Option {
   final String code;
@@ -23,7 +24,6 @@ class CompetitionsScreen extends StatefulWidget {
 class _CompetitionsScreenState extends State<CompetitionsScreen> {
   final TextEditingController _search = TextEditingController();
   late final Set<String> _sel;
-  late bool _mine = settings.picksOnly;
   List<_Option> _popular = [];
   List<_Option> _other = [];
 
@@ -100,8 +100,6 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
 
   Future<void> _save() async {
     await settings.setPicks(_sel);
-    // Saving picks means the person wants to see them.
-    if (_sel.isNotEmpty) await settings.setPicksOnly(true);
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -135,25 +133,6 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                   ],
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _segment('All available', !_mine, () {
-                        setState(() => _mine = false);
-                        settings.setPicksOnly(false);
-                      }),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _segment('My picks', _mine,
-                          () => setState(() => _mine = true)),
-                    ),
-                  ],
-                ),
-              ),
-              if (_mine) ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Container(
@@ -251,19 +230,6 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                   ),
                 ),
               ),
-              ] else
-                Expanded(
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(32),
-                      child: Text(
-                          'Showing every competition available. Tap My picks to choose only the ones you want.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                              fontSize: 14, height: 1.4, color: C.muted)),
-                    ),
-                  ),
-                ),
             ],
           ),
         ),
@@ -281,43 +247,13 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                   fontSize: 15, fontWeight: FontWeight.w700, color: C.ink)),
         ),
       ),
-      SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        sliver: SliverGrid(
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 3,
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            mainAxisExtent: 112,
-          ),
-          delegate: SliverChildBuilderDelegate(
-            (context, i) => _tile(items[i]),
-            childCount: items.length,
-          ),
+      SliverList(
+        delegate: SliverChildBuilderDelegate(
+          (context, i) => _row(items[i]),
+          childCount: items.length,
         ),
       ),
     ];
-  }
-
-  Widget _segment(String label, bool on, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 44,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: on ? C.primarySoft : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: on ? C.primary : C.border),
-        ),
-        child: Text(label,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: on ? C.primary : C.ink,
-            )),
-      ),
-    );
   }
 
   Widget _smallButton(String label, VoidCallback onTap) {
@@ -338,59 +274,68 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
     );
   }
 
-  Widget _tile(_Option o) {
+  /// One competition per row: icon, name, checkbox. The logo is a bonus, so
+  /// a short code stands in until (or unless) it loads.
+  Widget _row(_Option o) {
     final on = _sel.contains(o.code);
-    return GestureDetector(
-      onTap: () => setState(() => on ? _sel.remove(o.code) : _sel.add(o.code)),
+    return InkWell(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        setState(() => on ? _sel.remove(o.code) : _sel.add(o.code));
+      },
       child: Container(
-        padding: const EdgeInsets.all(8),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
-          color: on ? C.primarySoft : C.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: on ? C.primary : C.border),
+          border: Border(bottom: BorderSide(color: C.border)),
         ),
-        child: Stack(
+        child: Row(
           children: [
-            Positioned(
-              right: 0,
-              top: 0,
-              child: Icon(on ? Icons.star : Icons.star_border,
-                  size: 18, color: on ? C.primary : C.muted),
-            ),
-            Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    padding: const EdgeInsets.symmetric(horizontal: 3),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: C.primaryTint,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(o.short,
-                          style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: C.ink)),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(o.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          height: 1.2,
-                          color: C.ink)),
-                ],
+            Container(
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: C.primaryTint,
+                borderRadius: BorderRadius.circular(10),
               ),
+              child: leagueLogoUrl(o.code) != null
+                  ? LeagueLogo(o.code, size: 24)
+                  : FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        child: Text(o.short,
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: C.ink)),
+                      ),
+                    ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(o.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: C.ink)),
+            ),
+            const SizedBox(width: 10),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                color: on ? C.primary : Colors.transparent,
+                borderRadius: BorderRadius.circular(7),
+                border: Border.all(
+                    color: on ? C.primary : C.muted, width: 1.6),
+              ),
+              child: on
+                  ? Icon(Icons.check, size: 17, color: C.onPrimary)
+                  : null,
             ),
           ],
         ),

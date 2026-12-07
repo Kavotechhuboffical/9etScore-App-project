@@ -287,7 +287,8 @@ class _ScoresScreenState extends State<ScoresScreen> {
     return known != null ? known.shortName : api.leagueName(code);
   }
 
-  /// Known leagues first (config order), then the rest by name.
+  /// Picked competitions first, then known leagues (config order), then the
+  /// rest by name.
   List<String> _orderedCodes(Iterable<String> codes) {
     final set = codes.toSet();
     final known = [
@@ -296,7 +297,13 @@ class _ScoresScreenState extends State<ScoresScreen> {
     ];
     final others = set.where((c) => leagueByCode(c) == null).toList()
       ..sort((a, b) => api.leagueName(a).compareTo(api.leagueName(b)));
-    return [...known, ...others];
+    final all = [...known, ...others];
+    return [
+      for (final c in all)
+        if (settings.picks.contains(c)) c,
+      for (final c in all)
+        if (!settings.picks.contains(c)) c,
+    ];
   }
 
   String _emptyText() {

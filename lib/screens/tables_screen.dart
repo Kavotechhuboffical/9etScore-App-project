@@ -46,16 +46,19 @@ class _TablesScreenState extends State<TablesScreen> {
   }
 
   List<LeagueInfo> get _options {
-    if (settings.picksOnly && settings.picks.isNotEmpty) {
-      final known = {
-        for (final l in [...leagues, ...popularCompetitions]) l.code: l,
-      };
-      return [
-        for (final c in settings.picks)
-          known[c] ?? LeagueInfo(c, api.leagueName(c), api.leagueName(c)),
-      ];
-    }
-    return [...leagues];
+    final known = {
+      for (final l in [...leagues, ...popularCompetitions]) l.code: l,
+    };
+    // Picked competitions first, then the usual ones.
+    final picked = [
+      for (final c in settings.picks)
+        known[c] ?? LeagueInfo(c, api.leagueName(c), api.leagueName(c)),
+    ];
+    return [
+      ...picked,
+      for (final l in leagues)
+        if (!settings.picks.contains(l.code)) l,
+    ];
   }
 
   /// Keep the selected chip valid when the list of chips changes.

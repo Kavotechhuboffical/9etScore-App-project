@@ -8,12 +8,13 @@ import '../models.dart';
 import '../reminders.dart';
 import '../services.dart';
 import '../theme.dart';
+import '../widgets/league_logo.dart';
 import '../widgets/match_tile.dart';
 import '../widgets/skeleton.dart';
 
-/// Shown once, the first time the app opens: pick competitions, follow teams,
-/// choose whether to get kick-off reminders. Everything can be skipped and
-/// changed later in Settings.
+/// Shown once, the first time the app opens: follow teams, then choose whether
+/// to get kick-off reminders. Competitions are not asked here (Scores shows
+/// everything). Everything can be skipped and changed later in Settings.
 class OnboardingScreen extends StatefulWidget {
   /// Called when the person finishes or skips.
   final VoidCallback onDone;
@@ -25,9 +26,7 @@ class OnboardingScreen extends StatefulWidget {
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
   int _step = 0;
-  final Set<String> _comps = {...settings.picks};
-
-  // Step 2: teams of the chosen competitions, read from their tables.
+  // Teams of the main competitions, read from their tables.
   final Map<String, List<StandingRow>> _teams = {};
   bool _teamsLoading = false;
   bool _teamsFailed = false;
@@ -35,19 +34,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   bool _askingPermission = false;
 
-  /// Competitions whose teams are offered when nothing was picked.
+  /// Competitions whose teams are offered.
   static const _fallbackCodes = ['eng.1', 'esp.1', 'ita.1', 'ger.1'];
 
-  List<LeagueInfo> get _teamLeagues {
-    final chosen = [
-      for (final l in popularCompetitions)
-        if (_comps.contains(l.code)) l,
-    ];
-    if (chosen.isNotEmpty) return chosen.take(4).toList();
-    return [
-      for (final c in _fallbackCodes)
-        popularCompetitions.firstWhere((l) => l.code == c),
-    ];
+  List<LeagueInfo> get _teamLeagues => [
+        for (final c in _fallbackCodes)
+          popularCompetitions.firstWhere((l) => l.code == c),
+      ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTeams();
   }
 
   Future<void> _loadTeams() async {
@@ -82,17 +80,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   void _next() {
     HapticFeedback.selectionClick();
-    if (_step == 0) {
-      // Save the competitions as soon as they are chosen.
-      if (_comps.isNotEmpty) {
-        settings.setPicks(_comps);
-        settings.setPicksOnly(true);
-      }
-      setState(() => _step = 1);
-      _loadTeams();
-    } else if (_step == 1) {
-      setState(() => _step = 2);
-    }
+    if (_step == 0) setState(() => _step = 1);
   }
 
   void _back() {
@@ -133,8 +121,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     child: KeyedSubtree(
                       key: ValueKey(_step),
                       child: switch (_step) {
-                        0 => _competitionsStep(),
-                        1 => _teamsStep(),
+                        0 => _teamsStep(),
                         _ => _remindersStep(),
                       },
                     ),
@@ -167,7 +154,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                for (var i = 0; i < 3; i++)
+                for (var i = 0; i < 2; i++)
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     margin: const EdgeInsets.symmetric(horizontal: 3),
@@ -239,74 +226,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   // ---------------------------------------------------------- step 1
 
-  Widget _competitionsStep() {
-    return Column(
-      children: [
-        _heading('Pick your competitions',
-            'Scores and Tables will start with these. You can change them any time in Settings.'),
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final l in popularCompetitions) _compChip(l),
-              ],
-            ),
-          ),
-        ),
-        _footer(
-          _comps.isEmpty ? 'Show everything' : 'Continue',
-          _next,
-          hint: _comps.isEmpty ? null : '${_comps.length} selected',
-        ),
-      ],
-    );
-  }
-
-  Widget _compChip(LeagueInfo l) {
-    final on = _comps.contains(l.code);
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        setState(() => on ? _comps.remove(l.code) : _comps.add(l.code));
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        height: 42,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: on ? C.primarySoft : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: on ? C.primary : C.border),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (on) ...[
-              Icon(Icons.check, size: 16, color: C.primary),
-              const SizedBox(width: 6),
-            ],
-            Text(l.name,
-                style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: on ? C.primary : C.ink)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------- step 2
-
   Widget _teamsStep() {
     return Column(
       children: [
         _heading('Follow your teams',
-            'Their matches go to the top of Scores. Tap a team to follow it.'),
+            'Their matches go to the top of Scores. Tap the star to follow a team.'),
         Expanded(child: _teamsBody()),
         ListenableBuilder(
           listenable: favorites,
@@ -345,18 +269,32 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           for (final l in withRows) ...[
             Padding(
               padding: const EdgeInsets.only(top: 8, bottom: 8),
-              child: Text(l.name,
-                  style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: C.muted)),
+              child: Row(
+                children: [
+                  // The league logo is a bonus: the name always shows.
+                  if (leagueLogoUrl(l.code) != null) ...[
+                    LeagueLogo(l.code, size: 18),
+                    const SizedBox(width: 8),
+                  ],
+                  Text(l.name,
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: C.muted)),
+                ],
+              ),
             ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final r in _teams[l.code]!) _teamChip(r.team),
-              ],
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                mainAxisExtent: 112,
+              ),
+              itemCount: _teams[l.code]!.length,
+              itemBuilder: (context, i) => _teamCard(_teams[l.code]![i].team),
             ),
           ],
         ],
@@ -364,47 +302,55 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _teamChip(Team t) {
+  /// A team card. Only the star changes when the team is followed; the card
+  /// itself stays the same.
+  Widget _teamCard(Team t) {
     final on = favorites.isFavorite(t.id);
     return GestureDetector(
       onTap: () {
         HapticFeedback.selectionClick();
         favorites.toggle(t);
       },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        constraints: const BoxConstraints(maxWidth: 220),
-        padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
         decoration: BoxDecoration(
-          color: on ? C.primarySoft : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: on ? C.primary : C.border),
+          color: C.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: C.border),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+        child: Stack(
           children: [
-            TeamLogo(t.logo, size: 24),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(t.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: on ? C.primary : C.ink)),
+            Positioned(
+              right: 0,
+              top: 0,
+              child: Icon(on ? Icons.star : Icons.star_border,
+                  size: 20, color: on ? C.gold : C.muted),
             ),
-            if (on) ...[
-              const SizedBox(width: 6),
-              Icon(Icons.star, size: 16, color: C.gold),
-            ],
+            Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TeamLogo(t.logo, size: 40),
+                  const SizedBox(height: 8),
+                  Text(t.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          height: 1.2,
+                          color: C.ink)),
+                ],
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  // ---------------------------------------------------------- step 3
+  // ---------------------------------------------------------- step 2
 
   Widget _remindersStep() {
     final n = favorites.teams.length;
