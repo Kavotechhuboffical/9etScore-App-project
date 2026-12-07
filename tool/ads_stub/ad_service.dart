@@ -13,6 +13,9 @@ class AdService extends ChangeNotifier {
   Future<void> init() async {}
   Future<bool> watchForAdFree() async => false;
   void countScreen() {}
+  void maybeShowInterstitial() {}
+  void openedFromNotification() {}
+  void offerDeclined() {}
   Future<void> showAppOpenOnLaunch() async {}
   void onAppLifecycle(AppLifecycleState state) {}
 }
