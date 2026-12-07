@@ -10,6 +10,7 @@ import 'ads/ad_offer.dart';
 import 'ads/ad_observer.dart';
 import 'ads/ad_service.dart';
 import 'push.dart';
+import 'push_open.dart';
 import 'push_sync.dart';
 import 'reminders.dart';
 import 'screens/highlights_screen.dart';
@@ -153,6 +154,8 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
     unawaited(syncReminders());
     // Push notifications: subscribe to followed teams and alert switches.
     unawaited(startPushSync());
+    // Tapping a push notification opens that match.
+    unawaited(startPushOpen());
     Future<void>.delayed(const Duration(milliseconds: 1500), () {
       if (!mounted) return;
       setState(() => _splashDone = true);
