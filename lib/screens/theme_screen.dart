@@ -31,7 +31,7 @@ class ThemeScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 12, 16, 4),
+                  padding: const EdgeInsets.fromLTRB(4, 4, 16, 0),
                   child: Row(
                     children: [
                       IconButton(
@@ -41,7 +41,7 @@ class ThemeScreen extends StatelessWidget {
                       ),
                       Text('Theme',
                           style: TextStyle(
-                              fontSize: 20,
+                              fontSize: 16,
                               fontWeight: FontWeight.w700,
                               color: C.ink)),
                     ],
@@ -53,13 +53,13 @@ class ThemeScreen extends StatelessWidget {
                     children: [
                       Text('Pick how 9etScore looks',
                           style: TextStyle(
-                              fontSize: 20,
+                              fontSize: 17,
                               fontWeight: FontWeight.w700,
                               color: C.ink)),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 4),
                       Text('Takes effect immediately, everywhere in the app.',
-                          style: TextStyle(fontSize: 14, color: C.muted)),
-                      const SizedBox(height: 20),
+                          style: TextStyle(fontSize: 12.5, color: C.muted)),
+                      const SizedBox(height: 16),
                       for (final o in _options)
                         _card(o.$1, o.$2, o.$3, o.$4),
                     ],
@@ -76,54 +76,54 @@ class ThemeScreen extends StatelessWidget {
   Widget _card(ThemeMode mode, IconData icon, String title, String note) {
     final on = settings.themeMode == mode;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Material(
         color: C.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           onTap: () {
             HapticFeedback.selectionClick();
             settings.setThemeMode(mode);
           },
           child: Container(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(14),
               border: Border.all(
                   color: on ? C.primary : C.border, width: on ? 1.5 : 1),
             ),
             child: Row(
               children: [
                 Container(
-                  width: 44,
-                  height: 44,
+                  width: 36,
+                  height: 36,
                   decoration: BoxDecoration(
                     color: C.primarySoft,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: C.border),
                   ),
-                  child: Icon(icon, color: C.primary, size: 22),
+                  child: Icon(icon, color: C.primary, size: 18),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(title,
                           style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
                               color: C.ink)),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 1),
                       Text(note,
-                          style: TextStyle(fontSize: 13, color: C.muted)),
+                          style: TextStyle(fontSize: 12, color: C.muted)),
                     ],
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Icon(on ? Icons.check_circle : Icons.radio_button_unchecked,
-                    color: on ? C.primary : C.muted, size: 26),
+                    color: on ? C.primary : C.muted, size: 22),
               ],
             ),
           ),
