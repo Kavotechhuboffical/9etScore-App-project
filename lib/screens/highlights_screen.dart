@@ -1,3 +1,4 @@
+import '../widgets/ad_banner.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/glass_nav_bar.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -373,37 +374,8 @@ class _HighlightPage extends StatelessWidget {
             ),
           ),
           if (showAd) ...[
-            const SizedBox(height: 28),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: Text('ADVERTISEMENT',
-                  style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.9,
-                      color: C.muted)),
-            ),
-            const SizedBox(height: 8),
-            Container(
-              height: 250,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: C.adBg,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: C.adBorder, width: 1.5),
-              ),
-              alignment: Alignment.center,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('Ad space',
-                      style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: C.ink)),
-                ],
-              ),
-            ),
+            const SizedBox(height: 20),
+            const Center(child: AdBanner(large: true, label: true)),
           ],
         ],
       ),

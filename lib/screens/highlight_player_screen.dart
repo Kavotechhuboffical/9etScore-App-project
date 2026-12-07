@@ -1,3 +1,4 @@
+import '../widgets/ad_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -359,6 +360,12 @@ allow="autoplay; encrypted-media; picture-in-picture"></iframe></body></html>'''
                           const SizedBox(height: 16),
                           _clipChips(),
                         ],
+                        // Banner in the empty space under the video.
+                        const Expanded(
+                          child: SingleChildScrollView(
+                            child: Center(child: AdBanner(large: true)),
+                          ),
+                        ),
                       ],
                     ],
                   ),
