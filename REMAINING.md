@@ -331,3 +331,11 @@ P7. Goal alerts as push notifications (needs a small server or feed; its own pro
    Google TEST ads by default; tick "live_ads" when running the workflow for the build you publish (adds
    --dart-define=TEST_ADS=false). Never tap your own real ads. NEXT (owner's rule): interstitial shown on every 4th screen visit,
    then app-open ad. P6 remaining: Remove ads purchase (will hide these), Kavo-style Theme screen. Language option DROPPED.
+
+39. Rewarded ad "No ads for 30 minutes" (7 Dec 2026, owner: 30 min, not Grabit's 1 hour). ads_config.dart: rewarded unit
+   ...7633201444 (Google test unit unless live_ads), kAdFreeFor = 30 min. ad_service.dart is now a ChangeNotifier: loads the
+   rewarded video after the SDK starts, watchForAdFree() shows it and only grants the reward when watched to the end
+   (watching again while it runs adds 30 more), saves the end time ("ad_free_until", SharedPreferences, read in main.dart),
+   and tells listeners when it ends. lib/widgets/reward_dialog.dart (showRewardDialog). Entry points: Settings row
+   "Remove ads" (shows minutes left) and a "Remove ads" link beside the ADVERTISEMENT label on Highlights. AdBanner hides
+   while the reward runs and loads again after. Not compiled here; UNVERIFIED on device.
