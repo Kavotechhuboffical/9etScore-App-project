@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +14,7 @@ import 'screens/tables_screen.dart';
 import 'services.dart';
 import 'theme.dart';
 import 'widget_sync.dart';
+import 'widgets/glass_nav_bar.dart';
 import 'widgets/goal_banner.dart';
 
 Future<void> main() async {
@@ -88,6 +90,13 @@ class _GetScoreAppState extends State<GetScoreApp> with WidgetsBindingObserver {
           theme: theme,
           darkTheme: theme,
           themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+          // Fixed-width digits everywhere, so scores, minutes and tables
+          // line up and never jiggle when a number changes.
+          builder: (context, child) => DefaultTextStyle.merge(
+            style: const TextStyle(
+                fontFeatures: [FontFeature.tabularFigures()]),
+            child: child ?? const SizedBox.shrink(),
+          ),
           home: const _Root(),
         );
       },
@@ -193,36 +202,31 @@ class _HomeShellState extends State<HomeShell> {
       child: Scaffold(
         backgroundColor: C.bg,
         body: GoalBannerHost(
-          child: SafeArea(
-            bottom: false,
-            child: IndexedStack(index: _index, children: pages),
-          ),
-        ),
-        bottomNavigationBar: DecoratedBox(
-          decoration: BoxDecoration(
-            color: C.nav,
-            border: Border(top: BorderSide(color: C.border)),
-          ),
-          child: NavigationBar(
-            selectedIndex: _index,
-            onDestinationSelected: (i) => setState(() => _index = i),
-            destinations: const [
-              NavigationDestination(
-                  icon: Icon(Icons.sports_soccer_outlined),
-                  selectedIcon: Icon(Icons.sports_soccer),
-                  label: 'Scores'),
-              NavigationDestination(
-                  icon: Icon(Icons.leaderboard_outlined),
-                  selectedIcon: Icon(Icons.leaderboard),
-                  label: 'Tables'),
-              NavigationDestination(
-                  icon: Icon(Icons.play_circle_outline),
-                  selectedIcon: Icon(Icons.play_circle),
-                  label: 'Highlights'),
-              NavigationDestination(
-                  icon: Icon(Icons.star_outline),
-                  selectedIcon: Icon(Icons.star),
-                  label: 'Favorites'),
+          child: Stack(
+            children: [
+              SafeArea(
+                bottom: false,
+                child: IndexedStack(index: _index, children: pages),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: GlassNavBar(
+                  index: _index,
+                  onChanged: (i) => setState(() => _index = i),
+                  items: const [
+                    GlassNavItem(Icons.sports_soccer_outlined,
+                        Icons.sports_soccer, 'Scores'),
+                    GlassNavItem(Icons.leaderboard_outlined,
+                        Icons.leaderboard, 'Tables'),
+                    GlassNavItem(Icons.play_circle_outline,
+                        Icons.play_circle, 'Highlights'),
+                    GlassNavItem(
+                        Icons.star_outline, Icons.star, 'Favorites'),
+                  ],
+                ),
+              ),
             ],
           ),
         ),

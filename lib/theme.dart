@@ -126,7 +126,9 @@ SystemUiOverlayStyle overlayStyle({required bool dark}) {
     statusBarColor: Colors.transparent,
     statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
     statusBarBrightness: dark ? Brightness.dark : Brightness.light,
-    systemNavigationBarColor: dark ? _dark.nav : _light.nav,
+    // Transparent so the floating glass bar sits over the app, not a block.
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarContrastEnforced: false,
     systemNavigationBarIconBrightness:
         dark ? Brightness.light : Brightness.dark,
     systemNavigationBarDividerColor: Colors.transparent,
@@ -167,6 +169,9 @@ ThemeData buildTheme({required bool dark}) {
   );
 
   return base.copyWith(
+    pageTransitionsTheme: const PageTransitionsTheme(builders: {
+      TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
+    }),
     textTheme: base.textTheme.apply(bodyColor: C.ink, displayColor: C.ink),
     appBarTheme: AppBarTheme(
       backgroundColor: C.bg,

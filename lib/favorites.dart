@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
@@ -26,6 +27,7 @@ class FavoritesStore extends ChangeNotifier {
   }
 
   Future<void> toggle(Team team) async {
+    HapticFeedback.selectionClick();
     if (_teams.containsKey(team.id)) {
       _teams.remove(team.id);
     } else {
