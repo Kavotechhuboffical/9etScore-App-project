@@ -19,17 +19,17 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Future.wait([favorites.load(), settings.load(), api.init()]);
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  runApp(const FulltimeApp());
+  runApp(const GetScoreApp());
 }
 
-class FulltimeApp extends StatefulWidget {
-  const FulltimeApp({super.key});
+class GetScoreApp extends StatefulWidget {
+  const GetScoreApp({super.key});
 
   @override
-  State<FulltimeApp> createState() => _FulltimeAppState();
+  State<GetScoreApp> createState() => _GetScoreAppState();
 }
 
-class _FulltimeAppState extends State<FulltimeApp> with WidgetsBindingObserver {
+class _GetScoreAppState extends State<GetScoreApp> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
@@ -83,7 +83,7 @@ class _FulltimeAppState extends State<FulltimeApp> with WidgetsBindingObserver {
         final dark = _dark;
         final theme = buildTheme(dark: dark);
         return MaterialApp(
-          title: 'Fulltime',
+          title: '9etScore',
           debugShowCheckedModeBanner: false,
           theme: theme,
           darkTheme: theme,

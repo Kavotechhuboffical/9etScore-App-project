@@ -2,10 +2,10 @@
 const String busyMessage =
     'This is taking longer than usual. Please tap Try again.';
 
-/// Address of the Fulltime relay (the Cloudflare Worker in the `worker` folder).
+/// Address of the 9etScore relay (the Cloudflare Worker in the `worker` folder).
 /// The app asks the relay for ESPN data first and only goes to ESPN directly if
 /// the relay does not answer. Leave empty to always go direct.
-const String relayBase = 'https://fulltime-relay.godstimesampsonsunju.workers.dev';
+const String relayBase = 'https://9etscore-relay.godstimesampsonsunju.workers.dev';
 
 /// Free public ESPN feeds. No API key, no account.
 const String espnSite = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
