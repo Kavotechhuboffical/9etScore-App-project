@@ -56,6 +56,16 @@ jobs:
       - name: Set up kickoff reminders
         run: python3 tool/setup_notifications.py
 
+      # Push notifications (Firebase): writes google-services.json from the
+      # GOOGLE_SERVICES_JSON secret, adds the Gradle plugin, icon and defaults.
+      - name: Set up push notifications
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then echo "::error::Missing GitHub secret GOOGLE_SERVICES_JSON"; exit 1; fi
+          printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          python3 tool/setup_push.py
+
       # AdMob app ID and minSdk for the ads SDK.
       - name: Set up ads
         if: ${{ !inputs.ads_off }}
