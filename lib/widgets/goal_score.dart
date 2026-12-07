@@ -9,7 +9,7 @@ int _goals(String? s) => int.tryParse(s ?? '') ?? 0;
 bool _reduceMotion(BuildContext context) =>
     MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
-/// Score digit on a small card that flips over like an airport board when the
+/// Plain score number that flips over (like an airport board) when the
 /// number goes up. Used on the scores list.
 ///
 /// It only flips when the same widget sees the number rise while [animate] is
@@ -76,28 +76,7 @@ class _FlipScoreState extends State<FlipScore>
           transform: Matrix4.identity()
             ..setEntry(3, 2, 0.004)
             ..rotateX(angle),
-          child: Container(
-            constraints: const BoxConstraints(minWidth: 26),
-            height: 30,
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: C.border,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Text(showOld ? _old : widget.text, style: widget.style),
-                // Hairline across the middle, like a split-flap card.
-                Positioned.fill(
-                  child: Center(
-                    child: Container(height: 1, color: Colors.black12),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          child: Text(showOld ? _old : widget.text, style: widget.style),
         );
       },
     );
