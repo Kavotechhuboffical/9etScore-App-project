@@ -48,6 +48,9 @@ class AdService extends ChangeNotifier {
 
   Future<void> _start() async {
     try {
+      // Let the app finish opening first, so the ads library never starts
+      // at the same moment as the app itself.
+      await Future<void>.delayed(const Duration(seconds: 3));
       await MobileAds.instance.initialize();
       _loadRewarded();
     } catch (e) {
