@@ -1,3 +1,4 @@
+import '../widgets/haptic_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -36,10 +37,12 @@ String _ordinal(int n) {
 
 /// Opens the team page. Does nothing when we do not know the competition
 /// (the feed needs it), so a tap on such a crest is simply ignored.
-void openTeam(BuildContext context, Team team, String leagueCode) {
+void openTeam(BuildContext context, Team team, String leagueCode,
+    {Object? heroTag}) {
   if (team.id.isEmpty || leagueCode.isEmpty) return;
   Navigator.of(context).push(
-    MaterialPageRoute(builder: (_) => TeamScreen(team, leagueCode)),
+    MaterialPageRoute(
+        builder: (_) => TeamScreen(team, leagueCode, heroTag: heroTag)),
   );
 }
 
@@ -48,7 +51,9 @@ void openTeam(BuildContext context, Team team, String leagueCode) {
 class TeamScreen extends StatefulWidget {
   final Team team;
   final String leagueCode;
-  const TeamScreen(this.team, this.leagueCode, {super.key});
+  /// Same tag as the crest and name the user tapped, so they glide here.
+  final Object? heroTag;
+  const TeamScreen(this.team, this.leagueCode, {super.key, this.heroTag});
 
   @override
   State<TeamScreen> createState() => _TeamScreenState();
@@ -204,7 +209,7 @@ class _TeamScreenState extends State<TeamScreen> {
         ],
       );
     }
-    return RefreshIndicator(
+    return HapticRefresh(
       onRefresh: () => _load(force: true),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -223,6 +228,9 @@ class _TeamScreenState extends State<TeamScreen> {
       ),
     );
   }
+
+  Widget _glide(Object? tag, Widget child) =>
+      tag == null ? child : Hero(tag: tag, child: child);
 
   Widget _header(TeamSchedule? d) {
     final name = widget.team.name.isNotEmpty
@@ -250,13 +258,20 @@ class _TeamScreenState extends State<TeamScreen> {
               color: C.surface,
               border: Border.all(color: C.border),
             ),
-            child: TeamLogo(logo, size: 44),
+            child: _glide(widget.heroTag, TeamLogo(logo, size: 44)),
           ),
           const SizedBox(height: 10),
-          Text(name,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontSize: 22, fontWeight: FontWeight.w800, color: C.ink)),
+          _glide(
+              widget.heroTag == null ? null : (widget.heroTag, 'name'),
+              Material(
+                type: MaterialType.transparency,
+                child: Text(name,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: C.ink)),
+              )),
           const SizedBox(height: 2),
           GestureDetector(
             onTap: () => openCompetition(context, _code),

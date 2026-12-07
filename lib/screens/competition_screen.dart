@@ -1,3 +1,5 @@
+import '../widgets/empty_state.dart';
+import '../widgets/haptic_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -232,23 +234,21 @@ class _CompetitionScreenState extends State<CompetitionScreen> {
         .toList();
 
     if (live.isEmpty && coming.isEmpty && recent.isEmpty) {
-      return RefreshIndicator(
+      return HapticRefresh(
         onRefresh: () => _loadMatches(force: true),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            Padding(
-              padding: const EdgeInsets.all(32),
-              child: Text('No matches to show right now.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: C.muted, fontWeight: FontWeight.w600)),
-            ),
+            const EmptyState(
+                icon: Icons.sports_soccer,
+                title: 'No matches right now',
+                line: 'Pull down to check again.'),
           ],
         ),
       );
     }
 
-    return RefreshIndicator(
+    return HapticRefresh(
       onRefresh: () => _loadMatches(force: true),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -297,7 +297,7 @@ class _CompetitionScreenState extends State<CompetitionScreen> {
         ),
       );
     }
-    return RefreshIndicator(
+    return HapticRefresh(
       onRefresh: () => _loadTable(force: true),
       child: ListenableBuilder(
         listenable: favorites,

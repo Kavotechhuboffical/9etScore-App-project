@@ -1,3 +1,4 @@
+import '../widgets/haptic_refresh.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -53,6 +54,8 @@ class _MatchScreenState extends State<MatchScreen> {
   List<StandingRow>? _rows;
   String? _tableError;
   bool _tableStarted = false;
+  bool _compact = false;
+  final Object _heroScope = Object();
 
   @override
   void initState() {
@@ -186,12 +189,86 @@ class _MatchScreenState extends State<MatchScreen> {
           child: Column(
             children: [
               _topBar(),
-              _scoreHeader(),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOut,
+                alignment: Alignment.topCenter,
+                child: _compact ? _compactHeader() : _scoreHeader(),
+              ),
               _tabBar(),
-              Expanded(child: _body()),
+              Expanded(
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: _onScroll,
+                  child: _body(),
+                ),
+              ),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// Header shrinks once the page is scrolled, but the score stays visible.
+  bool _onScroll(ScrollNotification n) {
+    if (n.metrics.axis != Axis.vertical || n.depth != 0) return false;
+    if (n is ScrollUpdateNotification) {
+      final o = n.metrics.pixels;
+      // Only collapse when there is plenty to scroll, so shrinking the
+      // header can never make the page jump back and forth.
+      if (!_compact && o > 48 && n.metrics.maxScrollExtent > 200) {
+        setState(() => _compact = true);
+      } else if (_compact && o < 8) {
+        setState(() => _compact = false);
+      }
+    }
+    return false;
+  }
+
+  Widget _compactHeader() {
+    final started = !_m.notStarted;
+    final big =
+        started ? '${_m.homeScore ?? 0} - ${_m.awayScore ?? 0}' : _m.statusLabel;
+    TextStyle name() => TextStyle(
+        fontSize: 14, fontWeight: FontWeight.w600, color: C.ink);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+      child: Row(
+        children: [
+          TeamLogo(_m.home.logo, size: 28),
+          const SizedBox(width: 8),
+          Expanded(
+              child: Text(_m.home.name,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: name())),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(big,
+                    style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: C.ink)),
+                Text(_statusText,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 1,
+                      color: _m.isLive && !_m.isHalfTime ? C.danger : C.muted,
+                    )),
+              ],
+            ),
+          ),
+          Expanded(
+              child: Text(_m.away.name,
+                  textAlign: TextAlign.end,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: name())),
+          const SizedBox(width: 8),
+          TeamLogo(_m.away.logo, size: 28),
+        ],
       ),
     );
   }
@@ -321,20 +398,30 @@ class _MatchScreenState extends State<MatchScreen> {
       children: [
         GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () => openTeam(context, t, _m.leagueCode),
+          onTap: () => openTeam(context, t, _m.leagueCode,
+              heroTag: (_heroScope, t.id)),
           child: SizedBox(
             width: 56,
             height: 56,
-            child: Center(child: TeamLogo(t.logo, size: 52)),
+            child: Center(
+              child: Hero(
+                  tag: (_heroScope, t.id), child: TeamLogo(t.logo, size: 52)),
+            ),
           ),
         ),
         const SizedBox(height: 8),
-        Text(t.name,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-                fontSize: 14, fontWeight: FontWeight.w600, color: C.ink)),
+        Hero(
+          tag: ((_heroScope, t.id), 'name'),
+          child: Material(
+            type: MaterialType.transparency,
+            child: Text(t.name,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 14, fontWeight: FontWeight.w600, color: C.ink)),
+          ),
+        ),
       ],
     );
   }
@@ -352,6 +439,7 @@ class _MatchScreenState extends State<MatchScreen> {
                 behavior: HitTestBehavior.opaque,
                 onTap: () => setState(() {
                   _tab = name;
+                  _compact = false;
                   if (name == 'Table' && !_tableStarted) {
                     _tableStarted = true;
                     _loadTable();
@@ -385,7 +473,7 @@ class _MatchScreenState extends State<MatchScreen> {
   Widget _body() {
     // The table has its own feed, so it works even without match details.
     if (_tab == 'Table') {
-      return RefreshIndicator(
+      return HapticRefresh(
         onRefresh: () => _loadTable(force: true),
         child: TableTab(
           match: _m,
@@ -418,7 +506,7 @@ class _MatchScreenState extends State<MatchScreen> {
       default:
         tab = SummaryTab(match: _m, detail: d);
     }
-    return RefreshIndicator(
+    return HapticRefresh(
       onRefresh: () => _load(force: true),
       child: tab,
     );

@@ -1,3 +1,5 @@
+import '../widgets/haptic_refresh.dart';
+import '../widgets/glass_nav_bar.dart';
 import 'package:flutter/material.dart';
 
 import '../config.dart';
@@ -270,13 +272,13 @@ class _TablesScreenState extends State<TablesScreen> {
         ),
       );
     }
-    return RefreshIndicator(
+    return HapticRefresh(
       onRefresh: () => _load(code, force: true),
       child: ListenableBuilder(
         listenable: favorites,
         builder: (context, _) => ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          padding: EdgeInsets.fromLTRB(16, 0, 16, glassClearance(context) + 8),
           children: [
             StandingsTable(
               rows: rows,

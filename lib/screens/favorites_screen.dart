@@ -1,3 +1,6 @@
+import '../widgets/empty_state.dart';
+import '../widgets/haptic_refresh.dart';
+import '../widgets/glass_nav_bar.dart';
 import 'package:flutter/material.dart';
 
 import '../config.dart';
@@ -101,11 +104,11 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       listenable: favorites,
       builder: (context, _) {
         final teams = favorites.teams;
-        return RefreshIndicator(
+        return HapticRefresh(
           onRefresh: () => _load(force: true),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.only(bottom: 24),
+            padding: EdgeInsets.only(bottom: glassClearance(context) + 8),
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -213,12 +216,11 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
               onRetry: () => _load(force: true)),
         )
       else if (mine.isEmpty)
-        Padding(
-          padding: const EdgeInsets.all(24),
-          child: Center(
-            child: Text('No matches soon for your teams.',
-                style: TextStyle(color: C.muted, fontWeight: FontWeight.w600)),
-          ),
+        const Center(
+          child: EmptyState(
+              icon: Icons.star_outline,
+              title: 'No matches soon',
+              line: 'Nothing coming up for your teams.'),
         )
       else
         for (final m in mine) MatchTile(m, caption: _when(m)),

@@ -1,3 +1,6 @@
+import '../widgets/empty_state.dart';
+import '../widgets/haptic_refresh.dart';
+import '../widgets/glass_nav_bar.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -594,16 +597,17 @@ class _ScoresScreenState extends State<ScoresScreen> {
         .toList();
 
     if (list.isEmpty) {
-      return RefreshIndicator(
+      return HapticRefresh(
         onRefresh: () => _load(force: true),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            const SizedBox(height: 120),
+            const SizedBox(height: 80),
             Center(
-              child: Text(_emptyText(),
-                  style: TextStyle(
-                      color: C.muted, fontWeight: FontWeight.w600)),
+              child: EmptyState(
+                  icon: Icons.sports_soccer,
+                  title: _emptyText(),
+                  line: 'Pull down to check again.'),
             ),
           ],
         ),
@@ -628,11 +632,11 @@ class _ScoresScreenState extends State<ScoresScreen> {
     }
     final ordered = _orderedCodes(byLeague.keys);
 
-    return RefreshIndicator(
+    return HapticRefresh(
       onRefresh: () => _load(force: true),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(bottom: 24),
+        padding: EdgeInsets.only(bottom: glassClearance(context) + 8),
         children: [
           if (mine.isNotEmpty) ...[
             _myTeamsBand(),
@@ -786,7 +790,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
     ]).where(settings.allows).toList();
 
     return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: EdgeInsets.only(bottom: glassClearance(context) + 8),
       children: [
         if (settings.recents.isNotEmpty) ...[
           Padding(
@@ -963,7 +967,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
     }
 
     return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: EdgeInsets.only(bottom: glassClearance(context) + 8),
       children: [
         if (teamHits.isNotEmpty) ...[
           _sectionTitle('Teams'),

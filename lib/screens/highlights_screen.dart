@@ -1,3 +1,5 @@
+import '../widgets/empty_state.dart';
+import '../widgets/glass_nav_bar.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -143,7 +145,12 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
           ),
         ),
         if (_all.isNotEmpty) _chipRow(),
-        Expanded(child: _body()),
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(bottom: glassClearance(context)),
+            child: _body(),
+          ),
+        ),
       ],
     );
   }
@@ -195,13 +202,11 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
     }
     final list = _shown;
     if (list.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Text('No highlights yet. Check back soon.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: C.muted, fontWeight: FontWeight.w600)),
-        ),
+      return const Center(
+        child: EmptyState(
+            icon: Icons.play_circle_outline,
+            title: 'No highlights yet',
+            line: 'Check back soon.'),
       );
     }
     final page = _page.clamp(0, list.length - 1).toInt();
