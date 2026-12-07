@@ -9,6 +9,7 @@ import 'screens/favorites_screen.dart';
 import 'ads/ad_offer.dart';
 import 'ads/ad_observer.dart';
 import 'ads/ad_service.dart';
+import 'push.dart';
 import 'reminders.dart';
 import 'screens/highlights_screen.dart';
 import 'screens/onboarding_screen.dart';
@@ -29,6 +30,8 @@ Future<void> main() async {
     api.init(),
     AdService.instance.load(),
   ]);
+  // Push notifications (Firebase). Quiet: a failure never stops the app.
+  unawaited(initPush());
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   runApp(const GetScoreApp());
 }
