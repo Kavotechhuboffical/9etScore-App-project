@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -27,6 +28,7 @@ class AdService extends ChangeNotifier {
 
   // Interstitial (considered every kInterstitialEvery screens).
   InterstitialAd? _interstitial;
+  DateTime? _interstitialLoadedAt;
   bool _loadingInterstitial = false;
   int _screens = 0;
 
@@ -103,6 +105,7 @@ class AdService extends ChangeNotifier {
         adLoadCallback: InterstitialAdLoadCallback(
           onAdLoaded: (ad) {
             _interstitial = ad;
+            _interstitialLoadedAt = DateTime.now();
             _loadingInterstitial = false;
           },
           onAdFailedToLoad: (error) {
@@ -145,6 +148,14 @@ class AdService extends ChangeNotifier {
     if (DateTime.now().difference(_lastFullscreenEnd) < kInterstitialGap) {
       return;
     }
+    // An old interstitial may no longer show properly: drop it and load a
+    // new one for next time.
+    final at = _interstitialLoadedAt;
+    if (_interstitial != null &&
+        (at == null || DateTime.now().difference(at) > kAdMaxAge)) {
+      _interstitial?.dispose();
+      _interstitial = null;
+    }
     final ad = _interstitial;
     if (ad == null) {
       _loadInterstitial();
@@ -153,24 +164,66 @@ class AdService extends ChangeNotifier {
     _screens = 0;
     _interstitial = null;
     _showing = true;
-    ad.fullScreenContentCallback = FullScreenContentCallback(
-      onAdDismissedFullScreenContent: (ad) {
-        ad.dispose();
-        _fullscreenEnded();
-        _loadInterstitial();
-        _maybeOfferAdFree();
-      },
-      onAdFailedToShowFullScreenContent: (ad, error) {
-        ad.dispose();
-        _fullscreenEnded();
-        _loadInterstitial();
-      },
-    );
+    ad.fullScreenContentCallback = _guarded<InterstitialAd>(ad, (watched) {
+      _fullscreenEnded();
+      _loadInterstitial();
+      if (watched) _maybeOfferAdFree();
+    });
     try {
       ad.show();
     } catch (_) {
       _fullscreenEnded();
     }
+  }
+
+  // ----------------------------------------------------------- hang guard
+
+  static const _guardChannel = MethodChannel('getscore/ad_guard');
+
+  /// Watches a full screen ad that was just asked to show, so a person is
+  /// never stuck behind it. If it does not open within [kAdOpenTimeout], or
+  /// opens but stays blank (nothing shown, often on a weak network) for
+  /// [kAdBlankTimeout], it is closed and skipped. [end] runs once, with
+  /// true when the ad really showed and the person closed it.
+  FullScreenContentCallback<T> _guarded<T extends Ad>(
+      T ad, void Function(bool watched) end) {
+    var finished = false;
+    Timer? timer;
+
+    void finish({required bool watched, bool close = false}) {
+      if (finished) return;
+      finished = true;
+      timer?.cancel();
+      if (close) _closeAdScreen();
+      try {
+        ad.dispose();
+      } catch (_) {}
+      end(watched);
+    }
+
+    timer = Timer(kAdOpenTimeout, () {
+      debugPrint('Ad did not open in time, skipped');
+      finish(watched: false, close: true);
+    });
+
+    return FullScreenContentCallback<T>(
+      onAdShowedFullScreenContent: (_) {
+        timer?.cancel();
+        timer = Timer(kAdBlankTimeout, () {
+          debugPrint('Ad stayed blank, closed');
+          finish(watched: false, close: true);
+        });
+      },
+      onAdImpression: (_) => timer?.cancel(),
+      onAdDismissedFullScreenContent: (_) => finish(watched: true),
+      onAdFailedToShowFullScreenContent: (_, __) => finish(watched: false),
+    );
+  }
+
+  /// Brings the app back on top, which closes a stuck ad screen. The native
+  /// side is added to MainActivity by tool/setup_ad_guard.py.
+  void _closeAdScreen() {
+    _guardChannel.invokeMethod<void>('closeAdScreen').catchError((_) {});
   }
 
   /// Called when an interstitial was closed. Opens the "no ads for 30
@@ -249,18 +302,10 @@ class AdService extends ChangeNotifier {
     final ad = _appOpen!;
     _appOpen = null;
     _showing = true;
-    ad.fullScreenContentCallback = FullScreenContentCallback(
-      onAdDismissedFullScreenContent: (ad) {
-        ad.dispose();
-        _fullscreenEnded();
-        _loadAppOpen();
-      },
-      onAdFailedToShowFullScreenContent: (ad, error) {
-        ad.dispose();
-        _fullscreenEnded();
-        _loadAppOpen();
-      },
-    );
+    ad.fullScreenContentCallback = _guarded<AppOpenAd>(ad, (_) {
+      _fullscreenEnded();
+      _loadAppOpen();
+    });
     try {
       ad.show();
     } catch (_) {
@@ -352,16 +397,9 @@ class AdService extends ChangeNotifier {
     _showing = true;
     var earned = false;
     final closed = Completer<void>();
-    ad.fullScreenContentCallback = FullScreenContentCallback(
-      onAdDismissedFullScreenContent: (ad) {
-        ad.dispose();
-        if (!closed.isCompleted) closed.complete();
-      },
-      onAdFailedToShowFullScreenContent: (ad, error) {
-        ad.dispose();
-        if (!closed.isCompleted) closed.complete();
-      },
-    );
+    ad.fullScreenContentCallback = _guarded<RewardedAd>(ad, (_) {
+      if (!closed.isCompleted) closed.complete();
+    });
     try {
       await ad.show(onUserEarnedReward: (_, __) => earned = true);
       await closed.future.timeout(const Duration(minutes: 3), onTimeout: () {});

@@ -41,6 +41,16 @@ const Duration kInterstitialGap = Duration(seconds: 60);
 /// person can look around first.
 const Duration kNoInterstitialAfterInstall = Duration(minutes: 10);
 
+/// A full screen ad that has not opened after this long is skipped.
+const Duration kAdOpenTimeout = Duration(seconds: 5);
+
+/// A full screen ad that opened but still shows nothing after this long
+/// (a black screen) is closed, so the person is never stuck.
+const Duration kAdBlankTimeout = Duration(seconds: 8);
+
+/// A loaded interstitial older than this is thrown away and loaded again.
+const Duration kAdMaxAge = Duration(hours: 1);
+
 String get kRewardedUnitId => kTestAds ? _rewardedTest : _rewardedLive;
 
 /// How long ads stay away after a rewarded video is watched to the end.
