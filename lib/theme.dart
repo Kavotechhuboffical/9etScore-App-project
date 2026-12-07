@@ -126,7 +126,7 @@ SystemUiOverlayStyle overlayStyle({required bool dark}) {
     statusBarColor: Colors.transparent,
     statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
     statusBarBrightness: dark ? Brightness.dark : Brightness.light,
-    // Transparent so the floating glass bar sits over the app, not a block.
+    // Transparent so the tab bar colour runs under the gesture area.
     systemNavigationBarColor: Colors.transparent,
     systemNavigationBarContrastEnforced: false,
     systemNavigationBarIconBrightness:

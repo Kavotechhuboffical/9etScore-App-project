@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 
 import 'screens/favorites_screen.dart';
@@ -15,7 +16,7 @@ import 'screens/tables_screen.dart';
 import 'services.dart';
 import 'theme.dart';
 import 'widget_sync.dart';
-import 'widgets/glass_nav_bar.dart';
+import 'widgets/ad_banner.dart';
 import 'widgets/goal_banner.dart';
 
 Future<void> main() async {
@@ -193,6 +194,19 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
+  // The tab bar (not the banner ad) slides away while the person scrolls
+  // down a list and comes back as soon as they scroll back up.
+  bool _barVisible = true;
+
+  bool _onScroll(UserScrollNotification n) {
+    if (n.metrics.axis != Axis.vertical) return false;
+    if (n.direction == ScrollDirection.reverse && _barVisible) {
+      setState(() => _barVisible = false);
+    } else if (n.direction == ScrollDirection.forward && !_barVisible) {
+      setState(() => _barVisible = true);
+    }
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -208,33 +222,69 @@ class _HomeShellState extends State<HomeShell> {
       child: Scaffold(
         backgroundColor: C.bg,
         body: GoalBannerHost(
-          child: Stack(
-            children: [
-              SafeArea(
-                bottom: false,
-                child: IndexedStack(index: _index, children: pages),
+          child: SafeArea(
+            bottom: false,
+            child: NotificationListener<UserScrollNotification>(
+              onNotification: _onScroll,
+              child: IndexedStack(index: _index, children: pages),
+            ),
+          ),
+        ),
+        bottomNavigationBar: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // The banner always stays; once the tabs slide away it drops down
+            // to cover the phone's gesture area.
+            AnimatedPadding(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOut,
+              padding: EdgeInsets.only(
+                  bottom:
+                      _barVisible ? 0 : MediaQuery.of(context).padding.bottom),
+              child: Container(
+                width: double.infinity,
+                color: C.nav,
+                child: const Center(child: AdBanner()),
               ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: GlassNavBar(
-                  index: _index,
-                  onChanged: (i) => setState(() => _index = i),
-                  items: const [
-                    GlassNavItem(Icons.sports_soccer_outlined,
-                        Icons.sports_soccer, 'Scores'),
-                    GlassNavItem(Icons.leaderboard_outlined,
-                        Icons.leaderboard, 'Tables'),
-                    GlassNavItem(Icons.play_circle_outline,
-                        Icons.play_circle, 'Highlights'),
-                    GlassNavItem(
-                        Icons.star_outline, Icons.star, 'Favorites'),
+            ),
+            ClipRect(
+              child: AnimatedAlign(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOut,
+                alignment: Alignment.topCenter,
+                heightFactor: _barVisible ? 1.0 : 0.0,
+                child: NavigationBar(
+                  selectedIndex: _index,
+                  onDestinationSelected: (i) => setState(() {
+                    _index = i;
+                    _barVisible = true;
+                  }),
+                  destinations: const [
+                    NavigationDestination(
+                      icon: Icon(Icons.sports_soccer_outlined),
+                      selectedIcon: Icon(Icons.sports_soccer),
+                      label: 'Scores',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.leaderboard_outlined),
+                      selectedIcon: Icon(Icons.leaderboard),
+                      label: 'Tables',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.play_circle_outline),
+                      selectedIcon: Icon(Icons.play_circle),
+                      label: 'Highlights',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.star_outline),
+                      selectedIcon: Icon(Icons.star),
+                      label: 'Favorites',
+                    ),
                   ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
