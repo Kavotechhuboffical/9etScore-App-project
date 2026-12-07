@@ -52,7 +52,7 @@ class _SplashScreenState extends State<SplashScreen>
                 ),
                 const SizedBox(height: 22),
                 Text(
-                  'Fulltime',
+                  '9etScore',
                   style: TextStyle(
                     color: C.ink,
                     fontSize: 26,

@@ -96,7 +96,7 @@ class SettingsScreen extends StatelessWidget {
                         ),
                         _item(
                           icon: Icons.star_outline,
-                          title: 'Rate Fulltime',
+                          title: 'Rate 9etScore',
                           onTap: () => _rate(context),
                         ),
                         _item(
@@ -125,14 +125,14 @@ class SettingsScreen extends StatelessWidget {
                         ),
                         _item(
                           icon: Icons.info_outline,
-                          title: 'About Fulltime',
+                          title: 'About 9etScore',
                           subtitle: 'Version $appVersion · Kavo Tech Hub',
                           onTap: () => _push(
                               context,
                               const InfoPage(
-                                  title: 'About Fulltime',
+                                  title: 'About 9etScore',
                                   message:
-                                      'Fulltime gives you live football scores, tables, fixtures and highlights, and lets you follow your favourite teams.\n\nVersion $appVersion\nBuilt by Kavo Tech Hub')),
+                                      '9etScore gives you live football scores, tables, fixtures and highlights, and lets you follow your favourite teams.\n\nVersion $appVersion\nBuilt by Kavo Tech Hub')),
                         ),
                       ],
                     ),
@@ -177,13 +177,13 @@ class SettingsScreen extends StatelessWidget {
 
   static void _rate(BuildContext context) {
     // Placeholder until the app is on Google Play (playStoreUrl in config.dart).
-    _say(context, 'Rating opens once Fulltime is on Google Play.');
+    _say(context, 'Rating opens once 9etScore is on Google Play.');
   }
 
   static void _share() {
     final link = playStoreUrl.isEmpty ? '' : '\n$playStoreUrl';
     Share.share(
-        'Follow live football scores, tables and highlights with Fulltime.$link');
+        'Follow live football scores, tables and highlights with 9etScore.$link');
   }
 
   // --------------------------------------------------------------- pickers

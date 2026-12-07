@@ -37,7 +37,7 @@ class NotificationsScreen extends StatelessWidget {
     } else {
       messenger.showSnackBar(const SnackBar(
         content: Text(
-            'Allow notifications for Fulltime in your phone settings to get reminders.'),
+            'Allow notifications for 9etScore in your phone settings to get reminders.'),
       ));
     }
   }
