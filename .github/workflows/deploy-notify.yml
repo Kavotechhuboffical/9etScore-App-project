@@ -2,17 +2,14 @@ name: Deploy notify
 
 # Puts notify-worker/worker.js on Cloudflare as the "9etscore-notify" Worker
 # using Wrangler, with a D1 database for what it has already sent and a
-# one-minute timer. Repository secrets needed:
+# one-minute timer. Manual only: Actions, Deploy notify, Run workflow.
+# Repository secrets needed:
 #   CF_API_TOKEN          Cloudflare token (Workers Scripts: Edit and D1: Edit)
 #   CF_ACCOUNT_ID         your Cloudflare account id
 #   FCM_SERVICE_ACCOUNT   the whole Firebase service-account JSON file, pasted as text
 #   NOTIFY_ADMIN_KEY      any long random text; it unlocks the /run and /test addresses
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'notify-worker/**'
-      - '.github/workflows/deploy-notify.yml'
 
 jobs:
   deploy:
