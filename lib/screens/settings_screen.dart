@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../ads/ad_service.dart';
+import '../ads/ads_config.dart';
 import '../config.dart';
 import '../services.dart';
 import '../theme.dart';
+import '../widgets/reward_dialog.dart';
 import 'competitions_screen.dart';
 import 'info_page.dart';
 import 'notifications_screen.dart';
@@ -24,7 +27,7 @@ class SettingsScreen extends StatelessWidget {
         backgroundColor: C.bg,
         body: SafeArea(
           child: ListenableBuilder(
-            listenable: settings,
+            listenable: Listenable.merge([settings, AdService.instance]),
             builder: (context, _) {
               final count = settings.picks.length;
               return Column(
@@ -79,6 +82,14 @@ class SettingsScreen extends StatelessWidget {
                           title: 'Time format',
                           subtitle: _clockName(settings.timeFormat),
                           onTap: () => _pickClock(context),
+                        ),
+                        _item(
+                          icon: Icons.smart_display_outlined,
+                          title: 'Remove ads',
+                          subtitle: AdService.instance.adFree
+                              ? 'No ads for ${AdService.instance.adFreeMinutesLeft} more min'
+                              : 'Watch a short video, no ads for ${kAdFreeFor.inMinutes} min',
+                          onTap: () => showRewardDialog(context),
                         ),
                         _group('SUPPORT'),
                         _item(
