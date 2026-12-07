@@ -339,3 +339,9 @@ P7. Goal alerts as push notifications (needs a small server or feed; its own pro
    and tells listeners when it ends. lib/widgets/reward_dialog.dart (showRewardDialog). Entry points: Settings row
    "Remove ads" (shows minutes left) and a "Remove ads" link beside the ADVERTISEMENT label on Highlights. AdBanner hides
    while the reward runs and loads again after. Not compiled here; UNVERIFIED on device.
+
+38. (7 Dec 2026, owner request) Glass bar REMOVED (item 36 no longer applies; lib/widgets/glass_nav_bar.dart deleted). HomeShell uses the
+   native Material NavigationBar as Scaffold.bottomNavigationBar, with a small AdBanner right above it. Only the tab bar slides (the banner stays)
+   away while the person scrolls down a vertical list (UserScrollNotification, reverse) and returns on scroll up or tab change.
+   Highlights: every page now shows its own big ad (was page 1 only). Theme row in Settings opens lib/screens/theme_screen.dart
+   (Light / Dark / Device cards, like Kavopay) instead of a bottom sheet. Not compiled here (no Flutter SDK); UNVERIFIED on device.
