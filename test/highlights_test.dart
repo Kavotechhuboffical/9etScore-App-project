@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fulltime/highlights.dart';
+import 'package:getscore/highlights.dart';
 
 void main() {
   test('reads a highlight entry', () {

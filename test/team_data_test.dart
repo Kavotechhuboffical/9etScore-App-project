@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fulltime/team_data.dart';
+import 'package:getscore/team_data.dart';
 
 Map<String, dynamic> _event(String id, String date, String state, String h,
     String a, Object? hs, Object? as) {

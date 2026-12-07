@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fulltime/match_detail.dart';
-import 'package:fulltime/models.dart';
+import 'package:getscore/match_detail.dart';
+import 'package:getscore/models.dart';
 
 void main() {
   const home = Team('10', 'Home FC', null);

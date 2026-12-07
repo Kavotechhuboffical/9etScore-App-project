@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fulltime/models.dart';
-import 'package:fulltime/widgets/share_card.dart';
+import 'package:getscore/models.dart';
+import 'package:getscore/widgets/share_card.dart';
 
 MatchItem _m(String state, String detail, {String? h, String? a}) => MatchItem(
       id: '1',

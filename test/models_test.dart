@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fulltime/models.dart';
+import 'package:getscore/models.dart';
 
 void main() {
   test('parses a live ESPN event', () {

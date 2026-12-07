@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fulltime/models.dart';
-import 'package:fulltime/reminder_plan.dart';
+import 'package:getscore/models.dart';
+import 'package:getscore/reminder_plan.dart';
 
 MatchItem match(String id, String home, String away, DateTime kickoff,
     {String state = 'pre'}) {

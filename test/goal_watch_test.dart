@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fulltime/goal_watch.dart';
-import 'package:fulltime/models.dart';
+import 'package:getscore/goal_watch.dart';
+import 'package:getscore/models.dart';
 
 MatchItem live(String id, String hg, String ag, {String state = 'in'}) {
   return MatchItem(

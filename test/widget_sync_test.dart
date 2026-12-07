@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fulltime/models.dart';
-import 'package:fulltime/widget_sync.dart';
+import 'package:getscore/models.dart';
+import 'package:getscore/widget_sync.dart';
 
 MatchItem _m(String id, String home, String away, String state,
     {String? h, String? a, String clock = '', DateTime? at, String detail = ''}) {
