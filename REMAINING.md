@@ -14,26 +14,14 @@ build goes red he sends the red text.
 State of the project:
 - The app builds and runs on his phone (builds #44 to #47+ opened fine; the old "launch crash after ads" is gone).
 - PUSH NOTIFICATIONS are built and working (test push arrived instantly; see "Push progress" at the bottom).
-- Latest zip delivered (update_8dec.zip, items 43 to 46 below): the full-screen "No ads" page (button now "Watch ad"),
-  the 9etScore website (website/ + deploy-website.yml) and this file. The owner may or may not have uploaded it yet.
+- Website, ad page and notification checks are all DONE (owner confirmed on 9 Dec 2026, see item 47 below).
 
-Work order, ONE step per "next":
-1. Website (item 46): owner uploads website/ and .github/workflows/deploy-website.yml, then runs Actions, Deploy website.
-   If it fails, read the red text (usually the Cloudflare token needs the permission "Cloudflare Pages: Edit", or the
-   project name 9etscore is taken: change it in the workflow, two places). Then give him the two links
-   (https://9etscore.pages.dev/privacy and /terms) for the Play Console. Confirm the WhatsApp number and email on the
-   site (copied from Grabit) are the ones he wants.
-2. Ad page (item 45): he tests the new full-screen page (Settings, Remove ads) and sends a screenshot; adjust. The
-   "Terms of Use and Privacy Policy" words in its footer are plain text on purpose (rule 16: nothing may open the browser).
-   Later, once the site is live, an in-app WebView page could open them (same idea as lib/screens/highlight_player_screen.dart).
-3. N7: tell him what real match notifications looked like (goal, half time, full time, tap opens the match). Open
-   decisions: (a) he has NOT answered whether goals should change to the clearer form (title "GOAL! Sevilla 2-1 Malaga",
-   text "Gabriel Suazo 30' (assist Juan Iglesias)"); (b) crest picture: one crest (done) vs both crests joined like his
-   Apex Football sample (probably too heavy for the free Cloudflare plan, offered, not chosen). Wording lives in
-   notify-worker/worker.js; deploy with Actions, Deploy notify (manual).
-4. LATER, when he has a Google Play account: the one-time "Remove ads" purchase (P6). Needs the app registered in Play
-   Console and an in-app product; not testable before that. Until then the 30 minute rewarded ad is the ad-free route.
-5. Nothing else is open on the Premium list (theme screen with Light/Dark/Device cards and the rewarded ad already exist).
+Work order:
+1. ONLY ONE THING IS LEFT: the one time "Remove ads" purchase (P6). It waits until the owner has a Google Play account.
+   It needs the app registered in Play Console and an in app product, so it cannot be tested before that. Until then the
+   30 minute rewarded ad is the ad free route. Do not start it until the owner says he has the Play account.
+2. Optional old leftovers, only if the owner asks: F (update README.md, check build-apk.yml) and G (final read through of the code).
+3. Nothing else is open on the Premium list.
 
 ## Rules from the owner
 - Brand: Kavo Tech Hub. Package com.getscore.app (NOT cynofred). App name 9etScore (package com.getscore.app).
@@ -441,6 +429,10 @@ P7. Goal alerts as push notifications (needs a small server or feed; its own pro
    Address after deploy: https://9etscore.pages.dev (/privacy, /terms). If the privacy policy changes (new SDKs, permissions),
    update privacy.html and the date. Not deployed yet when this was written.
 
+47. (9 Dec 2026, owner confirmed) Closed: the website is deployed (item 46, privacy and terms links ready for Play Console, contact
+   details confirmed), the full screen No ads page is tested and fine (item 45), and the notification checks and wording decisions (N7)
+   are finished. These are no longer remaining. The only open item is the Remove ads purchase (P6), waiting for a Google Play account.
+
 ## Push notifications (7 Dec 2026) - server-only through Firebase (FCM) + Cloudflare Worker
 Decision (owner): the SERVER sends finished notifications; the app does NOT build custom notifications (battery savers on
 Tecno/Infinix/Oppo kill app code, but the system still shows FCM notifications). Look: title + body + optional picture
@@ -518,5 +510,4 @@ N7. Test on the owner's phone with a real match: follow a team that plays, switc
 - N5 done: lib/push_open.dart (tap on a notification opens MatchScreen; finds the match in yesterday/today/tomorrow fixtures).
 - N6 decided: keep the LOCAL kick-off reminders (reminders.dart); the server reminder is not subscribed, so no doubles.
   Announcements: Firebase console, Messaging, New campaign, topic "system".
-- Verified on device: test push (/test?topic=system) arrives instantly with the whistle status icon. Tap-to-open and real
-  match alerts still to be seen (N7). Foreground pushes are not shown (the in-app goal banner covers goals).
+- Verified on device: test push (/test?topic=system) arrives instantly with the whistle status icon. N7 (real match alerts, tap to open) is DONE, owner confirmed 9 Dec 2026. Foreground pushes are not shown (the in-app goal banner covers goals).
