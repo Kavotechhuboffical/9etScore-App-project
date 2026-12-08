@@ -87,11 +87,13 @@ Future<void> syncReminders({bool force = false}) async {
     await _plugin.cancelAll();
     const details = NotificationDetails(
       android: AndroidNotificationDetails(
-        'kickoff',
+        'kickoff_local_v2',
         'Kickoff reminders',
         channelDescription: 'A reminder before your teams play',
         importance: Importance.high,
         priority: Priority.high,
+        playSound: true,
+        sound: RawResourceAndroidNotificationSound('snd_reminder'),
       ),
     );
     for (final p in plans) {

@@ -13,10 +13,11 @@ const String espnCore =
     'https://sports.core.api.espn.com/v2/sports/soccer/leagues';
 const String espnV2 = 'https://site.api.espn.com/apis/v2/sports/soccer';
 
-/// Links used by Settings. Empty for now: the screens show a "coming soon"
-/// page until a real address is put here.
-const String privacyPolicyUrl = '';
-const String termsUrl = '';
+/// The 9etScore website (deployed by .github/workflows/deploy-website.yml).
+/// Settings opens its Privacy policy and Terms pages inside the app.
+const String siteBase = 'https://9etscore.pages.dev';
+const String privacyPolicyUrl = '$siteBase/privacy';
+const String termsUrl = '$siteBase/terms';
 const String feedbackEmail = '';
 const String playStoreUrl = '';
 

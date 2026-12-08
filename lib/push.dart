@@ -43,22 +43,27 @@ const _kTopics = 'push_topics';
 
 /// The channels the server names in its messages. Created here so the phone
 /// lists them under the app's notification settings.
-const _channels = <AndroidNotificationChannel>[
-  AndroidNotificationChannel('goals', 'Goals',
-      description: 'A goal in one of your teams\' matches',
-      importance: Importance.high),
-  AndroidNotificationChannel('match_events', 'Match updates',
-      description: 'Kick-off, half time and full time',
-      importance: Importance.high),
-  AndroidNotificationChannel('cards', 'Cards',
-      description: 'Yellow and red cards',
-      importance: Importance.defaultImportance),
-  AndroidNotificationChannel('lineups', 'Line-ups',
-      description: 'Team news before the match',
-      importance: Importance.defaultImportance),
-  AndroidNotificationChannel('reminders', 'Reminders',
-      description: 'A reminder before your teams play',
-      importance: Importance.high),
+AndroidNotificationChannel _ch(String id, String name, String desc, String snd,
+        [Importance imp = Importance.high]) =>
+    AndroidNotificationChannel(id, name,
+        description: desc,
+        importance: imp,
+        playSound: true,
+        sound: RawResourceAndroidNotificationSound(snd));
+
+/// Each channel has its own sound. A channel's sound is fixed once it is
+/// created, so the sound set is versioned (_v2).
+final _channels = <AndroidNotificationChannel>[
+  _ch('goals_v2', 'Goals', 'A goal in one of your teams\' matches', 'snd_goal'),
+  _ch('kickoff_v2', 'Kick-off', 'When a match starts', 'snd_kickoff'),
+  _ch('halftime_v2', 'Half time', 'When the first half ends', 'snd_halftime'),
+  _ch('fulltime_v2', 'Full time', 'When a match ends', 'snd_fulltime'),
+  _ch('yellow_v2', 'Yellow cards', 'Yellow cards', 'snd_yellow'),
+  _ch('red_v2', 'Red cards', 'Red cards', 'snd_red'),
+  _ch('lineups_v2', 'Line-ups', 'Team news before the match', 'snd_lineups'),
+  _ch('reminders_v2', 'Reminders', 'A reminder before your teams play',
+      'snd_reminder'),
+  _ch('general_v2', 'General', 'Other updates', 'snd_default'),
 ];
 
 /// Starts Firebase, registers the background handler and creates the
