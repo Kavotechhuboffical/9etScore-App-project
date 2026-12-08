@@ -142,3 +142,7 @@ footer.foot .copy{width:min(1180px,100% - 32px);margin:0 auto;padding:18px 0 32p
 .js .rv.in{opacity:1;transform:none}
 @media(prefers-reduced-motion:reduce){.js .rv{opacity:1;transform:none;transition:none}}
 @media(max-width:600px){section{padding:84px 0}.hero{padding:140px 0 84px}}
+
+/* Opened inside the app: plain page, no site menu or footer. */
+.inapp header.top,.inapp .overlay,.inapp .drawer,.inapp footer.foot{display:none}
+.inapp .doc{padding-top:20px}

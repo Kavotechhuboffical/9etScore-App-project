@@ -1,10 +1,21 @@
 (function () {
   var KEY = 'getscore_theme', root = document.documentElement;
-  function get() { try { return localStorage.getItem(KEY) || 'dark'; } catch (e) { return 'dark'; } }
+  // Opened inside the app (Settings > Privacy policy / Terms): app=1 hides the
+  // site menu and footer, theme=light|dark matches the app.
+  var q = new URLSearchParams(location.search), forced = q.get('theme');
+  var inApp = q.get('app') === '1';
+  if (inApp) root.classList.add('inapp');
+  function get() {
+    if (forced === 'dark' || forced === 'light') return forced;
+    try { return localStorage.getItem(KEY) || 'dark'; } catch (e) { return 'dark'; }
+  }
   function apply(t) { if (t === 'dark') root.setAttribute('data-theme', 'dark'); else root.removeAttribute('data-theme'); }
   apply(get());
   root.classList.add('js');
   document.addEventListener('DOMContentLoaded', function () {
+    if (inApp) document.querySelectorAll('a[href="/privacy"],a[href="/terms"]').forEach(function (a) {
+      a.setAttribute('href', a.getAttribute('href') + location.search);
+    });
     var tg = document.getElementById('theme-btn');
     if (tg) tg.addEventListener('click', function () {
       var n = get() === 'dark' ? 'light' : 'dark';
