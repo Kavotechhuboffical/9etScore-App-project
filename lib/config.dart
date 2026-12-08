@@ -18,7 +18,9 @@ const String espnV2 = 'https://site.api.espn.com/apis/v2/sports/soccer';
 const String siteBase = 'https://9etscore.pages.dev';
 const String privacyPolicyUrl = '$siteBase/privacy';
 const String termsUrl = '$siteBase/terms';
-const String feedbackEmail = '';
+/// The 9etScore notify Worker. The Send feedback box posts here.
+const String notifyBase =
+    'https://9etscore-notify.godstimesampsonsunju.workers.dev';
 const String playStoreUrl = '';
 
 /// Shown on the Settings screen. Keep in step with `version:` in pubspec.yaml.
