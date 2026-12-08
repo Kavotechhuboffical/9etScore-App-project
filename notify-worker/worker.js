@@ -23,14 +23,14 @@ const KEEP_MS = 36 * 60 * 60 * 1000; // forget a match 36 h after kick-off
 const MAX_SUMMARIES = 25; // match-detail lookups per pass (Cloudflare free plan allows 50 calls in total)
 
 const CHANNELS = {
-  goal: 'goals',
-  match_start: 'match_events',
-  match_end: 'match_events',
-  end_of_half: 'match_events',
-  red_card: 'cards',
-  yellow_card: 'cards',
-  lineups: 'lineups',
-  match_reminder: 'reminders',
+  goal: 'goals_v2',
+  match_start: 'kickoff_v2',
+  end_of_half: 'halftime_v2',
+  match_end: 'fulltime_v2',
+  red_card: 'red_v2',
+  yellow_card: 'yellow_v2',
+  lineups: 'lineups_v2',
+  match_reminder: 'reminders_v2',
 };
 
 // ---------- reading ESPN ----------
@@ -344,7 +344,7 @@ export function buildMessage(a) {
     android: {
       priority: 'HIGH',
       notification: {
-        channel_id: CHANNELS[a.type] || 'match_events',
+        channel_id: CHANNELS[a.type] || 'general_v2',
         ...(noTag || !a.matchId ? {} : { tag: `${a.matchId}_${a.type}` }),
       },
     },

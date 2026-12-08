@@ -100,7 +100,7 @@ assert.deepEqual(types(await tick(60)), []);
 
 // Message shape for FCM.
 const msg = buildMessage({ type: 'goal', title: 't', body: 'b', matchId: '9', league: 'esp.1', condition: 'c', image: 'https://x/i.png' }).message;
-assert.equal(msg.android.notification.channel_id, 'goals');
+assert.equal(msg.android.notification.channel_id, 'goals_v2');
 assert.equal(msg.notification.image, 'https://x/i.png');
 assert.equal(msg.data.matchId, '9');
 assert.equal(keyEventsOf({ keyEvents: [{ type: { text: 'Kickoff' } }] }).length, 0);
