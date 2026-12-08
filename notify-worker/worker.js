@@ -440,6 +440,27 @@ function json(body, status = 200) {
   });
 }
 
+// ---------- feedback from the app ----------
+
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' };
+
+export async function saveFeedback(env, request) {
+  let body;
+  try { body = await request.json(); } catch { return json({ ok: false }, 400); }
+  const msg = String(body.message || '').trim().slice(0, 2000);
+  const contact = String(body.contact || '').trim().slice(0, 200);
+  const ver = String(body.version || '').slice(0, 20);
+  if (msg.length < 3) return json({ ok: false, error: 'empty' }, 400);
+  const ip = request.headers.get('cf-connecting-ip') || 'unknown';
+  const now = Date.now();
+  const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM feedback WHERE ip = ? AND at > ?')
+    .bind(ip, now - 3600000).first();
+  if ((recent?.n || 0) >= 5) return json({ ok: false, error: 'slow down' }, 429);
+  await env.DB.prepare('INSERT INTO feedback (at, message, contact, ip, version) VALUES (?, ?, ?, ?, ?)')
+    .bind(now, msg, contact, ip, ver).run();
+  return json({ ok: true });
+}
+
 export default {
   async scheduled(_event, env, ctx) {
     ctx.waitUntil(run(env, realIO(env, false)).catch((e) => console.log('pass failed', String(e))));
@@ -448,9 +469,17 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/') return json({ ok: true, service: '9etscore-notify' });
+    if (url.pathname === '/feedback' && request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+    if (url.pathname === '/feedback' && request.method === 'POST') {
+      try { return await saveFeedback(env, request); } catch (e) { return json({ ok: false }, 500); }
+    }
     const authed = env.ADMIN_KEY && url.searchParams.get('key') === env.ADMIN_KEY;
     if (!authed) return json({ error: 'key missing or wrong' }, 401);
 
+    if (url.pathname === '/feedback') {
+      const { results } = await env.DB.prepare('SELECT id, at, message, contact, version FROM feedback ORDER BY id DESC LIMIT 50').all();
+      return json({ count: results.length, newestFirst: results.map((r) => ({ ...r, at: new Date(r.at).toISOString() })) });
+    }
     if (url.pathname === '/run') {
       const dry = url.searchParams.get('dry') !== '0';
       return json(await run(env, realIO(env, dry)));

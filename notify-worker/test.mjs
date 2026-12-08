@@ -1,6 +1,6 @@
 // Runs the alert logic against made-up ESPN data. `node notify-worker/test.mjs`
 import assert from 'node:assert/strict';
-import { run, buildMessage, keyEventsOf } from './worker.js';
+import { run, buildMessage, keyEventsOf, saveFeedback } from './worker.js';
 
 const T0 = Date.parse('2026-12-07T20:00:00Z'); // kick-off
 let clock = T0 - 20 * 60000;
@@ -104,5 +104,19 @@ assert.equal(msg.android.notification.channel_id, 'goals_v2');
 assert.equal(msg.notification.image, 'https://x/i.png');
 assert.equal(msg.data.matchId, '9');
 assert.equal(keyEventsOf({ keyEvents: [{ type: { text: 'Kickoff' } }] }).length, 0);
+
+// Feedback: saves, rejects empty, limits 5 per hour.
+{
+  const rows = [];
+  const db = { prepare: (sql) => ({ bind: (...a) => ({
+    first: async () => ({ n: rows.length }),
+    run: async () => { rows.push(a); },
+  }) }) };
+  const rq = (b) => new Request('https://x/feedback', { method: 'POST', body: JSON.stringify(b), headers: { 'cf-connecting-ip': '1.1.1.1' } });
+  assert.equal((await saveFeedback({ DB: db }, rq({ message: 'Nice app' }))).status, 200);
+  assert.equal((await saveFeedback({ DB: db }, rq({ message: ' ' }))).status, 400);
+  for (let i = 0; i < 4; i++) rows.push([]);
+  assert.equal((await saveFeedback({ DB: db }, rq({ message: 'again' }))).status, 429);
+}
 
 console.log('notify worker: all checks passed');
