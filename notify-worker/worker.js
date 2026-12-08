@@ -199,22 +199,21 @@ export async function run(env, io) {
       const mins = (m.kick - now) / 60000;
       if (!st.rem && mins <= 15 && mins > -10) {
         st.rem = 1;
-        const n = Math.max(1, Math.round(mins));
-        mk('match_reminder', `Starts in ${n} minute${n === 1 ? '' : 's'}`, `${H} vs ${A}`, m.home.logo);
+        mk('match_reminder', 'Match starting soon', `${H} vs ${A}`, m.home.logo);
       }
       if (!st.lu && mins <= 90 && Math.floor(now / 60000) % 2 === 0) {
         const s = await summary(m);
         const lu = s && lineupsOf(s);
         if (lu) {
           st.lu = 1;
-          const body = lu.home && lu.away ? `${H} (${lu.home}) · ${A} (${lu.away})` : league || 'See who starts';
-          mk('lineups', `Lineups are out: ${H} vs ${A}`, body, m.home.logo);
+          const body = lu.home && lu.away ? `${H} (${lu.home}) vs ${A} (${lu.away})` : `${H} vs ${A}`;
+          mk('lineups', 'Lineups are out', body, m.home.logo);
         }
       }
     }
 
     if (m.state === 'in' && prev === 'pre') {
-      mk('match_start', `Kick-off: ${H} vs ${A}`, league || 'The match has started', m.home.logo);
+      mk('match_start', 'Match started', `${H} vs ${A}`, m.home.logo);
     }
 
     const wasLive = prev === 'in';
@@ -267,10 +266,10 @@ export async function run(env, io) {
 
       if (m.state === 'in') {
         const ht = isHalftime(m);
-        if (ht && !st.ht) mk('end_of_half', `Half time: ${line}`, league, m.home.logo);
+        if (ht && !st.ht) mk('end_of_half', 'Half time', line, m.home.logo);
         st.ht = ht ? 1 : 0;
       } else {
-        mk('match_end', `Full time: ${line}`, league, m.home.logo);
+        mk('match_end', 'Full time', line, m.home.logo);
       }
     }
 

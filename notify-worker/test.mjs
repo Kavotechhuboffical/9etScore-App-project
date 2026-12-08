@@ -51,7 +51,10 @@ assert.deepEqual(types(await tick(-12)), []); // nothing twice
 
 // Kick-off.
 ev = event('in', 0, 0); sum = { keyEvents: [] };
-assert.deepEqual(types(await tick(1)), ['match_start']);
+a = await tick(1);
+assert.deepEqual(types(a), ['match_start']);
+assert.equal(a[0].title, 'Match started');
+assert.equal(a[0].body, 'Sevilla vs Málaga');
 
 // Goal with scorer and assist.
 ev = event('in', 1, 0); sum = { keyEvents: [goal("8'", '1', 'Rubén Vargas', 'Lucas Stassin')] };
@@ -87,7 +90,8 @@ assert.deepEqual(types(await tick(47)), []);
 ev = event('post', 2, 1);
 a = await tick(110);
 assert.deepEqual(types(a), ['match_end']);
-assert.equal(a[0].title, 'Full time: Sevilla 2-1 Málaga');
+assert.equal(a[0].title, 'Full time');
+assert.equal(a[0].body, 'Sevilla 2-1 Málaga');
 
 // First time seeing a live match: nothing old is announced.
 store = {};
