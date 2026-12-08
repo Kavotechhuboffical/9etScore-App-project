@@ -38,7 +38,7 @@ META = """<!-- getscore-push -->
             android:resource="@color/getscore_notify_color"/>
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="match_events"/>
+            android:value="general_v2"/>
     """
 
 
@@ -163,6 +163,16 @@ def write_resources():
         '    <color name="getscore_notify_color">#1BB3A6</color>\n</resources>\n'
     )
     print("res: small icon and colour written")
+    # Notification sounds: tool/push_sounds/snd_*.ogg -> res/raw (lowercase names).
+    snd = ROOT / "tool" / "push_sounds"
+    files = sorted(snd.glob("snd_*.ogg"))
+    if len(files) < 9:
+        fail("tool/push_sounds is missing sound files.")
+    raw = res / "raw"
+    raw.mkdir(parents=True, exist_ok=True)
+    for f in files:
+        (raw / f.name).write_bytes(f.read_bytes())
+    print(f"res/raw: {len(files)} notification sounds copied")
 
 
 if __name__ == "__main__":
