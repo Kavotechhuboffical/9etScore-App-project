@@ -156,9 +156,9 @@ class _AdFreePageState extends State<_AdFreePage> {
                                   fontSize: 17, fontWeight: FontWeight.w800)),
                         ],
                       )
-                    : Text('Watch video · $_minutes min ad-free',
-                        style: const TextStyle(
-                            fontSize: 17, fontWeight: FontWeight.w800)),
+                    : const Text('Watch ad',
+                        style:
+                            TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
               ),
             ),
           ],
@@ -304,7 +304,7 @@ class _AdFreePageState extends State<_AdFreePage> {
                                       ]),
                                       _card('How it works', [
                                         'Watch one short video to the end',
-                                        'Ads switch off for $_minutes minutes',
+                                        'Enjoy 9etScore with no ads',
                                         'Come back for more whenever you like',
                                       ]),
                                     ],
@@ -338,7 +338,7 @@ class _AdFreePageState extends State<_AdFreePage> {
                                   padding:
                                       const EdgeInsets.symmetric(horizontal: 28),
                                   child: Text(
-                                    'Free. Watch the video to the end to get your $_minutes minutes. No purchase needed.',
+                                    'By continuing, you confirm that you are at least 18 years old and agree to the Terms of Use and Privacy Policy. Watch the video to the end to start. Restrictions apply.',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
                                         fontSize: 13,
