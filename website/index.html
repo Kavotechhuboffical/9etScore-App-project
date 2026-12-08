@@ -1,1 +1,85 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>9etScore | Live football scores, tables, highlights and goal alerts on Android</title>
+<meta name="description" content="9etScore is an Android app with live football scores, fixtures, league tables, match details, highlights and goal alerts. No account needed.">
+<meta name="theme-color" content="#07142A">
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="site.js"></script>
+</head>
+<body>
+<header class="top"><div class="in">
+  <a class="brand" href="/" aria-label="9etScore home"><img src="logo.svg" alt="" width="32" height="32"><span>9etScore</span></a>
+  <nav class="dnav" aria-label="Main"><a href="/#features">Features</a><a href="/#how-it-works">How it works</a><a href="/#why-9etscore">Why 9etScore</a><a href="/#faq">FAQ</a><a href="/#contact">Contact</a></nav>
+  <div class="tools">
+    <button class="ibtn" id="theme-btn" type="button" aria-label="Switch dark and light mode"><svg class="i moon" aria-hidden="true"><use href="icons.svg#i-moon"/></svg><svg class="i sun" aria-hidden="true"><use href="icons.svg#i-sun"/></svg></button>
+    <button class="ibtn menu-btn" id="menu-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="drawer"><svg class="i" aria-hidden="true"><use href="icons.svg#i-menu"/></svg></button>
+  </div>
+</div></header>
+<div class="overlay" id="overlay"></div>
+<aside class="drawer" id="drawer" aria-label="Menu">
+  <div class="dh"><span>Menu</span><button class="ibtn" id="menu-close" type="button" aria-label="Close menu"><svg class="i" aria-hidden="true"><use href="icons.svg#i-close"/></svg></button></div>
+  <nav><a href="/#features"><svg class="i" aria-hidden="true"><use href="icons.svg#i-ball"/></svg>Features</a><a href="/#how-it-works"><svg class="i" aria-hidden="true"><use href="icons.svg#i-list"/></svg>How it works</a><a href="/#why-9etscore"><svg class="i" aria-hidden="true"><use href="icons.svg#i-shield"/></svg>Why 9etScore</a><a href="/#faq"><svg class="i" aria-hidden="true"><use href="icons.svg#i-chat"/></svg>FAQ</a><a href="/#contact"><svg class="i" aria-hidden="true"><use href="icons.svg#i-mail"/></svg>Contact</a><a href="/privacy"><svg class="i" aria-hidden="true"><use href="icons.svg#i-lock"/></svg>Privacy policy</a><a href="/terms"><svg class="i" aria-hidden="true"><use href="icons.svg#i-list"/></svg>Terms of use</a></nav>
+</aside>
 
+<main>
+  <section class="hero" id="top"><div class="wrap">
+    <h1 class="rv">Live football scores, tables and highlights <em>in one fast app.</em></h1>
+    <p class="lead rv" style="--d:.1s">9etScore is an Android app with live scores, fixtures, league tables, match details and goal alerts for competitions around the world. No account, no sign-up.</p>
+    <div class="cta rv" style="--d:.2s"><a class="btn btn-main" href="#features">See what 9etScore does</a></div>
+    <small class="rv" style="--d:.3s">Made for Android. Free to use.</small>
+  </div></section>
+
+  <section class="alt" id="features"><div class="wrap">
+    <div class="rv"><div class="eyebrow">What you can do</div><h2>Everything football, in one place</h2><p class="lead2">Open the app and see what is on. Follow your teams, check the tables and never miss a goal.</p></div>
+    <div class="cards"><div class="card rv"><div class="cl"><div class="ico"><svg class="i" aria-hidden="true"><use href="icons.svg#i-ball"/></svg></div><div class="tag">Scores</div><h3>Follow every match as it happens</h3><p>Live, finished and coming matches from competitions around the world, grouped by league and updated on their own while you watch.</p></div><div class="cr"><ul class="ticks"><li><svg class="i" aria-hidden="true"><use href="icons.svg#i-check"/></svg><span>Pick any day, 30 days back or ahead</span></li><li><svg class="i" aria-hidden="true"><use href="icons.svg#i-check"/></svg><span>Filter by All, Live, Full time or Half time</span></li><li><svg class="i" aria-hidden="true"><use href="icons.svg#i-check"/></svg><span>Search teams, matches and competitions</span></li></ul></div></div><div class="card rv"><div class="cl"><div class="ico"><svg class="i" aria-hidden="true"><use href="icons.svg#i-list"/></svg></div><div class="tag">Match pages</div><h3>Everything about a match</h3><p>Tap a match to see how it is going, who is playing and how the teams have been doing.</p></div><div class="cr"><ul class="ticks"><li><svg class="i" aria-hidden="true"><use href="icons.svg#i-check"/></svg><span>Summary with goals, cards and substitutions</span></li><li><svg class="i" aria-hidden="true"><use href="icons.svg#i-check"/></svg><span>Line-ups drawn on a pitch</span></li><li><svg class="i" aria-hidden="true"><use href="icons.svg#i-check"/></svg><span>Form, last meetings, table and stats</span></li></ul></div></div><div class="card rv"><div class="cl"><div class="ico"><svg class="i" aria-hidden="true"><use href="icons.svg#i-table"/></svg></div><div class="tag">Tables</div><h3>League tables that follow your picks</h3><p>See where every team stands, with colour zones for the places that matter.</p></div><div class="cr"><ul class="ticks"><li><svg class="i" aria-hidden="true"><use href="icons.svg#i-check"/></svg><span>Choose the competitions you care about</span></li><li><svg class="i" aria-hidden="true"><use href="icons.svg#i-check"/></svg><span>Tap a team to open its page</span></li><li><svg class="i" aria-hidden="true"><use href="icons.svg#i-check"/></svg><span>Long press a team to follow it</span></li></ul></div></div><div class="card rv"><div class="cl"><div class="ico"><svg class="i" aria-hidden="true"><use href="icons.svg#i-play"/></svg></div><div class="tag">Highlights</div><h3>Watch highlights without leaving the app</h3><p>Swipe through the latest highlight clips one by one and watch them inside 9etScore.</p></div><div class="cr"><ul class="ticks"><li><svg class="i" aria-hidden="true"><use href="icons.svg#i-check"/></svg><span>One clip at a time, swipe to the next</span></li><li><svg class="i" aria-hidden="true"><use href="icons.svg#i-check"/></svg><span>Filter by competition</span></li><li><svg class="i" aria-hidden="true"><use href="icons.svg#i-check"/></svg><span>Plays inside the app, nothing else opens</span></li></ul></div></div><div class="card rv"><div class="cl"><div class="ico"><svg class="i" aria-hidden="true"><use href="icons.svg#i-bell"/></svg></div><div class="tag">Alerts</div><h3>Goal alerts and reminders</h3><p>Follow your teams and get notified about the moments that matter. You decide which alerts you want.</p></div><div class="cr"><ul class="ticks"><li><svg class="i" aria-hidden="true"><use href="icons.svg#i-check"/></svg><span>Goals with the scorer and assist</span></li><li><svg class="i" aria-hidden="true"><use href="icons.svg#i-check"/></svg><span>Kick-off, half time and full time</span></li><li><svg class="i" aria-hidden="true"><use href="icons.svg#i-check"/></svg><span>Line-ups, cards and a reminder before kick-off</span></li></ul></div></div><div class="card rv"><div class="cl"><div class="ico"><svg class="i" aria-hidden="true"><use href="icons.svg#i-star"/></svg></div><div class="tag">Favorites</div><h3>Your teams, on top</h3><p>Tap the star to follow a team. Their matches are pinned at the top of Scores, and Favorites shows the next three days.</p></div><div class="cr"><ul class="ticks"><li><svg class="i" aria-hidden="true"><use href="icons.svg#i-check"/></svg><span>Matches of your teams pinned first</span></li><li><svg class="i" aria-hidden="true"><use href="icons.svg#i-check"/></svg><span>Next three days in one list</span></li><li><svg class="i" aria-hidden="true"><use href="icons.svg#i-check"/></svg><span>Open any team to see its form and results</span></li></ul></div></div></div>
+  </div></section>
+
+  <section id="how-it-works"><div class="wrap">
+    <div class="rv"><div class="eyebrow">How it works</div><h2>Start in three steps</h2><p class="lead2">No sign-up. Open the app and go.</p></div>
+    <ol class="steps">
+      <li class="rv"><b>1</b><h3>Pick your competitions</h3><p>Choose the leagues and cups you want to see. You can change them any time in Settings.</p></li>
+      <li class="rv"><b>2</b><h3>Follow your teams</h3><p>Tap the star on a team. Its matches are pinned at the top of Scores.</p></li>
+      <li class="rv"><b>3</b><h3>Get your alerts</h3><p>Allow notifications and choose what you want to hear about, from goals to line-ups.</p></li>
+    </ol>
+    <div class="note rv"><svg class="i" aria-hidden="true"><use href="icons.svg#i-shield"/></svg><div><p><strong>For information and fun.</strong></p><p>Scores come from public data feeds and can sometimes be late or change. Please do not use 9etScore as your only source for important decisions.</p></div></div>
+  </div></section>
+
+  <section class="alt" id="why-9etscore"><div class="wrap">
+    <div class="rv"><div class="eyebrow">Why people keep it</div><h2>Simple, quick and in your control</h2><p class="lead2">We built 9etScore so it stays out of your way and keeps the football front and centre.</p></div>
+    <div class="why"><div class="rv"><div class="ico"><svg class="i" aria-hidden="true"><use href="icons.svg#i-shield"/></svg></div><h3>No account, no sign-up</h3><p>Open the app and go. Your favorites, picks and settings stay on your phone.</p></div><div class="rv" style="--d:.1s"><div class="ico"><svg class="i" aria-hidden="true"><use href="icons.svg#i-bell"/></svg></div><h3>Alerts you control</h3><p>Switch each alert on or off in Settings, or turn them all off with one switch.</p></div><div class="rv"><div class="ico"><svg class="i" aria-hidden="true"><use href="icons.svg#i-clock"/></svg></div><h3>Fast on slow networks</h3><p>Saved scores show first while fresh ones load quietly, so you are never left staring at a blank screen.</p></div><div class="rv" style="--d:.1s"><div class="ico"><svg class="i" aria-hidden="true"><use href="icons.svg#i-moon"/></svg></div><h3>Light and dark</h3><p>9etScore follows your phone, or you can pick light or dark yourself.</p></div><div class="rv"><div class="ico"><svg class="i" aria-hidden="true"><use href="icons.svg#i-play"/></svg></div><h3>Fewer ads when you want</h3><p>Watch one short video and enjoy 9etScore with no ads for 30 minutes.</p></div><div class="rv" style="--d:.1s"><div class="ico"><svg class="i" aria-hidden="true"><use href="icons.svg#i-support"/></svg></div><h3>Easy to reach</h3><p>Something not working, or not sure how it works? Message us on WhatsApp or send an email and we will help.</p></div></div>
+    <div class="contactline rv"><a href="https://wa.me/2349035662790"><svg class="i" aria-hidden="true"><use href="icons.svg#i-chat"/></svg>+234 903 566 2790</a><a href="mailto:godstimesunju@gmail.com"><svg class="i" aria-hidden="true"><use href="icons.svg#i-mail"/></svg>godstimesunju@gmail.com</a></div>
+  </div></section>
+
+  <section id="faq"><div class="wrap">
+    <div class="rv"><div class="eyebrow">FAQ</div><h2>Questions people ask</h2></div>
+    <div class="faq rv"><details><summary>What is 9etScore?</summary><p>9etScore is an Android app with live football scores, fixtures, league tables, match details, highlights and goal alerts for competitions around the world.</p></details><details><summary>Do I need an account?</summary><p>No. There is nothing to sign up for. Open the app and start.</p></details><details><summary>Is it free?</summary><p>Yes. 9etScore is free with ads. You can watch one short video to enjoy the app with no ads for 30 minutes.</p></details><details><summary>Which competitions are covered?</summary><p>Many leagues and cups around the world. Pick the ones you care about in Settings under Choose competitions, and Scores and Tables will follow your picks.</p></details><details><summary>How do goal alerts work?</summary><p>Tap the star on a team to follow it, then open Settings and Notifications to choose which alerts you want, such as goals, kick-off, half time, full time, line-ups and cards. Android will ask you to allow notifications the first time.</p></details><details><summary>Why am I not getting alerts?</summary><p>Check that notifications are allowed for 9etScore in your phone settings and that the alert you want is switched on. Some phones stop apps in the background to save battery, so you can also set 9etScore to &ldquo;Don&rsquo;t optimize&rdquo; in the battery settings.</p></details><details><summary>Where do the scores come from?</summary><p>From public football data feeds. Scores and times can sometimes arrive a little late or change, so please do not rely on 9etScore as your only source.</p></details><details><summary>Where do highlights play?</summary><p>Inside the app. Tap a clip and it plays in 9etScore, and nothing else opens.</p></details><details><summary>What do you do with my data?</summary><p>Your favorites and settings stay on your phone. Ads are provided by Google AdMob and alerts are delivered with Google Firebase. Read the full <a href="/privacy">privacy policy</a>.</p></details></div>
+  </div></section>
+
+  <section class="final" id="contact"><div class="wrap">
+    <h2 class="rv">Need a hand with 9etScore?</h2>
+    <p class="rv" style="--d:.1s">Message us on WhatsApp or send an email. If something is not working, tell us what you see and we will help you sort it out.</p>
+    <div class="cta rv" style="--d:.2s"><a class="btn btn-main" href="https://wa.me/2349035662790?text=Hello%209etScore%2C%20I%20have%20a%20question"><svg class="i" aria-hidden="true"><use href="icons.svg#i-chat"/></svg>WhatsApp us</a><a class="btn btn-ghost" href="mailto:godstimesunju@gmail.com"><svg class="i" aria-hidden="true"><use href="icons.svg#i-mail"/></svg>Send an email</a></div>
+  </div></section>
+</main>
+<footer class="foot">
+  <div class="g">
+    <div>
+      <a class="brand" href="/" aria-label="9etScore home"><img src="logo.svg" alt="" width="32" height="32"><span>9etScore</span></a>
+      <p>Live scores, tables, highlights and goal alerts on your Android phone. No account needed.</p>
+    </div>
+    <div><h4>9etScore</h4><div class="col"><a href="/#features">Features</a><a href="/#how-it-works">How it works</a><a href="/#faq">FAQ</a><a href="/privacy">Privacy policy</a><a href="/terms">Terms of use</a></div></div>
+    <div><h4>Get in touch</h4><div class="col">
+      <a href="https://wa.me/2349035662790" rel="noopener noreferrer" target="_blank"><svg class="i" aria-hidden="true"><use href="icons.svg#i-chat"/></svg>+234 903 566 2790</a>
+      <a href="mailto:godstimesunju@gmail.com"><svg class="i" aria-hidden="true"><use href="icons.svg#i-mail"/></svg>godstimesunju@gmail.com</a>
+    </div></div>
+  </div>
+  <div class="copy"><span>&copy; 2026 9etScore. All rights reserved.</span><span>Made in Nigeria by Kavo Tech Hub</span></div>
+</footer>
+</body></html>
