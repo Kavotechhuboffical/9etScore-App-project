@@ -1,0 +1,33 @@
+name: Deploy website
+
+# Manual trigger only: Actions tab > "Deploy website" > Run workflow.
+# Publishes the website/ folder to Cloudflare Pages on the free default
+# address (https://9etscore.pages.dev, /privacy and /terms). No custom domain needed.
+# Uses the same repo secrets as the relay: CF_API_TOKEN and CF_ACCOUNT_ID.
+# The token needs the permission "Cloudflare Pages: Edit".
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Create Pages project if needed
+        uses: cloudflare/wrangler-action@v4
+        continue-on-error: true
+        with:
+          apiToken: ${{ secrets.CF_API_TOKEN }}
+          accountId: ${{ secrets.CF_ACCOUNT_ID }}
+          wranglerVersion: '4'
+          command: pages project create 9etscore --production-branch=main
+          quiet: true
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CF_API_TOKEN }}
+          accountId: ${{ secrets.CF_ACCOUNT_ID }}
+          wranglerVersion: '4'
+          command: pages deploy website --project-name=9etscore
