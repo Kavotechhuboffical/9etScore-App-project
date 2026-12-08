@@ -12,13 +12,12 @@ import 'competitions_screen.dart';
 import 'info_page.dart';
 import 'notifications_screen.dart';
 import 'theme_screen.dart';
+import 'web_page_screen.dart';
 
 /// Settings, opened from the top bar of Scores. Grouped rows: icon, title,
 /// short note and an arrow.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
-
-  static const _comingSoon = 'This page is coming soon.';
 
   @override
   Widget build(BuildContext context) {
@@ -114,18 +113,18 @@ class SettingsScreen extends StatelessWidget {
                           title: 'Privacy policy',
                           onTap: () => _push(
                               context,
-                              const InfoPage(
+                              const WebPageScreen(
                                   title: 'Privacy policy',
-                                  message: _comingSoon)),
+                                  url: privacyPolicyUrl)),
                         ),
                         _item(
                           icon: Icons.description_outlined,
                           title: 'Terms and conditions',
                           onTap: () => _push(
                               context,
-                              const InfoPage(
+                              const WebPageScreen(
                                   title: 'Terms and conditions',
-                                  message: _comingSoon)),
+                                  url: termsUrl)),
                         ),
                         _item(
                           icon: Icons.info_outline,
