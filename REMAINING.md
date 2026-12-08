@@ -3,6 +3,38 @@
 Hand this file to Claude in a new chat together with this zip and say
 "continue from REMAINING.md, one step at a time".
 
+## START HERE (updated 8 Dec 2026, hand-over to the owner's OTHER Claude account)
+Read this section first. The owner works ONLY from his phone, no laptop, everything must run on GitHub. He wants
+complete ready-to-use files (not diffs), minimal targeted changes, and plain simple explanations (like a primary school
+teacher) with exact tap-by-tap steps for anything outside the code. Deliver each step as ONE zip containing only the
+files that changed, at their repo paths, and tell him exactly which files to upload. ONE step per "next". Flutter is not
+installed in the Claude workspace, so nothing is compiled there: the owner's GitHub build is the first compile. When a
+build goes red he sends the red text.
+
+State of the project:
+- The app builds and runs on his phone (builds #44 to #47+ opened fine; the old "launch crash after ads" is gone).
+- PUSH NOTIFICATIONS are built and working (test push arrived instantly; see "Push progress" at the bottom).
+- Latest zip delivered (update_8dec.zip, items 43 to 46 below): the full-screen "No ads" page (button now "Watch ad"),
+  the 9etScore website (website/ + deploy-website.yml) and this file. The owner may or may not have uploaded it yet.
+
+Work order, ONE step per "next":
+1. Website (item 46): owner uploads website/ and .github/workflows/deploy-website.yml, then runs Actions, Deploy website.
+   If it fails, read the red text (usually the Cloudflare token needs the permission "Cloudflare Pages: Edit", or the
+   project name 9etscore is taken: change it in the workflow, two places). Then give him the two links
+   (https://9etscore.pages.dev/privacy and /terms) for the Play Console. Confirm the WhatsApp number and email on the
+   site (copied from Grabit) are the ones he wants.
+2. Ad page (item 45): he tests the new full-screen page (Settings, Remove ads) and sends a screenshot; adjust. The
+   "Terms of Use and Privacy Policy" words in its footer are plain text on purpose (rule 16: nothing may open the browser).
+   Later, once the site is live, an in-app WebView page could open them (same idea as lib/screens/highlight_player_screen.dart).
+3. N7: tell him what real match notifications looked like (goal, half time, full time, tap opens the match). Open
+   decisions: (a) he has NOT answered whether goals should change to the clearer form (title "GOAL! Sevilla 2-1 Malaga",
+   text "Gabriel Suazo 30' (assist Juan Iglesias)"); (b) crest picture: one crest (done) vs both crests joined like his
+   Apex Football sample (probably too heavy for the free Cloudflare plan, offered, not chosen). Wording lives in
+   notify-worker/worker.js; deploy with Actions, Deploy notify (manual).
+4. LATER, when he has a Google Play account: the one-time "Remove ads" purchase (P6). Needs the app registered in Play
+   Console and an in-app product; not testable before that. Until then the 30 minute rewarded ad is the ad-free route.
+5. Nothing else is open on the Premium list (theme screen with Light/Dark/Device cards and the rewarded ad already exist).
+
 ## Rules from the owner
 - Brand: Kavo Tech Hub. Package com.getscore.app (NOT cynofred). App name 9etScore (package com.getscore.app).
 - Same setup as Grabit: android/ is generated in GitHub Actions, only the 4 keystore
@@ -370,3 +402,121 @@ P7. Goal alerts as push notifications (needs a small server or feed; its own pro
 
 41. Team page banner (7 Dec 2026, owner request): small AdBanner as Scaffold.bottomNavigationBar in team_screen.dart, same
    setup as the match page. UNVERIFIED on device.
+
+42. Goal animations (7 Dec 2026, owner chose). lib/widgets/goal_score.dart (new) has FlipScore (plain number that flips like an
+   airport board, no card box) used by MatchTile on the Scores list, and PopScore (score grows and flashes gold, a gold GOAL tag
+   replaces the status line for ~3 s) used in both the full and the collapsed header of lib/screens/match_screen.dart. Both only
+   animate for live matches and respect the phone's "remove animations" setting. Shipped as goal_animations.zip (3 files:
+   goal_score.dart, match_tile.dart, match_screen.dart). Not compiled here; UNVERIFIED on device.
+
+43. Notification wording (8 Dec 2026, notify-worker/worker.js + test.mjs, deploy "Deploy notify"). Owner disliked "Starts in 15 minutes"
+   and showed an Apex Football sample. Server messages now: reminder "Match starting soon" / "A vs B"; lineups "Lineups are
+   out" / "A (4-3-3) vs B (4-2-3-1)"; kick-off "Match started" / "A vs B"; half time "Half time" / "A 1-0 B"; full time
+   "Full time" / "A 2-1 B". Goals unchanged: title "GOAL! 30'" (30' = minute 30), text "Scorer (assist X), A 2-1 B". Each
+   message carries ONE crest as the FCM image (home crest, or the scoring team's on goals). Deployed (Deploy notify #7 green).
+
+44. Notification small icon (8 Dec 2026): the first version (hand-drawn vector) looked like a paw. Now tool/push_icons/
+   ic_stat_notify_{mdpi..xxxhdpi}.png (white whistle on transparent, made from assets/icon/icon_mono.png) copied by
+   tool/setup_push.py into res/drawable-*/ic_stat_notify.png. Verified on device: the whistle shows in the status bar.
+
+45. Full-screen "No ads" page (8 Dec 2026, owner showed the YouTube Music "Here's another trial" screen; he does NOT want a
+   bottom sheet). lib/widgets/ad_free_page.dart (new): showAdFreePage(context) via showGeneralDialog (a dialog route, so
+   AdNavObserver does not count it as a screen). Navy to teal gradient with a gold glow, logo + name, gold round close button,
+   headline "Enjoy 9etScore, ad-free", two swipeable cards ("Pure scores, no breaks", "How it works") with ticks, dots, gold
+   pill button INSIDE each card, footer in the YouTube legal style. lib/ads/ad_offer.dart (auto offer after a full-screen ad,
+   closing without watching snoozes it a day) and lib/widgets/reward_dialog.dart (Settings "Remove ads" row and the
+   "Remove ads" link beside ADVERTISEMENT) both open it. Owner feedback applied: the banner/subtitle already says 30 minutes, so
+   the button is just "Watch ad" (it wrapped onto two lines before), no bullet repeats the 30 minutes, and the footer is
+   "By continuing, you confirm that you are at least 18 years old and agree to the Terms of Use and Privacy Policy. Watch
+   the video to the end to start. Restrictions apply." (plain text, not links). Not compiled here; the first version was
+   seen on the owner's phone and looked right except for those points.
+
+46. Website (8 Dec 2026, owner asked for exactly Grabit's style). website/ = Grabit's style.css, site.js (theme key
+   getscore_theme), icons.svg (+ bell, play, star, ball, table), logo.svg (the app icon embedded as a PNG), index.html
+   (hero, 6 feature cards, 3 steps, why, FAQ, contact), privacy.html, terms.html (both dated 8 December 2026, written for what
+   the app really does: no accounts, ESPN-style public feeds fetched through our Cloudflare relay, Firebase notifications
+   with topic subscriptions, ScoreBat/YouTube highlights, AdMob ads, share sheet, 18+). Contact details (WhatsApp +234 903 566
+   2790, godstimesunju@gmail.com) were copied from Grabit's site: confirm. .github/workflows/deploy-website.yml deploys the
+   folder to Cloudflare Pages project "9etscore" with the existing secrets CF_API_TOKEN and CF_ACCOUNT_ID (manual run).
+   Address after deploy: https://9etscore.pages.dev (/privacy, /terms). If the privacy policy changes (new SDKs, permissions),
+   update privacy.html and the date. Not deployed yet when this was written.
+
+## Push notifications (7 Dec 2026) - server-only through Firebase (FCM) + Cloudflare Worker
+Decision (owner): the SERVER sends finished notifications; the app does NOT build custom notifications (battery savers on
+Tecno/Infinix/Oppo kill app code, but the system still shows FCM notifications). Look: title + body + optional picture
+(team crest) on Android. D1, NOT KV (KV limits run out). Deploy with Wrangler from GitHub Actions, MANUAL only.
+
+### What exists (done)
+- notify-worker/ (worker.js, wrangler.toml, schema.sql, test.mjs, package.json, README.md) and
+  .github/workflows/deploy-notify.yml ("Deploy notify", manual: Actions, Deploy notify, Run workflow).
+- Worker name 9etscore-notify, address https://9etscore-notify.godstimesampsonsunju.workers.dev (same workers.dev name as the
+  relay; lib/config.dart relayBase uses godstimesampsonsunju). Cron every minute. D1 database "9etscore-notify", table matches
+  (one row per match: id, kick-off, JSON state; only changed rows are written).
+- GitHub secrets already added by the owner: FCM_SERVICE_ACCOUNT (Firebase service-account JSON text), NOTIFY_ADMIN_KEY,
+  plus CF_API_TOKEN and CF_ACCOUNT_ID (same as the relay). NEVER commit the service-account JSON.
+- Firebase project: name "9etScore Projects", project ID etscore-projects (Spark plan). It has NO apps yet.
+- The worker logic is tested (node notify-worker/test.mjs runs in the workflow): reminder 15 min before, lineups (about 90 min
+  before, when the feed has them), kick-off, goal with scorer + assist (own goal handled), plain goal when the scorer is not in
+  the feed yet, yellow/red card, half time, full time. A match first seen already live is never announced from the middle.
+- Endpoints (need ?key=NOTIFY_ADMIN_KEY): /run?key=K (dry run, shows what it would send, plus leaguesSeen), /run?key=K&dry=0
+  (real pass), /test?key=K&topic=test (sends one test push to topic "test").
+- Deploy runs #3 and #5 of "Deploy notify" were green, #4 red (the owner has not yet opened the /run page to confirm).
+
+### How targeting works (topics the APP must subscribe to)
+- t_<espnTeamId> for every followed team (same ids as lib/favorites.dart). A message goes to
+  (home team OR away team) AND the alert type.
+- a_<alert> for each alert switched on. Worker alert names: match_reminder, match_start, match_end, goal, lineups,
+  end_of_half, red_card, yellow_card.
+- WATCH OUT: the Notifications screen settings keys are match_start, match_end, goal, lineups, half_time, red_card, yellow_card.
+  Map half_time -> topic a_end_of_half. match_reminder has no setNotif key: it is settings.reminders (local reminders today).
+- Notification channel ids the worker uses: goals, match_events, cards, lineups, reminders (the app should create them).
+- data payload on every push: type, matchId, leagueCode (use it to open the match when tapped).
+- Message limits: FCM condition topics max 5 (we use 3). The worker watches ALL competitions unless a LEAGUES variable is set.
+- Cloudflare free plan: max 50 outside calls per pass (3 scoreboards + up to 25 match summaries + FCM sends), 10 ms CPU per
+  run might be tight; if the cron logs show "exceeded CPU" or "too many subrequests", the fix is Workers Paid or setting LEAGUES.
+
+### Remaining steps (do in order, one per "next")
+N1. Confirm the Worker works. Owner opens https://9etscore-notify.godstimesampsonsunju.workers.dev/run?key=HIS_KEY in the phone
+   browser. Expected: JSON with tracked, alerts, results and leaguesSeen. If 401: key wrong. If error 1101 or similar: read
+   Cloudflare, Workers, 9etscore-notify, Logs. Check Triggers shows the cron "* * * * *" and D1 shows the matches table.
+   If a CI step failed, ask which step and read the message (token permission names are in the error).
+N2. Firebase for the Android app. In Firebase console (project etscore-projects): Add app, Android, package com.getscore.app,
+   nickname 9etScore. Download google-services.json. Put its text in a GitHub secret GOOGLE_SERVICES_JSON (the app workflow
+   writes it to android/app/google-services.json, android/ is generated in CI by tool/setup_android.py, so add a small
+   tool/setup_push.py step like setup_notifications.py: add the com.google.gms.google-services Gradle plugin, copy the file,
+   add POST_NOTIFICATIONS permission and the default channel + small icon meta-data in AndroidManifest.xml).
+   Release builds need the app's SHA fingerprints only for sign-in products, not for FCM, so none needed.
+N3. Flutter code: pubspec add firebase_core and firebase_messaging (match versions to the Flutter in CI). lib/push.dart:
+   init Firebase, ask POST_NOTIFICATIONS permission (reuse the pattern in lib/reminders.dart), create the 5 channels with
+   flutter_local_notifications (already a dependency), subscribe/unsubscribe topics, top-level background handler.
+   Keep it behind a build flag so the ads_off / crash investigation builds can switch it off.
+N4. Topic sync. Subscribe to t_<id> when a team is followed and unsubscribe on unfollow (lib/favorites.dart changes),
+   and to a_<alert> when a toggle in lib/screens/notifications_screen.dart is on AND the master "match_alerts" is on (master off =
+   unsubscribe all a_*). Re-sync everything on app start (cheap) so topics never drift. For a quick end to end test add a hidden
+   or debug subscription to topic "test".
+N5. Tap handling: FirebaseMessaging.getInitialMessage and onMessageOpenedApp read data.matchId and open the match page.
+   MatchScreen needs a MatchItem: build one from the summary (api.summary(matchId, leagueCode)) or the scoreboard; show the usual
+   loading state meanwhile. Foreground pushes: Android does not show them by default; either show them with
+   flutter_local_notifications from onMessage, or rely on the existing in-app goal banner (lib/goal_watch.dart).
+N6. Decide what to do with the existing LOCAL match reminders (lib/reminders.dart, lib/reminder_plan.dart, settings.reminders):
+   either keep them as they are and do not subscribe to a_match_reminder (no double alerts), or move reminders to the server.
+   "System notifications" (settings key system) should map to a topic "system"; announcements are sent by hand from the Firebase
+   console (Messaging, new campaign, topic "system"); the worker never sends them.
+N7. Test on the owner's phone with a real match: follow a team that plays, switch Goal on, wait. Then adjust wording or add
+   images. Possible later extras: pitch picture for lineups (needs an app-built notification, not server-only), per competition
+   topics for "My picks" users, scorer photos.
+
+### Push progress (8 Dec 2026)
+- N1 done (Worker alive). N2 done: tool/setup_push.py (+ tool/push_icons/ whistle PNGs) and a workflow step "Set up push
+  notifications" that writes android/app/google-services.json from the GOOGLE_SERVICES_JSON secret, adds the Google
+  services Gradle plugin, POST_NOTIFICATIONS, default icon/colour/channel.
+- N3 done: pubspec firebase_core ^4.0.0 + firebase_messaging ^16.0.0; lib/push.dart (initPush, 5 channels,
+  requestPushPermission, syncPushTopics, background handler; kPushOn flag, build with --dart-define=PUSH=false to switch off).
+- N4 done: lib/push_sync.dart (computeTopics, startPushSync, pushResync, toggleTestTopic = long press on the Notifications
+  title, no visible feedback; many phones have touch vibration off, so test with /test?key=K&topic=system instead).
+  Topics: t_<teamId>, a_<alert> (half_time -> a_end_of_half), system. NOT a_match_reminder.
+- N5 done: lib/push_open.dart (tap on a notification opens MatchScreen; finds the match in yesterday/today/tomorrow fixtures).
+- N6 decided: keep the LOCAL kick-off reminders (reminders.dart); the server reminder is not subscribed, so no doubles.
+  Announcements: Firebase console, Messaging, New campaign, topic "system".
+- Verified on device: test push (/test?topic=system) arrives instantly with the whistle status icon. Tap-to-open and real
+  match alerts still to be seen (N7). Foreground pushes are not shown (the in-app goal banner covers goals).
