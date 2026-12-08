@@ -7,6 +7,7 @@ import '../ads/ads_config.dart';
 import '../config.dart';
 import '../services.dart';
 import '../theme.dart';
+import '../widgets/feedback_dialog.dart';
 import '../widgets/reward_dialog.dart';
 import 'competitions_screen.dart';
 import 'info_page.dart';
@@ -163,8 +164,7 @@ class SettingsScreen extends StatelessWidget {
 
 
   static void _feedback(BuildContext context) {
-    // Placeholder until a feedback address is set in config.dart.
-    _say(context, 'Feedback is coming soon.');
+    showFeedbackDialog(context);
   }
 
   static void _rate(BuildContext context) {
