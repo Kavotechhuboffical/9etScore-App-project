@@ -266,7 +266,7 @@ class _TipsScreenState extends State<TipsScreen> {
               Icon(Icons.warning_amber_rounded, size: 18, color: _amber),
               const SizedBox(width: 10),
               Expanded(
-                child: Text('Bold tips pay more but lose more often.',
+                child: Text('Bold tips are riskier and lose more often.',
                     style: TextStyle(fontSize: 13, color: C.ink)),
               ),
             ],
