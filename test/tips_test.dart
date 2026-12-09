@@ -178,4 +178,40 @@ void main() {
     expect(bold.streak, 0);
     expect(tipStats(const <TipItem>[], 'safe').percent, isNull);
   });
+
+  test('tip of the day: strongest Safe tip, only when there is a choice', () {
+    TipItem t(String id, String tier, String strength, int passed, int day,
+        {String dayText = '2026-12-09'}) {
+      return TipItem.fromJson({
+        'id': id,
+        'kick': DateTime(2026, 12, day, 15).millisecondsSinceEpoch,
+        'day': dayText,
+        'home': {'id': '1', 'name': 'A'},
+        'away': {'id': '2', 'name': 'B'},
+        'market': 'over15',
+        'tier': tier,
+        'label': 'Over 1.5 goals',
+        'strength': strength,
+        'passed': passed,
+        'total': 3,
+        'status': 'pending',
+      });
+    }
+
+    final tips = [
+      t('1', 'safe', 'good', 2, 9),
+      t('2', 'safe', 'strong', 3, 9),
+      t('3', 'bold', 'strong', 3, 9),
+      t('4', 'safe', 'strong', 3, 8, dayText: '2026-12-08'),
+    ];
+    expect(tipOfDay(tips, '2026-12-09')!.id, '2');
+    // one Safe tip only: no choice, no gold ring
+    expect(tipOfDay([tips[0], tips[2]], '2026-12-09'), isNull);
+    expect(tipOfDay(const <TipItem>[], '2026-12-09'), isNull);
+  });
+
+  test('day text is yyyy-mm-dd', () {
+    expect(tipDayText(DateTime(2026, 12, 9)), '2026-12-09');
+    expect(tipDayText(DateTime(2026, 1, 31)), '2026-01-31');
+  });
 }

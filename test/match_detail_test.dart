@@ -119,4 +119,47 @@ void main() {
     expect(detail.awayWins, 1);
     expect(detail.meetings.last.homeName, 'Away FC');
   });
+
+  test('reads last meetings from seasonseries when there is no headToHeadGames', () {
+    Map<String, dynamic> game(String id, String date, String homeId, int hg,
+            String awayId, int ag) =>
+        {
+          'id': id,
+          'date': date,
+          'competitors': [
+            {
+              'homeAway': 'home',
+              'team': {'id': homeId},
+              'score': {'value': hg.toDouble(), 'displayValue': '$hg'},
+            },
+            {
+              'homeAway': 'away',
+              'team': {'id': awayId},
+              'score': '$ag',
+            },
+          ],
+        };
+    final detail = MatchDetail.fromEspn({
+      'seasonseries': [
+        {
+          'type': 'head-to-head',
+          'events': [
+            game('1', '2026-03-01T20:00Z', '10', 2, '20', 1), // home side won
+            game('2', '2026-09-01T20:00Z', '20', 3, '10', 3), // draw
+            game('3', '2026-11-01T20:00Z', '20', 2, '10', 0), // away side won
+            game('4', '2026-11-05T20:00Z', '77', 1, '88', 0), // other teams: skipped
+          ],
+        },
+      ],
+    }, match);
+    expect(detail.meetings.length, 3);
+    expect(detail.meetings.first.scoreText, '2 - 0'); // newest first
+    expect(detail.meetings.first.homeName, 'Away FC');
+    expect(detail.meetings.first.outcome, -1);
+    expect(detail.meetings.last.outcome, 1);
+    expect(detail.meetings.last.scoreText, '2 - 1');
+    expect(detail.homeWins, 1);
+    expect(detail.draws, 1);
+    expect(detail.awayWins, 1);
+  });
 }
