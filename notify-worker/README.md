@@ -49,7 +49,9 @@ written.
   runs simple checks, and keeps at most 3 Safe tips (Over 1.5, Under 3.5, Double chance) and 2 Bold tips
   (Over 2.5, Both teams to score). It publishes once a day, when every match is read or 45 minutes after the first pass.
 - A tip is locked when saved. When the match ends it is marked won, lost or void (postponed). Nobody edits it.
-- When the day's tips are saved, one push per tip goes to people who follow either team AND have `a_tips` on: "New tip: Napoli v Torino", body "Both teams to score. Tap to see why." It is sent once, never repeated.
+- When the day's tips are saved, first one morning push goes to EVERYONE who has `a_tips` on: "Today's tips are ready", body "3 Safe tips and 2 Bold tips. Tap to see them." Then one push per tip goes to people who follow either team AND have `a_tips` on: "New tip: Napoli v Torino", body "Both teams to score. Tap to see why." Each is sent once, never repeated.
+- When a tip is settled, one result push goes to the same followers: "Won: Over 1.5 goals" with body "Napoli 3-1 Torino. Full time." or "Lost: ..." (the body then adds that every result stays in the track record). A match that was called off sends "Tip void: ...". A tip voided only because it stayed open for 48 hours sends nothing. The result push has its own tag, so it does not replace the "New tip" notification. It is sent by the pass that really changed the row, so nobody gets it twice. The result comes up to 5 minutes after full time (the Tips timer).
+- `/tips` now also gives `locked` for every tip: the time it was saved, always before kick-off. The app shows it as "Locked before kick-off" with the time.
 - No odds are used or shown.
 - `/tips` (public) gives the app today's and recent tips plus the 30 day record.
 - `/tips/run?key=KEY&dry=1` shows what would be saved, nothing is written. `dry=0` runs a real pass.

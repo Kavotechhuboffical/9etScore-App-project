@@ -1,6 +1,6 @@
 // Checks the Tips engine against made-up ESPN data. `node notify-worker/tips.test.mjs`
 import assert from 'node:assert/strict';
-import { resetEmptyDay, analyse, explain, chooseDaily, settleResult, formGames, meetingsOf, tipsTick, tipsJson, tipAlert, CAP } from './tips.js';
+import { resetEmptyDay, analyse, explain, chooseDaily, settleResult, formGames, meetingsOf, tipsTick, tipsJson, tipAlert, tipResultAlert, tipsReadyAlert, CAP } from './tips.js';
 import { buildMessage } from './worker.js';
 
 // ---- fake ESPN pieces ----
@@ -118,7 +118,7 @@ assert.equal(settleResult('dc_away', 2, 1), 'lost');
 {
   const db = { scan: {}, days: {}, tips: {} };
   const store = {
-    openTips: async () => Object.values(db.tips).filter((t) => t.status === 'pending').map((t) => ({ id: t.id, kick: t.kick, market: t.market })),
+    openTips: async () => Object.values(db.tips).filter((t) => t.status === 'pending').map((t) => ({ ...t })),
     getDay: async (d) => db.days[d] || null,
     startDay: async (d, now) => { db.days[d] = db.days[d] || { published: false, started: now }; },
     markPublished: async (d) => { db.days[d].published = true; },
@@ -126,7 +126,7 @@ assert.equal(settleResult('dc_away', 2, 1), 'lost');
     saveScan: async (rows) => { for (const r of rows) db.scan[r.match_id] ||= r; },
     candidates: async (d) => Object.values(db.scan).filter((r) => r.day === d && r.data),
     insertTips: async (tips) => { for (const t of tips) db.tips[t.id] ||= { ...t, status: 'pending', hg: null, ag: null }; },
-    settle: async (id, status, hg, ag) => { Object.assign(db.tips[id], { status, hg, ag }); },
+    settle: async (id, status, hg, ag) => { if (db.tips[id].status !== 'pending') return false; Object.assign(db.tips[id], { status, hg, ag, created: 1796800000000 }); return true; },
     cleanup: async () => {},
     recent: async () => Object.values(db.tips).sort((a, b) => b.kick - a.kick),
   };
@@ -154,14 +154,19 @@ assert.equal(settleResult('dc_away', 2, 1), 'lost');
   assert.equal(r.scanned, 10);
   assert.ok(r.published.length >= 1 && r.published.length <= 5);
   const firstIds = r.published.map((t) => t.id).sort();
-  // one push per tip, to followers of either team who switched Tips alert on
-  assert.equal(sent.length, r.published.length);
+  // first the morning push to everyone with Tips alert on, then one push per tip to followers of either team
+  assert.equal(sent.length, r.published.length + 1);
   assert.equal(r.sent.length, r.published.length);
-  assert.equal(sent[0].type, 'tips');
-  assert.equal(sent[0].condition, "('t_1' in topics || 't_2' in topics) && 'a_tips' in topics");
-  assert.match(sent[0].title, /^New tip: Sevilla v Malaga$/);
-  assert.match(sent[0].body, /Tap to see why\.$/);
-  assert.equal(buildMessage(sent[0]).message.android.notification.channel_id, 'tips_v2');
+  assert.equal(sent[0].title, "Today's tips are ready");
+  assert.equal(sent[0].topic, 'a_tips');
+  assert.match(sent[0].body, /^3 Safe tips\. Tap to see them\.$/);
+  assert.equal(buildMessage(sent[0]).message.topic, 'a_tips');
+  assert.equal(buildMessage(sent[0]).message.data.matchId, '');
+  assert.equal(sent[1].type, 'tips');
+  assert.equal(sent[1].condition, "('t_1' in topics || 't_2' in topics) && 'a_tips' in topics");
+  assert.match(sent[1].title, /^New tip: Sevilla v Malaga$/);
+  assert.match(sent[1].body, /Tap to see why\.$/);
+  assert.equal(buildMessage(sent[1]).message.android.notification.channel_id, 'tips_v2');
   // the day is published once; later passes change nothing and fetch nothing
   now += 5 * 60000;
   let calls = 0;
@@ -169,7 +174,7 @@ assert.equal(settleResult('dc_away', 2, 1), 'lost');
   r = await tipsTick(io);
   assert.equal(r.published.length, 0);
   assert.equal(r.scanned, 0);
-  assert.equal(sent.length, firstIds.length);
+  assert.equal(sent.length, firstIds.length + 1); // the morning push is NOT sent again
   // matches finish: the tip is settled from the final score
   now = Date.parse('2026-12-09T19:00:00Z');
   const done = evs.map((m) => ({ ...m, state: 'post', typeName: 'STATUS_FULL_TIME', home: { ...m.home, score: 1 }, away: { ...m.away, score: 0 } }));
@@ -177,14 +182,38 @@ assert.equal(settleResult('dc_away', 2, 1), 'lost');
   r = await tipsTick(io);
   assert.equal(r.settled.length, firstIds.length);
   assert.ok(r.settled.every((s) => s.status === 'lost' || s.status === 'won'));
+  // one result push per settled tip, with a different tag from the new-tip push
+  const before = firstIds.length + 1;
+  assert.equal(sent.length, before + firstIds.length);
+  assert.equal(r.resultSent.length, firstIds.length);
+  const res = sent[before];
+  assert.equal(res.type, 'tips');
+  assert.match(res.title, /^(Won|Lost): Over 1\.5 goals$/);
+  assert.match(res.body, /^Sevilla 1-0 Malaga\. Full time\./);
+  assert.equal(res.condition, "('t_1' in topics || 't_2' in topics) && 'a_tips' in topics");
+  assert.equal(buildMessage(res).message.android.notification.channel_id, 'tips_v2');
+  assert.equal(buildMessage(res).message.android.notification.tag, `${res.matchId}_result`);
+  assert.notEqual(buildMessage(res).message.android.notification.tag, buildMessage(sent[1]).message.android.notification.tag);
   // locked: a settled tip is never changed again and nothing is left to do
   const again = await tipsTick(io);
   assert.equal(again.settled.length, 0);
+  assert.equal(sent.length, before + firstIds.length); // no second result push
   // postponed matches are void
   db.tips[firstIds[0]].status = 'pending';
   io.scoreboards = async () => ({ matches: done.map((m) => ({ ...m, typeName: 'STATUS_POSTPONED' })), leagueNames: {} });
+  const beforeVoid = sent.length;
   r = await tipsTick(io);
   assert.equal(r.settled[0].status, 'void');
+  assert.match(sent[beforeVoid].title, /^Tip void: Sevilla v Malaga$/);
+  // a tip that is simply too old is voided quietly, no push
+  db.tips[firstIds[1]].status = 'pending';
+  const quiet = sent.length;
+  now = Date.parse('2026-12-12T19:00:00Z');
+  io.scoreboards = async () => ({ matches: [], leagueNames: {} });
+  r = await tipsTick(io);
+  assert.equal(r.settled.find((x) => x.id === firstIds[1]).status, 'void');
+  assert.equal(sent.length, quiet);
+  now = Date.parse('2026-12-09T19:00:00Z');
 
   // the public JSON
   const j = await tipsJson(store, now);
@@ -192,6 +221,23 @@ assert.equal(settleResult('dc_away', 2, 1), 'lost');
   assert.equal(j.tips.length, firstIds.length);
   assert.ok(j.tips[0].reasons);
   assert.equal(j.tips[0].home.name, 'Sevilla');
+  assert.equal(j.tips[0].locked, 1796800000000); // the lock time is public
+}
+
+// ---- the push texts ----
+{
+  const t = { id: '9', league: 'esp.1', label: 'Over 1.5 goals', home_id: '1', home_name: 'Sevilla', away_id: '2', away_name: 'Malaga', home_logo: 'https://x/s.png' };
+  const won = tipResultAlert(t, 'won', 3, 1);
+  assert.equal(won.title, 'Won: Over 1.5 goals');
+  assert.equal(won.body, 'Sevilla 3-1 Malaga. Full time.');
+  assert.equal(tipResultAlert(t, 'lost', 0, 1).title, 'Lost: Over 1.5 goals');
+  assert.match(tipResultAlert(t, 'lost', 0, 1).body, /Every result stays in the track record/);
+  assert.match(tipResultAlert(t, 'void', null, null).title, /^Tip void: Sevilla v Malaga$/);
+  const one = tipsReadyAlert([{ tier: 'bold' }], '2026-12-09');
+  assert.equal(one.body, '1 Bold tip. Tap to see them.');
+  assert.equal(tipsReadyAlert([{ tier: 'safe' }, { tier: 'bold' }, { tier: 'bold' }], 'd').body, '1 Safe tip and 2 Bold tips. Tap to see them.');
+  // push texts are plain: no dashes and no emoji
+  for (const a of [won, one]) assert.ok(!/[\u2013\u2014]/.test(a.title + a.body) && !/\p{Extended_Pictographic}/u.test(a.title + a.body));
 }
 
 // ---- late first pass: publishes after 45 minutes even if matches are still unscanned ----

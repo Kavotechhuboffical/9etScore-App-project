@@ -13,7 +13,7 @@
 //   /                          health check
 //   /run?key=KEY&dry=1         one pass, shows what WOULD be sent (nothing sent or saved)
 //   /test?key=KEY&topic=test   sends one test notification to a topic
-//   /tips                      today's and recent Tips with their record (public, read by the app)
+//   /tips                      today's and recent Tips with their record and lock times (public, read by the app)
 //   /tips/run?key=KEY&dry=1    one Tips pass, shows what WOULD be saved (dry=0 runs it for real)
 //   /tips/reset?key=KEY        starts today's tips again (only if today has no tips yet)
 //   /tips/run?key=KEY&dry=1&debug=1   the same, and explains why the first matches did or did not pass
@@ -353,7 +353,7 @@ export function buildMessage(a) {
       priority: 'HIGH',
       notification: {
         channel_id: CHANNELS[a.type] || 'general_v2',
-        ...(noTag || !a.matchId ? {} : { tag: `${a.matchId}_${a.type}` }),
+        ...(a.tag ? { tag: String(a.tag) } : noTag || !a.matchId ? {} : { tag: `${a.matchId}_${a.type}` }),
       },
     },
   };

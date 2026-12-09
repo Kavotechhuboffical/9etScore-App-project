@@ -308,12 +308,63 @@ export function tipAlert(t) {
   };
 }
 
+// The push when a tip is settled: Won, Lost, or (when the match was called off) Void.
+// Same audience as the new-tip push: followers of either team who have Tips alert on.
+// A different tag, so it never replaces the earlier "New tip" notification.
+export function tipResultAlert(t, status, hg, ag) {
+  const teams = [t.home_id, t.away_id].filter(Boolean).map((id) => `'t_${id}' in topics`);
+  const names = `${t.home_name} v ${t.away_name}`;
+  const line = `${t.home_name} ${hg}-${ag} ${t.away_name}`;
+  const label = t.label || 'Tip';
+  let title;
+  let body;
+  if (status === 'won') {
+    title = `Won: ${label}`;
+    body = `${line}. Full time.`;
+  } else if (status === 'lost') {
+    title = `Lost: ${label}`;
+    body = `${line}. Full time. Every result stays in the track record.`;
+  } else {
+    title = `Tip void: ${names}`;
+    body = 'The match did not finish, so this tip does not count.';
+  }
+  return {
+    type: 'tips',
+    matchId: t.id,
+    league: t.league || '',
+    tag: `${t.id}_result`,
+    title,
+    body,
+    image: t.home_logo || null,
+    condition: `(${teams.join(' || ')}) && 'a_tips' in topics`,
+  };
+}
+
+// The morning push, sent once when the day's tips are published: goes to everyone who has Tips alert on.
+export function tipsReadyAlert(tips, day) {
+  const count = (tier) => tips.filter((t) => t.tier === tier).length;
+  const part = (n, name) => `${n} ${name} ${n === 1 ? 'tip' : 'tips'}`;
+  const parts = [];
+  if (count('safe')) parts.push(part(count('safe'), 'Safe'));
+  if (count('bold')) parts.push(part(count('bold'), 'Bold'));
+  return {
+    type: 'tips',
+    matchId: '',
+    league: '',
+    tag: `ready_${day}`,
+    title: "Today's tips are ready",
+    body: `${parts.join(' and ')}. Tap to see them.`,
+    image: null,
+    topic: 'a_tips',
+  };
+}
+
 // io: { dry, now(), scoreboards(now) -> { matches, leagueNames }, summary(m), store, send?(alert) }
 export async function tipsTick(io) {
   const now = io.now();
   const start = windowStart(now);
   const day = dayKey(start);
-  const out = { day, settled: [], scanned: 0, published: [], sent: [], preview: [] };
+  const out = { day, settled: [], resultSent: [], scanned: 0, published: [], sent: [], preview: [] };
   if (io.debug) out.debug = [];
 
   const open = await io.store.openTips();
@@ -325,13 +376,15 @@ export async function tipsTick(io) {
   const { matches, leagueNames } = await io.scoreboards(now);
   const byId = new Map(matches.map((m) => [m.id, m]));
 
-  // 1. Settle finished tips.
+  // 1. Settle finished tips, then tell the followers how it ended.
   for (const t of open) {
     const m = byId.get(t.id);
     let status = null;
     let hg = null;
     let ag = null;
+    let tell = false; // a match that really finished (or was called off) gets a push; the 48 hour clean-up does not
     if (m && m.state === 'post') {
+      tell = true;
       if (VOID_NAMES.test(m.typeName)) status = 'void';
       else {
         hg = m.home.score;
@@ -343,7 +396,16 @@ export async function tipsTick(io) {
     }
     if (!status) continue;
     out.settled.push({ id: t.id, status, hg, ag });
-    if (!io.dry) await io.store.settle(t.id, status, hg, ag, now);
+    if (io.dry) continue;
+    // Only the pass that really changed the row sends the push, so nobody gets it twice.
+    const changed = await io.store.settle(t.id, status, hg, ag, now);
+    if (changed === false || !tell || !io.send) continue;
+    const alert = tipResultAlert(t, status, hg, ag);
+    try {
+      out.resultSent.push({ id: t.id, title: alert.title, ...(await io.send(alert)) });
+    } catch (err) {
+      out.resultSent.push({ id: t.id, ok: false, error: String(err) });
+    }
   }
 
   // 2. Scan the day's matches and publish once.
@@ -418,8 +480,15 @@ export async function tipsTick(io) {
       await io.store.markPublished(day, now);
       await io.store.cleanup(now - 3 * DAY_MS);
       out.published = tips;
-      // Tell the followers. Sent once, right after the tips are saved and locked.
+      // Tell people. Sent once, right after the tips are saved and locked.
       if (io.send) {
+        if (tips.length) {
+          try {
+            out.ready = await io.send(tipsReadyAlert(tips, day));
+          } catch (err) {
+            out.ready = { ok: false, error: String(err) };
+          }
+        }
         for (const t of tips) {
           try {
             out.sent.push(await io.send(tipAlert(t)));
@@ -451,7 +520,7 @@ export function d1Store(db) {
   };
   return {
     async openTips() {
-      const { results } = await db.prepare("SELECT id, kick, market FROM tips WHERE status = 'pending'").all();
+      const { results } = await db.prepare("SELECT id, kick, market, label, league, home_id, home_name, home_logo, away_id, away_name FROM tips WHERE status = 'pending'").all();
       return results || [];
     },
     async getDay(day) {
@@ -486,8 +555,9 @@ export function d1Store(db) {
           t.market, t.tier, t.label, t.strength, t.passed, t.total, t.reasons, t.goals, t.created)));
     },
     async settle(id, status, hg, ag, now) {
-      await db.prepare("UPDATE tips SET status = ?2, hg = ?3, ag = ?4, settled = ?5 WHERE id = ?1 AND status = 'pending'")
+      const r = await db.prepare("UPDATE tips SET status = ?2, hg = ?3, ag = ?4, settled = ?5 WHERE id = ?1 AND status = 'pending'")
         .bind(id, status, hg, ag, now).run();
+      return !(r && r.meta && r.meta.changes === 0);
     },
     async cleanup(before) {
       await db.prepare('DELETE FROM tip_scan WHERE kick < ?1').bind(before).run();
@@ -515,6 +585,7 @@ export async function tipsJson(store, now) {
     return {
       id: r.id,
       kick: r.kick,
+      locked: r.created, // when the tip was saved: always before kick-off, and never changed
       day: r.day,
       league: r.league,
       leagueName: r.league_name,
