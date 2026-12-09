@@ -623,6 +623,33 @@ made from real numbers only (last 5 results and last meetings), never "sure" or 
 - Off switch: notify-worker/worker.js tipsEnabled(), table tips_switch (schema.sql), /tips/switch?key=KEY&on=0 or 1. The app already hides the tab when /tips says enabled:false.
 - Still open for the owner: read Google Play's "Real money gambling" policy (or ask Play support) before publishing. Note AdMob may limit ads near gambling content; the Tip analysis page has a banner ad. If unsure, remove that banner first.
 
+### Tips: share, tip of the day, match analysis (9 Dec 2026, written, not compiled)
+- Share a tip: share icon at the top right of the Tip analysis page. lib/widgets/tip_share_card.dart (teams, tip, Safe or Bold, Strong or Good,
+  lock time or the result with the final score, "not a promise, 18+"). No odds, no money. Settled tips are shared honestly (Won or Lost).
+- Tip of the day: tipOfDay() in lib/tips.dart. Strongest SAFE tip of today (Strong first, then more checks passed, then earlier kick-off),
+  only when there are at least 2 Safe tips today. Gold ring and a star at the top of Today on the Safe tab (_FeaturedTip in tips_screen.dart).
+  Picked from the whole day, so it does not change after matches start. Bold has none.
+- Match analysis: 3 dots menu on the match page, after Share. lib/match_insight.dart reads the Form data the match page already loads
+  (last 5 of each team and last meetings) and writes plain lines: goals look likely or few, both teams scoring common or less common,
+  who is in better form, earlier meetings. It never names a winner or a score. lib/screens/match_analysis_screen.dart shows it with the
+  W D L dots and a warning box (guide not a promise, never risk money you cannot afford to lose, 18+). The menu item follows the Tips
+  off switch (tipsStore.enabled), so turning Tips off also hides it. It needs the Form data, so a match without it shows a short message.
+
+- Calendar on the Tips screen: a calendar button at the right end of the Safe and Bold row (_DayButton, _pickDay in tips_screen.dart).
+  The list now shows ONE day: today by default, or a past day picked with the calendar (only the last 30 days, only days that have tips are
+  selectable). When a past day is picked the button shows that date in teal; pick today to go back.
+  Update: the calendar now looks and works exactly like the Scores one: plain icon (no border) and the same bottom sheet (showDateSheet in
+  lib/widgets/date_sheet.dart, which got an optional `enabled` day filter; Scores is unchanged), with "Back to today". Older days no longer sit under Today
+  in the list (the Track record page still lists every finished tip). tipDayText() in lib/tips.dart writes the yyyy-mm-dd day text.
+
+### Meetings check result (9 Dec 2026)
+- /tips/run?key=KEY&dry=1&debug=1 on a real day: 5 of 6 matches gave 5 earlier meetings (through the seasonseries fallback, headToHeadGames is
+  never sent by ESPN, so headToHead shows false), 1 match gave 1. So the data source is fine, and "Strong" does happen (two 3 of 3 tips in the preview).
+  A tip is Good, not Strong, when the meetings check fails its 75 percent rule (for example Over 1.5 needs 4 of 5 meetings with 2 or more goals). That is the rule working.
+- The app only read headToHeadGames, so the Form tab "Last meetings" card and the Match analysis "Earlier meetings" line were empty. Fixed:
+  MatchDetail._seasonMeetings in lib/match_detail.dart reads seasonseries the same way as the Worker (test in test/match_detail_test.dart).
+  Written from the Worker's reading of the sample, not yet seen against a live app run: if "Earlier meetings" still does not show, send a screenshot.
+
 ### Still unverified (important)
 - FIRST REAL RESULT (9 Dec 2026): every count was 0 because real ESPN soccer summaries keep the last 5 results in the top level
   field `lastFiveGames` (fields seen: boxscore, format, gameInfo, lastFiveGames, leaders, broadcasts, pickcenter, hasOdds, rosters,
