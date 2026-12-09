@@ -66,7 +66,7 @@ final _channels = <AndroidNotificationChannel>[
   _ch('lineups_v2', 'Line-ups', 'Team news before the match', 'snd_lineups'),
   _ch('reminders_v2', 'Reminders', 'A reminder before your teams play',
       'snd_reminder'),
-  _ch('tips_v2', 'Tips', 'A new tip for a team you follow', 'snd_default'),
+  _ch('tips_v2', 'Tips', 'Tips ready, new tips and tip results', 'snd_default'),
   _ch('general_v2', 'General', 'Other updates', 'snd_default'),
 ];
 
