@@ -13,7 +13,9 @@ import '../theme.dart';
 import '../widgets/goal_score.dart';
 import '../widgets/match_tabs.dart';
 import '../widgets/match_tile.dart';
+import '../tips.dart' show tipsStore;
 import '../widgets/share_card.dart';
+import 'match_analysis_screen.dart';
 import '../widgets/skeleton.dart';
 
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -342,6 +344,16 @@ class _MatchScreenState extends State<MatchScreen> {
                   homeScorers: _detail?.scorersFor(_m.home.id) ?? const [],
                   awayScorers: _detail?.scorersFor(_m.away.id) ?? const [],
                 );
+              } else if (v == 'analysis') {
+                final d = _detail;
+                if (d == null || !d.hasFormTab) {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                      content: Text(
+                          'Analysis is not available for this match yet.')));
+                  return;
+                }
+                Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => MatchAnalysisScreen(_m, d)));
               }
             },
             itemBuilder: (_) => [
@@ -359,6 +371,22 @@ class _MatchScreenState extends State<MatchScreen> {
                   ],
                 ),
               ),
+              // Follows the Tips switch: if Tips is turned off, so is this.
+              if (tipsStore.enabled)
+                PopupMenuItem<String>(
+                  value: 'analysis',
+                  child: Row(
+                    children: [
+                      Icon(Icons.insights_outlined, size: 20, color: C.ink),
+                      const SizedBox(width: 12),
+                      Text('Match analysis',
+                          style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w500,
+                              color: C.ink)),
+                    ],
+                  ),
+                ),
             ],
           ),
         ],

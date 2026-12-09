@@ -6,8 +6,10 @@ import '../services.dart';
 import '../theme.dart';
 import '../tips.dart';
 import '../widgets/ad_banner.dart';
+import '../widgets/date_sheet.dart';
 import '../widgets/haptic_refresh.dart';
 import '../widgets/match_tile.dart' show TeamLogo;
+import '../widgets/tip_share_card.dart';
 import 'match_screen.dart';
 import 'team_screen.dart' show openTeam;
 
@@ -126,6 +128,9 @@ class TipsScreen extends StatefulWidget {
 class _TipsScreenState extends State<TipsScreen> {
   bool _bold = false;
 
+  /// A past day picked with the calendar (yyyy-mm-dd). Null means today.
+  String? _pickedDay;
+
   @override
   void initState() {
     super.initState();
@@ -150,6 +155,25 @@ class _TipsScreenState extends State<TipsScreen> {
     _maybeOpen();
     // New tips may already be playing: look at the live scores now.
     tipLive.refresh();
+  }
+
+  /// The calendar: pick a day of the last 30 days that has tips.
+  Future<void> _pickDay(TipsData d) async {
+    final today = DateTime.tryParse(d.today);
+    if (today == null) return;
+    final have = <String>{for (final t in d.tips) t.day, d.today};
+    // The same bottom sheet as the Scores calendar. Days without tips are grey.
+    final picked = await showDateSheet(
+      context,
+      selected: DateTime.tryParse(_pickedDay ?? d.today) ?? today,
+      today: today,
+      first: DateTime(today.year, today.month, today.day - 29),
+      last: today,
+      enabled: (x) => have.contains(tipDayText(x)),
+    );
+    if (picked == null || !mounted) return;
+    final text = tipDayText(picked);
+    setState(() => _pickedDay = text == d.today ? null : text);
   }
 
   Future<void> _reload() async {
@@ -202,7 +226,8 @@ class _TipsScreenState extends State<TipsScreen> {
   static String _dayLabel(String day, String today) {
     if (day == today) return 'Today';
     if (day == _prevDay(today)) return 'Yesterday';
-    return day;
+    final dt = DateTime.tryParse(day);
+    return dt == null ? day : _shortDate(dt);
   }
 
   @override
@@ -237,6 +262,14 @@ class _TipsScreenState extends State<TipsScreen> {
               _TierChip('Safe', !_bold, () => setState(() => _bold = false)),
               const SizedBox(width: 8),
               _TierChip('Bold', _bold, () => setState(() => _bold = true)),
+              const Spacer(),
+              if (d != null)
+                _DayButton(
+                  label: _pickedDay == null
+                      ? null
+                      : _shortDate(DateTime.parse(_pickedDay!)),
+                  onTap: () => _pickDay(d),
+                ),
             ],
           ),
         ),
@@ -278,13 +311,26 @@ class _TipsScreenState extends State<TipsScreen> {
       for (final t in d.tips.where((t) => t.tier == tier)) {
         byDay.putIfAbsent(t.day, () => []).add(t);
       }
-      // Today always has a section, so an empty day says why.
-      if (d.today.isNotEmpty) byDay.putIfAbsent(d.today, () => []);
-      final days = byDay.keys.toList()..sort((a, b) => b.compareTo(a));
+      // One day at a time: today, or the day picked with the calendar. An
+      // empty day always has a section, so it can say why.
+      final shown = _pickedDay ?? d.today;
+      final List<String> days;
+      if (shown.isEmpty) {
+        days = byDay.keys.toList()..sort((a, b) => b.compareTo(a));
+      } else {
+        byDay.putIfAbsent(shown, () => []);
+        days = [shown];
+      }
+      // The strongest Safe tip of today gets a gold ring at the top.
+      final featured = tier == 'safe' ? tipOfDay(d.tips, d.today) : null;
       for (final day in days) {
         final list = byDay[day]!..sort((a, b) => a.kick.compareTo(b.kick));
         children.add(_Band(_dayLabel(day, d.today)));
-        if (list.isEmpty) {
+        if (list.isEmpty && day != d.today) {
+          children.add(_Message(
+              title: 'No ${_bold ? 'Bold' : 'Safe'} tips this day',
+              line: 'Pick another day with the calendar.'));
+        } else if (list.isEmpty) {
           children.add(_Message(
               title: d.published
                   ? 'No strong tip today'
@@ -293,7 +339,10 @@ class _TipsScreenState extends State<TipsScreen> {
                   ? 'We only show a tip when the numbers are strong enough.'
                   : 'Check back after the morning. Tips are made once a day.'));
         } else {
+          final star = day == d.today ? featured : null;
+          if (star != null) children.add(_FeaturedTip(tip: star));
           for (final t in list) {
+            if (star != null && t.id == star.id) continue;
             children.add(_TipRow(tip: t));
           }
         }
@@ -363,6 +412,62 @@ class _TierChip extends StatelessWidget {
 }
 
 /// A thin record button for the header: the last 30 days, won and lost.
+/// The calendar button next to Safe and Bold. Looks exactly like the one on
+/// Scores: a plain icon, and a small tinted tag with the date once another
+/// day is picked.
+class _DayButton extends StatelessWidget {
+  final String? label;
+  final VoidCallback onTap;
+  const _DayButton({required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final picked = label != null;
+    return Semantics(
+      button: true,
+      label: 'Pick a day',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: Container(
+          height: picked ? 32 : 40,
+          width: picked ? null : 44,
+          padding: picked
+              ? const EdgeInsets.symmetric(horizontal: 10)
+              : EdgeInsets.zero,
+          decoration: picked
+              ? BoxDecoration(
+                  color: C.primarySoft,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: C.primary),
+                )
+              : null,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.calendar_today_outlined,
+                  size: picked ? 15 : 22, color: picked ? C.primary : C.ink),
+              if (picked) ...[
+                const SizedBox(width: 5),
+                Text(label!,
+                    style: TextStyle(
+                        fontSize: 12,
+                        height: 1.1,
+                        fontWeight: FontWeight.w700,
+                        color: C.primary)),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _RecordPill extends StatelessWidget {
   final TipRecord record;
   final VoidCallback onTap;
@@ -617,7 +722,10 @@ class _TeamLine extends StatelessWidget {
 /// tip and its status. Tap the row for the analysis.
 class _TipRow extends StatelessWidget {
   final TipItem tip;
-  const _TipRow({required this.tip});
+
+  /// No line under the row (used inside the gold ring of Tip of the day).
+  final bool flat;
+  const _TipRow({required this.tip, this.flat = false});
 
   @override
   Widget build(BuildContext context) {
@@ -629,9 +737,11 @@ class _TipRow extends StatelessWidget {
         return InkWell(
         onTap: () => _openAnalysis(context, tip),
         child: Container(
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: C.border)),
-          ),
+          decoration: flat
+              ? null
+              : BoxDecoration(
+                  border: Border(bottom: BorderSide(color: C.border)),
+                ),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -719,6 +829,48 @@ class _TipRow extends StatelessWidget {
   }
 }
 
+/// Tip of the day: the strongest Safe tip, in a gold ring at the top of Today.
+class _FeaturedTip extends StatelessWidget {
+  final TipItem tip;
+  const _FeaturedTip({required this.tip});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _kGold, width: 1.8),
+        color: _kGold.withValues(alpha: 0.07),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              child: Row(
+                children: [
+                  const Icon(Icons.star_rounded, size: 18, color: _kGold),
+                  const SizedBox(width: 6),
+                  const Text('Tip of the day',
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.3,
+                          color: _kGold)),
+                ],
+              ),
+            ),
+            _TipRow(tip: tip, flat: true),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 // ---------------------------------------------------------------- analysis
 
 /// Why one tip was picked. Plain full-width rows and grey bands, like the
@@ -748,11 +900,21 @@ class TipAnalysisScreen extends StatelessWidget {
                       onPressed: () => Navigator.of(context).maybePop(),
                       icon: Icon(Icons.arrow_back, color: C.ink),
                     ),
-                    Text('Tip analysis',
-                        style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            color: C.ink)),
+                    Expanded(
+                      child: Text('Tip analysis',
+                          style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                              color: C.ink)),
+                    ),
+                    IconButton(
+                      tooltip: 'Share tip',
+                      onPressed: () {
+                        HapticFeedback.selectionClick();
+                        showTipShareCard(context, tip);
+                      },
+                      icon: Icon(Icons.ios_share, color: C.ink),
+                    ),
                   ],
                 ),
               ),
@@ -1052,11 +1214,18 @@ class _TipRecordScreenState extends State<TipRecordScreen> {
                       onPressed: () => Navigator.of(context).maybePop(),
                       icon: Icon(Icons.arrow_back, color: C.ink),
                     ),
-                    Text('Track record',
-                        style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            color: C.ink)),
+                    Expanded(
+                      child: Text('Track record',
+                          style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                              color: C.ink)),
+                    ),
+                    IconButton(
+                      tooltip: 'About this record',
+                      onPressed: _showInfo,
+                      icon: Icon(Icons.info_outline, color: C.ink),
+                    ),
                   ],
                 ),
               ),
@@ -1076,6 +1245,38 @@ class _TipRecordScreenState extends State<TipRecordScreen> {
                   builder: (context, _) => _body(tier),
                 ),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showInfo() {
+    HapticFeedback.selectionClick();
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: C.bg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('About this record',
+                  style: TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w700, color: C.ink)),
+              const SizedBox(height: 12),
+              Text(
+                  'Every tip is saved before kick-off. Nobody can change or delete it afterwards, and wins and losses both show here.',
+                  style: TextStyle(fontSize: 14, height: 1.4, color: C.ink)),
+              const SizedBox(height: 10),
+              Text(_kFooter,
+                  style: TextStyle(fontSize: 14, height: 1.4, color: C.muted)),
             ],
           ),
         ),
@@ -1132,19 +1333,7 @@ class _TipRecordScreenState extends State<TipRecordScreen> {
             const _Band('Every finished tip, last 30 days'),
             for (final t in listed) _RecordRow(tip: t),
           ],
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-            child: Text(
-                'Every tip is saved before kick-off. Nobody can change or delete it afterwards, and wins and losses both show here.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: C.muted)),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-            child: Text(_kFooter,
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: C.muted)),
-          ),
+          const SizedBox(height: 28),
         ],
       ),
     );
@@ -1272,25 +1461,33 @@ class _RecordRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('${tip.home.name} v ${tip.away.name}',
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
                           color: C.ink)),
-                  const SizedBox(height: 3),
-                  Text(
-                      tip.hasScore
-                          ? '${tip.label}  ${tip.scoreHome} - ${tip.scoreAway}'
-                          : tip.label,
-                      style: TextStyle(fontSize: 13, color: C.ink)),
                   const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                            tip.hasScore
+                                ? '${tip.label}  ${tip.scoreHome} - ${tip.scoreAway}'
+                                : tip.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 13, color: C.ink)),
+                      ),
+                      const SizedBox(width: 8),
+                      _StatusPill(tip.status),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
                   _LockLine(tip),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            _StatusPill(tip.status),
           ],
         ),
       ),
