@@ -49,6 +49,13 @@ CREATE TABLE IF NOT EXISTS tip_scan (
   data TEXT NOT NULL
 );
 
+-- One row (id 1): the owner's switch for the whole Tips feature. No row means on.
+CREATE TABLE IF NOT EXISTS tips_switch (
+  id INTEGER PRIMARY KEY,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  changed INTEGER
+);
+
 CREATE TABLE IF NOT EXISTS tip_days (
   day TEXT PRIMARY KEY,
   published INTEGER NOT NULL DEFAULT 0,

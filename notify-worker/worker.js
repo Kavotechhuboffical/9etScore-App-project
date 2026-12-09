@@ -16,6 +16,8 @@
 //   /tips                      today's and recent Tips with their record and lock times (public, read by the app)
 //   /tips/run?key=KEY&dry=1    one Tips pass, shows what WOULD be saved (dry=0 runs it for real)
 //   /tips/reset?key=KEY        starts today's tips again (only if today has no tips yet)
+//   /tips/switch?key=KEY&on=0  turns the whole Tips feature OFF (on=1 turns it on, no on= shows the state).
+//                              Off: /tips says enabled:false with no tips (the app hides the Tips tab), and no new tips or pushes are made.
 //   /tips/run?key=KEY&dry=1&debug=1   the same, and explains why the first matches did or did not pass
 
 import { tipsTick, d1Store, tipsJson, resetEmptyDay } from './tips.js';
@@ -506,10 +508,25 @@ function tipsIO(env, dry) {
   };
 }
 
+// The owner's switch for the whole Tips feature (a Play Store safety valve).
+// Off when the TIPS_ENABLED variable is 0 or when /tips/switch turned it off. Any doubt means on.
+export async function tipsEnabled(env) {
+  if (['0', 'false', 'off'].includes(String(env.TIPS_ENABLED || '').trim().toLowerCase())) return false;
+  try {
+    const row = await env.DB.prepare('SELECT enabled FROM tips_switch WHERE id = 1').first();
+    return !row || !!row.enabled;
+  } catch (_) {
+    return true;
+  }
+}
+
 export default {
   async scheduled(event, env, ctx) {
     if (event.cron === TIPS_CRON) {
-      ctx.waitUntil(tipsTick(tipsIO(env, false)).catch((e) => console.log('tips pass failed', String(e))));
+      ctx.waitUntil((async () => {
+        if (!(await tipsEnabled(env))) return;
+        await tipsTick(tipsIO(env, false));
+      })().catch((e) => console.log('tips pass failed', String(e))));
       return;
     }
     ctx.waitUntil(run(env, realIO(env, false)).catch((e) => console.log('pass failed', String(e))));
@@ -525,6 +542,12 @@ export default {
     if (url.pathname === '/tips' && request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     if (url.pathname === '/tips' && request.method === 'GET') {
       try {
+        if (!(await tipsEnabled(env))) {
+          const off = { enabled: false, generated: Date.now(), today: { day: '', published: false }, record: { safe: { won: 0, lost: 0 }, bold: { won: 0, lost: 0 } }, tips: [] };
+          return new Response(JSON.stringify(off), {
+            headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=60', ...CORS },
+          });
+        }
         const body = await tipsJson(d1Store(env.DB), Date.now());
         return new Response(JSON.stringify(body), {
           headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=60', ...CORS },
@@ -541,6 +564,15 @@ export default {
     if (url.pathname === '/run') {
       const dry = url.searchParams.get('dry') !== '0';
       return json(await run(env, realIO(env, dry)));
+    }
+    if (url.pathname === '/tips/switch') {
+      const on = url.searchParams.get('on');
+      if (on === '0' || on === '1') {
+        await env.DB.prepare('INSERT INTO tips_switch (id, enabled, changed) VALUES (1, ?1, ?2) ON CONFLICT(id) DO UPDATE SET enabled = ?1, changed = ?2')
+          .bind(Number(on), Date.now()).run();
+      }
+      const now = await tipsEnabled(env);
+      return json({ ok: true, tipsEnabled: now, note: now ? 'Tips are ON' : 'Tips are OFF. The app hides the Tips tab the next time it loads.' });
     }
     if (url.pathname === '/tips/reset') return json(await resetEmptyDay(env.DB, Date.now()));
     if (url.pathname === '/tips/run') {

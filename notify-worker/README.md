@@ -55,5 +55,6 @@ written.
 - No odds are used or shown.
 - `/tips` (public) gives the app today's and recent tips plus the 30 day record.
 - `/tips/run?key=KEY&dry=1` shows what would be saved, nothing is written. `dry=0` runs a real pass.
-- Tables: `tips`, `tip_scan`, `tip_days` (created by schema.sql).
+- Tables: `tips`, `tip_scan`, `tip_days`, `tips_switch` (created by schema.sql).
+- Off switch for the whole Tips feature (in case Google Play objects): open `/tips/switch?key=KEY&on=0` in the phone browser. `/tips` then answers `enabled:false` with no tips, the app hides the Tips tab the next time it loads, and the Worker makes no new tips and sends no tip pushes. `on=1` turns it back on, no `on=` only shows the state. A Worker variable `TIPS_ENABLED=0` does the same.
 - Cloudflare's free plan allows only a few timers per account. This Worker now uses two.

@@ -1,7 +1,7 @@
 // Checks the Tips engine against made-up ESPN data. `node notify-worker/tips.test.mjs`
 import assert from 'node:assert/strict';
 import { resetEmptyDay, analyse, explain, chooseDaily, settleResult, formGames, meetingsOf, tipsTick, tipsJson, tipAlert, tipResultAlert, tipsReadyAlert, CAP } from './tips.js';
-import { buildMessage } from './worker.js';
+import worker, { buildMessage, tipsEnabled } from './worker.js';
 
 // ---- fake ESPN pieces ----
 const game = (i, h, a, away = false) => ({
@@ -348,6 +348,37 @@ assert.equal(settleResult('dc_away', 2, 1), 'lost');
   const s = { seasonseries: [{ events: [ev('2026-10-01T00:00:00Z', 2, 1), ev('2026-03-01T00:00:00Z', 0, 3), { date: 'x', competitors: [] }] }] };
   assert.deepEqual(meetingsOf(s, '1', '2').map((x) => [x.hg, x.ag]), [[2, 1], [0, 3]]);
   assert.equal(meetingsOf({}, '1', '2').length, 0);
+}
+
+// ---- the owner's switch for the whole Tips feature ----
+{
+  let row = null;
+  const writes = [];
+  const DB = {
+    prepare: (sql) => ({
+      bind: (...a) => ({
+        first: async () => (/tips_switch/.test(sql) ? row : null),
+        all: async () => ({ results: [] }),
+        run: async () => { writes.push(a); row = { enabled: a[0] }; },
+      }),
+      first: async () => (/tips_switch/.test(sql) ? row : null),
+      all: async () => ({ results: [] }),
+    }),
+  };
+  const env = { DB, ADMIN_KEY: 'k' };
+  const ask = async (path) => worker.fetch(new Request('https://x' + path), env);
+  assert.equal(await tipsEnabled(env), true); // no row means on
+  assert.equal((await (await ask('/tips')).json()).enabled, undefined); // on: normal answer
+  assert.equal((await ask('/tips/switch?on=0')).status, 401); // needs the key
+  const off = await (await ask('/tips/switch?key=k&on=0')).json();
+  assert.equal(off.tipsEnabled, false);
+  const hidden = await (await ask('/tips')).json();
+  assert.equal(hidden.enabled, false);
+  assert.equal(hidden.tips.length, 0);
+  assert.equal((await (await ask('/tips/switch?key=k')).json()).tipsEnabled, false); // no on= only shows
+  assert.equal((await (await ask('/tips/switch?key=k&on=1')).json()).tipsEnabled, true);
+  assert.equal(await tipsEnabled({ DB, TIPS_ENABLED: '0' }), false); // the variable also works
+  assert.equal(await tipsEnabled({ DB: { prepare: () => { throw new Error('no table yet'); } } }), true); // any doubt means on
 }
 
 console.log('tips: all checks passed');
