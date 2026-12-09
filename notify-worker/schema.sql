@@ -12,3 +12,46 @@ CREATE TABLE IF NOT EXISTS feedback (
   ip TEXT NOT NULL DEFAULT '',
   version TEXT NOT NULL DEFAULT ''
 );
+
+CREATE TABLE IF NOT EXISTS tips (
+  id TEXT PRIMARY KEY,
+  day TEXT NOT NULL,
+  kick INTEGER NOT NULL,
+  league TEXT NOT NULL DEFAULT '',
+  league_name TEXT NOT NULL DEFAULT '',
+  home_id TEXT NOT NULL,
+  home_name TEXT NOT NULL,
+  home_logo TEXT NOT NULL DEFAULT '',
+  away_id TEXT NOT NULL,
+  away_name TEXT NOT NULL,
+  away_logo TEXT NOT NULL DEFAULT '',
+  market TEXT NOT NULL,
+  tier TEXT NOT NULL,
+  label TEXT NOT NULL,
+  strength TEXT NOT NULL,
+  passed INTEGER NOT NULL,
+  total INTEGER NOT NULL,
+  reasons TEXT NOT NULL,
+  goals TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  hg INTEGER,
+  ag INTEGER,
+  created INTEGER NOT NULL,
+  settled INTEGER
+);
+
+CREATE INDEX IF NOT EXISTS tips_kick ON tips (kick);
+
+CREATE TABLE IF NOT EXISTS tip_scan (
+  match_id TEXT PRIMARY KEY,
+  day TEXT NOT NULL,
+  kick INTEGER NOT NULL,
+  data TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS tip_days (
+  day TEXT PRIMARY KEY,
+  published INTEGER NOT NULL DEFAULT 0,
+  started INTEGER NOT NULL,
+  published_at INTEGER
+);

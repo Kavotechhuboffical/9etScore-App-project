@@ -7,14 +7,19 @@
 //   a_<alert>    an alert type switched on        (e.g. a_goal)
 // A message goes to: (home team OR away team) AND alert type.
 // Alert types: match_reminder, match_start, match_end, goal, lineups,
-//              end_of_half, red_card, yellow_card.
+//              end_of_half, red_card, yellow_card, tips.
 //
 // Web address (same name as the relay's workers.dev address):
 //   /                          health check
 //   /run?key=KEY&dry=1         one pass, shows what WOULD be sent (nothing sent or saved)
 //   /test?key=KEY&topic=test   sends one test notification to a topic
+//   /tips                      today's and recent Tips with their record (public, read by the app)
+//   /tips/run?key=KEY&dry=1    one Tips pass, shows what WOULD be saved (dry=0 runs it for real)
+
+import { tipsTick, d1Store, tipsJson } from './tips.js';
 
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
+const TIPS_CRON = '*/5 * * * *'; // the Tips pass; the every-minute timer does the alerts
 const FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 
@@ -31,6 +36,7 @@ const CHANNELS = {
   yellow_card: 'yellow_v2',
   lineups: 'lineups_v2',
   match_reminder: 'reminders_v2',
+  tips: 'tips_v2',
 };
 
 // ---------- reading ESPN ----------
@@ -461,8 +467,28 @@ export async function saveFeedback(env, request) {
   return json({ ok: true });
 }
 
+// The Tips pass reads the same ESPN feeds as the alerts, plus D1 for what it has saved.
+function tipsIO(env, dry) {
+  const base = realIO(env, dry);
+  return {
+    dry,
+    now: base.now,
+    store: d1Store(env.DB),
+    summary: base.summary,
+    send: base.send,
+    async scoreboards(now) {
+      const { events, leagueNames } = await base.scoreboards(now);
+      return { matches: events.map(parseEvent).filter(Boolean), leagueNames };
+    },
+  };
+}
+
 export default {
-  async scheduled(_event, env, ctx) {
+  async scheduled(event, env, ctx) {
+    if (event.cron === TIPS_CRON) {
+      ctx.waitUntil(tipsTick(tipsIO(env, false)).catch((e) => console.log('tips pass failed', String(e))));
+      return;
+    }
     ctx.waitUntil(run(env, realIO(env, false)).catch((e) => console.log('pass failed', String(e))));
   },
 
@@ -472,6 +498,15 @@ export default {
     if (url.pathname === '/feedback' && request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     if (url.pathname === '/feedback' && request.method === 'POST') {
       try { return await saveFeedback(env, request); } catch (e) { return json({ ok: false }, 500); }
+    }
+    if (url.pathname === '/tips' && request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+    if (url.pathname === '/tips' && request.method === 'GET') {
+      try {
+        const body = await tipsJson(d1Store(env.DB), Date.now());
+        return new Response(JSON.stringify(body), {
+          headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=60', ...CORS },
+        });
+      } catch (e) { return json({ ok: false }, 500); }
     }
     const authed = env.ADMIN_KEY && url.searchParams.get('key') === env.ADMIN_KEY;
     if (!authed) return json({ error: 'key missing or wrong' }, 401);
@@ -483,6 +518,10 @@ export default {
     if (url.pathname === '/run') {
       const dry = url.searchParams.get('dry') !== '0';
       return json(await run(env, realIO(env, dry)));
+    }
+    if (url.pathname === '/tips/run') {
+      const dry = url.searchParams.get('dry') !== '0';
+      return json(await tipsTick(tipsIO(env, dry)));
     }
     if (url.pathname === '/test') {
       const a = {

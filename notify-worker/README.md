@@ -23,12 +23,12 @@ app is closed or a battery saver is on.
 ## Topics the app must subscribe to
 - `t_<teamId>` for each followed team (ESPN team id, the same id the app uses for favourites)
 - `a_<alert>` for each alert switched on: `a_match_reminder`, `a_match_start`,
-  `a_match_end`, `a_goal`, `a_lineups`, `a_end_of_half`, `a_red_card`, `a_yellow_card`
+  `a_match_end`, `a_goal`, `a_lineups`, `a_end_of_half`, `a_red_card`, `a_yellow_card`, `a_tips`
 
 A message goes to people with (home team OR away team) AND that alert type.
 
 ## Notification channels the app should create
-`goals`, `match_events`, `cards`, `lineups`, `reminders`
+`goals`, `match_events`, `cards`, `lineups`, `reminders`, `tips_v2` (Tips alert)
 
 ## Which competitions
 All of them by default. Set a `LEAGUES` text variable (comma-separated codes,
@@ -42,3 +42,16 @@ written.
 - A goal alert names the scorer when ESPN's match details have it; if not yet,
   it sends the plain score and does not send a second one later.
 - A match the Worker meets already in play is never announced from the middle.
+
+## Tips (daily tips with a won or lost record)
+`tips.js` is the Tips engine. A second timer (every 5 minutes) runs it.
+- From 07:00 UTC it reads each match's last 5 results and last meetings (one ESPN summary per match, 20 per pass),
+  runs simple checks, and keeps at most 3 Safe tips (Over 1.5, Under 3.5, Double chance) and 2 Bold tips
+  (Over 2.5, Both teams to score). It publishes once a day, when every match is read or 45 minutes after the first pass.
+- A tip is locked when saved. When the match ends it is marked won, lost or void (postponed). Nobody edits it.
+- When the day's tips are saved, one push per tip goes to people who follow either team AND have `a_tips` on: "New tip: Napoli v Torino", body "Both teams to score. Tap to see why." It is sent once, never repeated.
+- No odds are used or shown.
+- `/tips` (public) gives the app today's and recent tips plus the 30 day record.
+- `/tips/run?key=KEY&dry=1` shows what would be saved, nothing is written. `dry=0` runs a real pass.
+- Tables: `tips`, `tip_scan`, `tip_days` (created by schema.sql).
+- Cloudflare's free plan allows only a few timers per account. This Worker now uses two.

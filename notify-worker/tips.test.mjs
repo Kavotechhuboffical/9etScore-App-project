@@ -1,0 +1,244 @@
+// Checks the Tips engine against made-up ESPN data. `node notify-worker/tips.test.mjs`
+import assert from 'node:assert/strict';
+import { analyse, chooseDaily, settleResult, formGames, meetingsOf, tipsTick, tipsJson, tipAlert, CAP } from './tips.js';
+import { buildMessage } from './worker.js';
+
+// ---- fake ESPN pieces ----
+const game = (i, h, a, away = false) => ({
+  gameDate: new Date(Date.UTC(2026, 10, 30 - i * 7)).toISOString(),
+  atVs: away ? '@' : 'vs',
+  homeTeamScore: String(h),
+  awayTeamScore: String(a),
+});
+// totals/scores given from the team's own point of view: [goalsFor, goalsAgainst]
+const form = (id, pairs) => ({ team: { id }, events: pairs.map(([f, a], i) => game(i, f, a)) });
+const meet = (id, pairs) => ({ team: { id }, events: pairs.map(([h, a], i) => game(i + 10, h, a)) });
+const summary = (home, away, meetings) => ({ boxscore: { form: [form('1', home), form('2', away)] }, headToHeadGames: [meet('1', meetings)] });
+const match = (id, kickMs, extra = {}) => ({
+  id, kick: kickMs, state: 'pre', typeName: 'STATUS_SCHEDULED', league: 'esp.1',
+  home: { id: '1', name: 'Sevilla', logo: 'https://x/s.png', score: 0 },
+  away: { id: '2', name: 'Malaga', logo: 'https://x/m.png', score: 0 },
+  ...extra,
+});
+
+// ---- reading ----
+assert.equal(formGames(summary([[2, 1], [1, 1]], [[0, 0]], []), '1').length, 2);
+assert.equal(formGames({ form: [{ team: { id: '9' }, events: [] }] }, '1').length, 0);
+// the score text is read from the team's side using the result letter
+{
+  const s = { form: [{ team: { id: '1' }, events: [{ gameDate: '2026-11-01T00:00:00Z', gameResult: 'L', score: '3-1' }] }] };
+  assert.deepEqual(formGames(s, '1').map((g) => [g.gf, g.ga]), [[1, 3]]);
+}
+// a meeting seen from the away side is turned around
+{
+  const s = { headToHeadGames: [{ team: { id: '2' }, events: [{ gameDate: '2026-01-01T00:00:00Z', atVs: 'vs', homeTeamScore: '3', awayTeamScore: '0' }] }] };
+  const m = meetingsOf(s, '1', '2');
+  assert.deepEqual([m[0].hg, m[0].ag], [0, 3]);
+}
+
+const T = Date.parse('2026-12-09T15:00:00Z');
+
+// ---- Over 1.5 strong: every game had 2+ goals, meetings too ----
+{
+  const busy = [[2, 1], [1, 1], [3, 1], [2, 0], [1, 2]];
+  const c = analyse(match('a', T), summary(busy, busy, [[2, 1], [1, 1], [3, 0], [0, 2], [2, 2]]));
+  assert.ok(c);
+  assert.equal(c.tier, 'safe');
+  assert.equal(c.market, 'over15');
+  assert.equal(c.strength, 'strong');
+  assert.equal(`${c.passed} of ${c.total}`, '3 of 3');
+  assert.match(c.reasons[0].text, /^5 of the last 5 matches had 2 or more goals\. Average 2\.8 goals a match\.$/);
+  assert.deepEqual(c.goals.home, [3, 2, 4, 2, 3]);
+}
+
+// ---- both team checks must pass; with no meeting data it is "good" with 2 checks ----
+{
+  const busy = [[2, 1], [1, 1], [3, 1], [2, 0], [1, 2]];
+  const c = analyse(match('b', T), summary(busy, busy, []));
+  assert.equal(c.strength, 'good');
+  assert.equal(c.total, 2);
+  const dull = [[0, 0], [1, 0], [0, 0], [0, 1], [0, 0]];
+  const c2 = analyse(match('c', T), summary(busy, dull, [[2, 1], [1, 1], [3, 0]]));
+  assert.ok(!c2 || (c2.market !== 'over15' && c2.market !== 'over25' && c2.market !== 'btts'));
+}
+
+// ---- Both teams to score can be good with a weak meetings check ----
+{
+  const scorers = [[1, 1], [2, 1], [1, 0], [2, 2], [1, 3]];
+  const c = analyse(match('d', T), summary(scorers, scorers, [[2, 0], [1, 0], [0, 1], [3, 0], [1, 1]]));
+  assert.ok(c);
+  // meetings: both scored only 1 of 5, so that check fails and the tip is "good"
+  const btts = c; // over 1.5 also fits these games; make sure bold appears when it is the only fit
+  assert.ok(['over15', 'btts', 'over25'].includes(btts.market));
+}
+
+// ---- fewer than 5 games means no tip ----
+assert.equal(analyse(match('e', T), summary([[2, 1]], [[2, 1]], [])), null);
+
+// ---- double chance for a strong home side ----
+{
+  const strong = [[2, 0], [1, 0], [0, 0], [3, 1], [1, 0]];
+  const weak = [[0, 2], [0, 1], [1, 1], [0, 3], [0, 1]];
+  const c = analyse(match('f', T), summary(strong, weak, [[2, 0], [1, 0], [1, 1], [0, 0], [3, 1]]));
+  assert.ok(c);
+  assert.equal(c.market, 'dc_home');
+  assert.equal(c.label, 'Sevilla or draw');
+}
+
+// ---- the daily choice: at most 3 safe and 2 bold, best first ----
+{
+  const row = (id, tier, strength, score, kick) => ({ match_id: id, kick, m: {}, c: { tier, strength, score } });
+  const rows = [
+    row('s1', 'safe', 'good', 30, 5), row('s2', 'safe', 'strong', 40, 4), row('s3', 'safe', 'strong', 50, 3),
+    row('s4', 'safe', 'good', 90, 2), row('s5', 'safe', 'strong', 20, 1),
+    row('b1', 'bold', 'good', 10, 9), row('b2', 'bold', 'strong', 5, 8), row('b3', 'bold', 'good', 60, 7),
+  ];
+  const picked = chooseDaily(rows);
+  assert.equal(picked.filter((r) => r.c.tier === 'safe').length, CAP.safe);
+  assert.equal(picked.filter((r) => r.c.tier === 'bold').length, CAP.bold);
+  assert.deepEqual(picked.filter((r) => r.c.tier === 'safe').map((r) => r.match_id).sort(), ['s2', 's3', 's5']);
+  assert.deepEqual(picked.filter((r) => r.c.tier === 'bold').map((r) => r.match_id).sort(), ['b2', 'b3']);
+  assert.deepEqual(picked.map((r) => r.kick), [...picked.map((r) => r.kick)].sort((a, b) => a - b));
+}
+
+// ---- settling ----
+assert.equal(settleResult('over15', 1, 0), 'lost');
+assert.equal(settleResult('over15', 1, 1), 'won');
+assert.equal(settleResult('under35', 2, 1), 'won');
+assert.equal(settleResult('under35', 3, 1), 'lost');
+assert.equal(settleResult('over25', 2, 1), 'won');
+assert.equal(settleResult('btts', 2, 0), 'lost');
+assert.equal(settleResult('btts', 1, 1), 'won');
+assert.equal(settleResult('dc_home', 1, 1), 'won');
+assert.equal(settleResult('dc_home', 0, 1), 'lost');
+assert.equal(settleResult('dc_away', 0, 1), 'won');
+assert.equal(settleResult('dc_away', 2, 1), 'lost');
+
+// ---- a whole day: scan, publish once, lock, settle ----
+{
+  const db = { scan: {}, days: {}, tips: {} };
+  const store = {
+    openTips: async () => Object.values(db.tips).filter((t) => t.status === 'pending').map((t) => ({ id: t.id, kick: t.kick, market: t.market })),
+    getDay: async (d) => db.days[d] || null,
+    startDay: async (d, now) => { db.days[d] = db.days[d] || { published: false, started: now }; },
+    markPublished: async (d) => { db.days[d].published = true; },
+    scanned: async (d) => new Set(Object.values(db.scan).filter((r) => r.day === d).map((r) => r.match_id)),
+    saveScan: async (rows) => { for (const r of rows) db.scan[r.match_id] ||= r; },
+    candidates: async (d) => Object.values(db.scan).filter((r) => r.day === d && r.data),
+    insertTips: async (tips) => { for (const t of tips) db.tips[t.id] ||= { ...t, status: 'pending', hg: null, ag: null }; },
+    settle: async (id, status, hg, ag) => { Object.assign(db.tips[id], { status, hg, ag }); },
+    cleanup: async () => {},
+    recent: async () => Object.values(db.tips).sort((a, b) => b.kick - a.kick),
+  };
+  const busy = [[2, 1], [1, 1], [3, 1], [2, 0], [1, 2]];
+  let now = Date.parse('2026-12-09T07:02:00Z');
+  const evs = [];
+  for (let i = 0; i < 30; i++) evs.push(match(`m${i}`, Date.parse('2026-12-09T15:00:00Z') + i * 60000));
+  const sent = [];
+  const io = {
+    dry: false,
+    now: () => now,
+    store,
+    send: async (a) => { sent.push(a); return { ok: true }; },
+    scoreboards: async () => ({ matches: evs, leagueNames: { 'esp.1': 'La Liga' } }),
+    summary: async () => summary(busy, busy, [[2, 1], [1, 1], [3, 0], [0, 2], [2, 2]]),
+  };
+
+  // first pass scans 20 of 30 matches and does not publish yet
+  let r = await tipsTick(io);
+  assert.equal(r.scanned, 20);
+  assert.equal(r.published.length, 0);
+  // second pass scans the other 10, then publishes: 3 safe + 2 bold at most (all fit over 1.5 here, so 3)
+  now += 5 * 60000;
+  r = await tipsTick(io);
+  assert.equal(r.scanned, 10);
+  assert.ok(r.published.length >= 1 && r.published.length <= 5);
+  const firstIds = r.published.map((t) => t.id).sort();
+  // one push per tip, to followers of either team who switched Tips alert on
+  assert.equal(sent.length, r.published.length);
+  assert.equal(r.sent.length, r.published.length);
+  assert.equal(sent[0].type, 'tips');
+  assert.equal(sent[0].condition, "('t_1' in topics || 't_2' in topics) && 'a_tips' in topics");
+  assert.match(sent[0].title, /^New tip: Sevilla v Malaga$/);
+  assert.match(sent[0].body, /Tap to see why\.$/);
+  assert.equal(buildMessage(sent[0]).message.android.notification.channel_id, 'tips_v2');
+  // the day is published once; later passes change nothing and fetch nothing
+  now += 5 * 60000;
+  let calls = 0;
+  io.scoreboards = async () => { calls++; return { matches: evs, leagueNames: {} }; };
+  r = await tipsTick(io);
+  assert.equal(r.published.length, 0);
+  assert.equal(r.scanned, 0);
+  assert.equal(sent.length, firstIds.length);
+  // matches finish: the tip is settled from the final score
+  now = Date.parse('2026-12-09T19:00:00Z');
+  const done = evs.map((m) => ({ ...m, state: 'post', typeName: 'STATUS_FULL_TIME', home: { ...m.home, score: 1 }, away: { ...m.away, score: 0 } }));
+  io.scoreboards = async () => ({ matches: done, leagueNames: {} });
+  r = await tipsTick(io);
+  assert.equal(r.settled.length, firstIds.length);
+  assert.ok(r.settled.every((s) => s.status === 'lost' || s.status === 'won'));
+  // locked: a settled tip is never changed again and nothing is left to do
+  const again = await tipsTick(io);
+  assert.equal(again.settled.length, 0);
+  // postponed matches are void
+  db.tips[firstIds[0]].status = 'pending';
+  io.scoreboards = async () => ({ matches: done.map((m) => ({ ...m, typeName: 'STATUS_POSTPONED' })), leagueNames: {} });
+  r = await tipsTick(io);
+  assert.equal(r.settled[0].status, 'void');
+
+  // the public JSON
+  const j = await tipsJson(store, now);
+  assert.equal(j.today.published, true);
+  assert.equal(j.tips.length, firstIds.length);
+  assert.ok(j.tips[0].reasons);
+  assert.equal(j.tips[0].home.name, 'Sevilla');
+}
+
+// ---- late first pass: publishes after 45 minutes even if matches are still unscanned ----
+{
+  const db = { scan: {}, days: {}, tips: {} };
+  const store = {
+    openTips: async () => [],
+    getDay: async (d) => db.days[d] || null,
+    startDay: async (d, now) => { db.days[d] = db.days[d] || { published: false, started: now }; },
+    markPublished: async (d) => { db.days[d].published = true; },
+    scanned: async (d) => new Set(Object.values(db.scan).filter((r) => r.day === d).map((r) => r.match_id)),
+    saveScan: async (rows) => { for (const r of rows) db.scan[r.match_id] ||= r; },
+    candidates: async (d) => Object.values(db.scan).filter((r) => r.day === d && r.data),
+    insertTips: async (tips) => { for (const t of tips) db.tips[t.id] ||= t; },
+    settle: async () => {}, cleanup: async () => {}, recent: async () => [],
+  };
+  let now = Date.parse('2026-12-09T12:00:00Z');
+  const evs = [];
+  for (let i = 0; i < 90; i++) evs.push(match(`n${i}`, Date.parse('2026-12-09T20:00:00Z') + i * 1000));
+  const busy = [[2, 1], [1, 1], [3, 1], [2, 0], [1, 2]];
+  const io = { dry: false, now: () => now, store, scoreboards: async () => ({ matches: evs, leagueNames: {} }), summary: async () => summary(busy, busy, []) };
+  let r = await tipsTick(io);
+  assert.equal(r.published.length, 0); // 70 still waiting
+  now += 50 * 60000; // past the 45 minute limit
+  r = await tipsTick(io);
+  assert.ok(r.published.length > 0);
+}
+
+// ---- dry run saves nothing ----
+{
+  const writes = [];
+  const store = {
+    openTips: async () => [], getDay: async () => null, startDay: async () => writes.push('startDay'),
+    markPublished: async () => writes.push('pub'), scanned: async () => new Set(), saveScan: async () => writes.push('scan'),
+    candidates: async () => [], insertTips: async () => writes.push('tips'), settle: async () => writes.push('settle'),
+    cleanup: async () => {}, recent: async () => [],
+  };
+  const busy = [[2, 1], [1, 1], [3, 1], [2, 0], [1, 2]];
+  const io = {
+    dry: true, now: () => Date.parse('2026-12-09T07:05:00Z'), store,
+    scoreboards: async () => ({ matches: [match('z', Date.parse('2026-12-09T15:00:00Z'))], leagueNames: {} }),
+    summary: async () => summary(busy, busy, [[2, 1], [1, 1], [3, 0]]),
+  };
+  io.send = async () => { writes.push('send'); return { ok: true }; };
+  const r = await tipsTick(io);
+  assert.equal(writes.length, 0);
+  assert.equal(r.preview.length, 1);
+}
+
+console.log('tips: all checks passed');
