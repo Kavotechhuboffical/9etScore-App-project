@@ -18,8 +18,10 @@ import 'screens/onboarding_screen.dart';
 import 'screens/scores_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/tables_screen.dart';
+import 'screens/tips_screen.dart';
 import 'services.dart';
 import 'theme.dart';
+import 'tips.dart';
 import 'widget_sync.dart';
 import 'widgets/ad_banner.dart';
 import 'widgets/goal_banner.dart';
@@ -213,11 +215,62 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
+/// One tab of the bottom bar.
+class _Tab {
+  final String id;
+  final Widget page;
+  final NavigationDestination destination;
+  const _Tab(this.id, this.page, this.destination);
+}
+
 class _HomeShellState extends State<HomeShell> {
-  int _index = 0;
+  // The open tab, by name (the Tips tab can come and go).
+  String _tab = 'scores';
   // The tab bar (not the banner ad) slides away while the person scrolls
   // down a list and comes back as soon as they scroll back up.
   bool _barVisible = true;
+
+  bool get _showTips => settings.tipsEnabled && tipsStore.enabled;
+
+  @override
+  void initState() {
+    super.initState();
+    settings.addListener(_rebuild);
+    tipsStore.addListener(_rebuild);
+    tipsTabRequest.addListener(_onTabRequest);
+    // Tips load quietly now, so the tab and its list are ready.
+    unawaited(tipsStore.load());
+    // A tapped push may have asked for a tab before this screen existed.
+    final pending = tipsTabRequest.value;
+    if (pending != null) {
+      tipsTabRequest.value = null;
+      if (pending == 'tips' && _showTips) _tab = 'tips';
+    }
+  }
+
+  @override
+  void dispose() {
+    settings.removeListener(_rebuild);
+    tipsStore.removeListener(_rebuild);
+    tipsTabRequest.removeListener(_onTabRequest);
+    super.dispose();
+  }
+
+  void _rebuild() {
+    if (mounted) setState(() {});
+  }
+
+  void _onTabRequest() {
+    final want = tipsTabRequest.value;
+    if (want == null || !mounted) return;
+    tipsTabRequest.value = null;
+    if (want == 'tips' && _showTips) {
+      setState(() {
+        _tab = 'tips';
+        _barVisible = true;
+      });
+    }
+  }
 
   bool _onScroll(UserScrollNotification n) {
     if (n.metrics.axis != Axis.vertical) return false;
@@ -231,15 +284,59 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = const [
-      ScoresScreen(),
-      TablesScreen(),
-      HighlightsScreen(),
-      FavoritesScreen(),
+    final tabs = <_Tab>[
+      const _Tab(
+        'scores',
+        ScoresScreen(),
+        NavigationDestination(
+          icon: Icon(Icons.sports_soccer_outlined),
+          selectedIcon: Icon(Icons.sports_soccer),
+          label: 'Scores',
+        ),
+      ),
+      const _Tab(
+        'tables',
+        TablesScreen(),
+        NavigationDestination(
+          icon: Icon(Icons.leaderboard_outlined),
+          selectedIcon: Icon(Icons.leaderboard),
+          label: 'Tables',
+        ),
+      ),
+      if (_showTips)
+        const _Tab(
+          'tips',
+          TipsScreen(),
+          NavigationDestination(
+            icon: TipsNavIcon(),
+            selectedIcon: TipsNavIcon(selected: true),
+            label: 'Tips',
+          ),
+        ),
+      const _Tab(
+        'highlights',
+        HighlightsScreen(),
+        NavigationDestination(
+          icon: Icon(Icons.play_circle_outline),
+          selectedIcon: Icon(Icons.play_circle),
+          label: 'Highlights',
+        ),
+      ),
+      const _Tab(
+        'favorites',
+        FavoritesScreen(),
+        NavigationDestination(
+          icon: Icon(Icons.star_outline),
+          selectedIcon: Icon(Icons.star),
+          label: 'Favorites',
+        ),
+      ),
     ];
+    final found = tabs.indexWhere((t) => t.id == _tab);
+    final index = found < 0 ? 0 : found;
     final dark = C.dark;
     // Highlights already has its own big banner, so no second small one.
-    final showBanner = _index != 2;
+    final showBanner = tabs[index].id != 'highlights';
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: overlayStyle(dark: dark),
       child: Scaffold(
@@ -249,7 +346,13 @@ class _HomeShellState extends State<HomeShell> {
             bottom: false,
             child: NotificationListener<UserScrollNotification>(
               onNotification: _onScroll,
-              child: IndexedStack(index: _index, children: pages),
+              child: IndexedStack(
+                index: index,
+                children: [
+                  for (final t in tabs)
+                    KeyedSubtree(key: ValueKey(t.id), child: t.page),
+                ],
+              ),
             ),
           ),
         ),
@@ -280,42 +383,24 @@ class _HomeShellState extends State<HomeShell> {
                 alignment: Alignment.topCenter,
                 heightFactor: _barVisible ? 1.0 : 0.0,
                 child: NavigationBar(
-                  selectedIndex: _index,
+                  selectedIndex: index,
                   onDestinationSelected: (i) {
                     // Opening another tab counts as a screen for the
                     // interstitial (every 6th). Highlights has its own big
                     // banner, so no interstitial when landing there.
-                    if (i != _index) {
+                    final id = tabs[i].id;
+                    if (i != index) {
                       AdService.instance.countScreen();
-                      if (i != 2) AdService.instance.maybeShowInterstitial();
+                      if (id != 'highlights') {
+                        AdService.instance.maybeShowInterstitial();
+                      }
                     }
                     setState(() {
-                      _index = i;
+                      _tab = id;
                       _barVisible = true;
                     });
                   },
-                  destinations: const [
-                    NavigationDestination(
-                      icon: Icon(Icons.sports_soccer_outlined),
-                      selectedIcon: Icon(Icons.sports_soccer),
-                      label: 'Scores',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.leaderboard_outlined),
-                      selectedIcon: Icon(Icons.leaderboard),
-                      label: 'Tables',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.play_circle_outline),
-                      selectedIcon: Icon(Icons.play_circle),
-                      label: 'Highlights',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.star_outline),
-                      selectedIcon: Icon(Icons.star),
-                      label: 'Favorites',
-                    ),
-                  ],
+                  destinations: [for (final t in tabs) t.destination],
                 ),
               ),
             ),

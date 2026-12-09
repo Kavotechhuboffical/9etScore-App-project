@@ -9,6 +9,7 @@ import 'models.dart';
 import 'push.dart';
 import 'screens/match_screen.dart';
 import 'services.dart';
+import 'tips.dart';
 
 /// The match id from a push message's data, or null when there is none
 /// (announcements and test messages have no real match).
@@ -37,6 +38,11 @@ Future<void> startPushOpen() async {
 }
 
 Future<void> _open(Map<String, dynamic> data) async {
+  // A Tips alert opens the Tips tab (and that tip's analysis), not the match.
+  if ('${data['type'] ?? ''}' == 'tips') {
+    await _openTips(data);
+    return;
+  }
   final id = matchIdOf(data);
   if (id == null) return;
   // The same tap can be reported twice; open it once.
@@ -58,6 +64,31 @@ Future<void> _open(Map<String, dynamic> data) async {
     final nav = appNavigatorKey.currentState;
     if (nav == null) return;
     await nav.push(MaterialPageRoute<void>(builder: (_) => MatchScreen(match)));
+  } catch (_) {}
+}
+
+Future<void> _openTips(Map<String, dynamic> data) async {
+  final id = matchIdOf(data);
+  if (id != null &&
+      id == _lastOpened &&
+      DateTime.now().difference(_lastOpenedAt) < const Duration(seconds: 5)) {
+    return;
+  }
+  if (id != null) {
+    _lastOpened = id;
+    _lastOpenedAt = DateTime.now();
+  }
+  try {
+    AdService.instance.openedFromNotification();
+    for (var i = 0; i < 40 && appNavigatorKey.currentState == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+    // Back to the main screen, so the tab and the analysis show on top of it.
+    appNavigatorKey.currentState?.popUntil((r) => r.isFirst);
+    // Fresh tips first, so a brand new tip is in the list when we look for it.
+    unawaited(tipsStore.load());
+    if (id != null) tipOpenRequest.value = id;
+    tipsTabRequest.value = 'tips';
   } catch (_) {}
 }
 

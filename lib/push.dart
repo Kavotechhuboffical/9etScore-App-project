@@ -21,6 +21,9 @@ String teamTopic(String teamId) => 't_$teamId';
 /// lineups, end_of_half, red_card, yellow_card.
 String alertTopic(String alert) => 'a_$alert';
 
+/// The settings key and server alert of the Tips alert switch.
+const String tipsAlertKey = 'tips';
+
 /// What to subscribe to and what to drop, so the phone ends up on [wanted].
 ({Set<String> add, Set<String> remove}) topicDiff(
     Set<String> current, Set<String> wanted) {
@@ -63,6 +66,7 @@ final _channels = <AndroidNotificationChannel>[
   _ch('lineups_v2', 'Line-ups', 'Team news before the match', 'snd_lineups'),
   _ch('reminders_v2', 'Reminders', 'A reminder before your teams play',
       'snd_reminder'),
+  _ch('tips_v2', 'Tips', 'A new tip for a team you follow', 'snd_default'),
   _ch('general_v2', 'General', 'Other updates', 'snd_default'),
 ];
 

@@ -39,6 +39,8 @@ Set<String> computeTopics({
       if (notifOn(key)) out.add(alertTopic(alert));
     });
   }
+  // The Tips alert has its own switch, so it does not depend on Match alerts.
+  if (notifOn(tipsAlertKey)) out.add(alertTopic(tipsAlertKey));
   if (notifOn('system')) out.add('system');
   if (test) out.add('test');
   return out;

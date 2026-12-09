@@ -17,6 +17,7 @@ class SettingsStore extends ChangeNotifier {
   static const _kReminders = 'kickoff_reminders';
   static const _kNotifOff = 'notif_off';
   static const _kClock = 'clock_format';
+  static const _kTips = 'tips_enabled';
 
   /// false = all available competitions, true = only [picks].
   bool picksOnly = false;
@@ -46,6 +47,9 @@ class SettingsStore extends ChangeNotifier {
 
   /// system (follow the phone), 12 or 24.
   String timeFormat = 'system';
+
+  /// Show the Tips tab in the bottom bar.
+  bool tipsEnabled = true;
 
   bool notifOn(String key) => !notifOff.contains(key);
 
@@ -86,6 +90,7 @@ class SettingsStore extends ChangeNotifier {
     };
     reminders = p.getBool(_kReminders) ?? false;
     timeFormat = p.getString(_kClock) ?? 'system';
+    tipsEnabled = p.getBool(_kTips) ?? true;
     models.clockFormat = timeFormat;
     notifOff
       ..clear()
@@ -126,6 +131,12 @@ class SettingsStore extends ChangeNotifier {
     models.clockFormat = v;
     _changed();
     await _prefs?.setString(_kClock, v);
+  }
+
+  Future<void> setTipsEnabled(bool v) async {
+    tipsEnabled = v;
+    _changed();
+    await _prefs?.setBool(_kTips, v);
   }
 
   Future<void> setOnboarded(bool v) async {
