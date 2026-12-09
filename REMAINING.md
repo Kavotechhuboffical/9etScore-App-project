@@ -15,15 +15,20 @@ State of the project:
 - The app builds and runs on his phone (builds #44 to #47+ opened fine; the old "launch crash after ads" is gone).
 - PUSH NOTIFICATIONS are built and working (test push arrived instantly; see "Push progress" at the bottom).
 - Website, ad page and notification checks are all DONE (owner confirmed on 9 Dec 2026, see item 47 below).
+- NEW FEATURE "Tips" is in progress (owner's idea, 9 Dec 2026). Steps 1 and 2 (the Worker) are written and tested with fake data.
+  Read the section "## Tips feature" near the bottom of this file BEFORE doing anything. It has the full design and the next steps.
 
 Work order:
-1. ONLY ONE THING IS LEFT: the one time "Remove ads" purchase (P6). It waits until the owner has a Google Play account.
-   It needs the app registered in Play Console and an in app product, so it cannot be tested before that. Until then the
-   30 minute rewarded ad is the ad free route. Do not start it until the owner says he has the Play account.
-2. Optional old leftovers, only if the owner asks: F (update README.md, check build-apk.yml) and G (final read through of the code).
-3. Nothing else is open on the Premium list.
+1. TIPS STEP 3 (the app): Tips screen, middle Tips button in the bottom bar, Tips alert switch. Details in "## Tips feature".
+2. TIPS STEP 4: update the privacy page, a switch to turn the whole Tips tab off, and a Google Play rules check.
+   Before step 3, ask the owner for the result of the Worker dry run (see "Still unverified" in the Tips section).
+3. The one time "Remove ads" purchase (P6) waits until the owner has a Google Play account. It needs the app registered in
+   Play Console and an in app product, so it cannot be tested before that. Until then the 30 minute rewarded ad is the ad
+   free route. Do not start it until the owner says he has the Play account.
+4. Optional old leftovers, only if the owner asks: F (update README.md, check build-apk.yml) and G (final read through of the code).
 
 ## Rules from the owner
+- Writing style: no dashes in the text written to him (use full stops or commas), very simple words like a primary school teacher.
 - Brand: Kavo Tech Hub. Package com.getscore.app (NOT cynofred). App name 9etScore (package com.getscore.app).
 - Same setup as Grabit: android/ is generated in GitHub Actions, only the 4 keystore
   secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD). No API key.
@@ -433,6 +438,9 @@ P7. Goal alerts as push notifications (needs a small server or feed; its own pro
    details confirmed), the full screen No ads page is tested and fine (item 45), and the notification checks and wording decisions (N7)
    are finished. These are no longer remaining. The only open item is the Remove ads purchase (P6), waiting for a Google Play account.
 
+48. (9 Dec 2026) Tips feature started. Steps 1 and 2 (Worker engine, tables, timer, /tips address, Tips alert push) are DONE in code.
+   Everything else about it is in the section "## Tips feature" at the end of this file.
+
 ## Push notifications (7 Dec 2026) - server-only through Firebase (FCM) + Cloudflare Worker
 Decision (owner): the SERVER sends finished notifications; the app does NOT build custom notifications (battery savers on
 Tecno/Infinix/Oppo kill app code, but the system still shows FCM notifications). Look: title + body + optional picture
@@ -511,3 +519,90 @@ N7. Test on the owner's phone with a real match: follow a team that plays, switc
 - N6 decided: keep the LOCAL kick-off reminders (reminders.dart); the server reminder is not subscribed, so no doubles.
   Announcements: Firebase console, Messaging, New campaign, topic "system".
 - Verified on device: test push (/test?topic=system) arrives instantly with the whistle status icon. N7 (real match alerts, tap to open) is DONE, owner confirmed 9 Dec 2026. Foreground pushes are not shown (the in-app goal banner covers goals).
+
+## Tips feature (started 9 Dec 2026)
+Owner's idea: daily football tips with a professional, practical analysis when a tip is tapped, a Won or Lost mark, and a
+notification when a tip involves a team the person follows. NO ODDS are shown or used anywhere (owner agreed). The tips are
+made from real numbers only (last 5 results and last meetings), never "sure" or paid tips.
+
+### Decisions the owner made
+- Name: the button is "Tips" and the setting is "Tips alert" (not Picks).
+- Bottom bar order: Scores, Tables, Tips, Highlights, Favorites. Tips is the middle button, INSIDE the bar on the same row as
+  the other buttons (NOT raised above them, NOT exactly like TikTok). Option C: a round button, teal fill #1BB3A6, gold ring
+  #C89A3A (2px), navy #0D2D42 target icon (ti target arrow, use Icons.gps_fixed or similar), label "Tips" on the same line as
+  the other labels. Settings stays in the top bar of Scores.
+- Tips screen: title "Tips", a Safe / Bold segmented control (Safe first), a record card for the chosen tab (last 30 days:
+  won and lost counts, big number), then "Today" and "Yesterday" groups of cards. Each card: league and kick-off time (or
+  "Full time"), two rows with a small round team crest and name (and the score once finished), a divider, then the tip label
+  with strength ("Strong" or "Good") on the left and a status pill on the right: grey "Pending" (clock icon), green "Won"
+  (check), red "Lost" (x), grey "Void". Bold tab shows a small amber note: "Bold tips pay more but lose more often."
+- Tap a card: analysis screen. Top box shows the tip label and "Passed N of M checks" and the status (when finished a green
+  or red banner with the final score and goals). Then "Why we picked it": one row per check with a check icon (ok) or a grey
+  minus icon (not ok), a bold title and a grey sentence. Then "Goals in the last 5 matches" for both teams (the `goals` lists).
+  Footer on EVERY Tips screen: "Analysis from past results, not a promise. 18+ only." (add "Play responsibly" on the analysis page).
+- Safe tips: Over 1.5, Under 3.5, Double chance. Bold tips: Over 2.5, Both teams to score. Over 0.5 and Under 5.5 were rejected
+  (every match passes them). Safe and Bold keep SEPARATE records so a bad bold week does not spoil the safe record.
+- A tip is checked and marked by the Worker from the final score. Nobody can edit it, including the owner.
+- Tips alert push: one push per tip, to people who follow either team AND have Tips alert on.
+- Design style: native to the app (same cards, small team circles, status pills, tabular numbers, quiet colours; colour only
+  carries meaning: green won, red lost, grey waiting, amber warning). Mockups were drawn in chat; they are described above.
+
+### DONE: Worker (steps 1 and 2), all in notify-worker/
+- tips.js: the engine. analyse(match, summary) reads form from summary.boxscore.form (or summary.form) and meetings from
+  summary.headToHeadGames, the same ESPN fields the app already reads in lib/match_detail.dart. It needs 5 results for both
+  teams. Per market there are 3 checks: team one, team two (BOTH must pass, else no tip) and the meetings check (needs 3 or
+  more meetings; it only makes the tip "strong"). strong = all 3 pass, good = the 2 team checks pass. Thresholds: goal
+  markets need 4 of the last 5 hits per team and 75 percent of the meetings; Both teams to score needs each team to have
+  scored in 4 of 5 and both scored in 60 percent of meetings; Double chance (home) needs the home side unbeaten in 4 of 5
+  and the away side winning at most 1 of 5 (away version needs 5 of 5 unbeaten). One best tip per match.
+- chooseDaily: at most 3 Safe and 2 Bold per day, strongest first.
+- tipsTick: runs from the 5 minute timer (cron "*/5 * * * *", event.cron is checked in worker.js). A tips day starts at
+  07:00 UTC. It reads up to 20 match summaries per pass (free plan limit is 50 outside calls), publishes ONCE per day when all
+  matches are read or 45 minutes after the day's first pass, and only for matches that kick off at least 30 minutes later.
+  Tips are inserted with INSERT OR IGNORE and never changed, only settled (won, lost, void for postponed or cancelled, or
+  void after 48 hours). After publishing it sends the Tips alert push (tipAlert: condition
+  "('t_<home>' in topics || 't_<away>' in topics) && 'a_tips' in topics", title "New tip: Home v Away", body "<label>. Tap to
+  see why.", Android channel tips_v2, data type "tips" and matchId = the tip id = the ESPN match id).
+- D1 tables in schema.sql: tips, tip_scan, tip_days. Deploy notify workflow runs both test files first.
+- Public address (no key): GET https://9etscore-notify.godstimesampsonsunju.workers.dev/tips . JSON shape:
+  { generated, today:{day, published}, record:{safe:{won,lost}, bold:{won,lost}},
+    tips:[{ id, kick (ms), day, league, leagueName, home:{id,name,logo}, away:{id,name,logo}, market, tier ("safe"|"bold"),
+            label, strength ("strong"|"good"), passed, total, status ("pending"|"won"|"lost"|"void"),
+            score:{h,a} or null, reasons:[{ok,title,text}] or null (only for the last 2 days), goals:{home:[..],away:[..]} or null }] }
+  Newest kick-off first, last 30 days. Cached for 60 seconds. When today.published is false the tips are not made yet
+  (show "Tips come in the morning"); when it is true and there are none for today show "No strong tip today".
+- Key protected test address: .../tips/run?key=KEY&dry=1 shows what would be saved, nothing written. dry=0 runs a real pass.
+
+### NEXT: step 3, the app (owner works only from his phone, deliver ONE zip with only the changed files)
+- lib/tips.dart: models and a loader for GET notifyBase + "/tips" (notifyBase is in lib/config.dart). Use the existing disk
+  cache (lib/disk_cache.dart) so the screen opens instantly, refresh on open and on pull down.
+- lib/screens/tips_screen.dart (list, tabs, record card) and the analysis screen (can be a second class in the same file).
+- lib/main.dart: add the Tips page and the middle bar item (5 slots, middle one custom as described above; keep the status bar
+  rules from "Rules from the owner"). The nav bar is a NavigationBar with NavigationDestination items near line 298.
+- lib/settings.dart + lib/screens/settings_screen.dart: a setting "tipsEnabled" (default on) that hides the Tips tab.
+- lib/push.dart: add the channel tips_v2 to _channels, and the alert type "tips" so the topic a_tips is subscribed when Tips
+  alert is on (alertTopic(alert) gives "a_<alert>", team topics are "t_<teamId>"). lib/push_sync.dart handles subscriptions.
+  lib/screens/notifications_screen.dart: add the "Tips alert" switch next to the other alert switches.
+- lib/push_open.dart: a tapped push with data type "tips" must open the Tips tab (and the analysis for matchId if easy), not the match.
+- Add a simple test only if easy (CI runs flutter test and it is fatal). Flutter is NOT installed in the Claude workspace, so
+  nothing is compiled there; the owner's GitHub build is the first compile, he sends the red text if it fails.
+- Open question for the owner: should the record card show a percent (77 percent) or only counts (17 won, 5 lost)? Default to
+  counts plus a small percent only if he says so.
+
+### NEXT after that: step 4
+- Update website/privacy.html (and terms if needed): the app now reads public tips from the server and has a Tips alert; no new
+  personal data. Mention the 18+ line and that tips are not betting advice or a promise. Redeploy with the Deploy website workflow.
+- A switch to turn the whole Tips tab off from the server (for example a Worker variable TIPS_ENABLED=0 that makes /tips
+  return enabled:false, and the app hides the tab) in case Google Play objects.
+- Owner has NOT yet checked whether Google Play and AdMob allow a tips app. Google's gambling policy is strict near betting.
+  Never add odds, bookmaker names or betting links. Ask him to read the "Real money gambling" policy in Play Console help or
+  ask Play support before publishing, and mention AdMob limits ads on gambling related content.
+
+### Still unverified (important)
+- The Worker was tested only with made up ESPN data (no internet in the Claude workspace). The owner was asked to open
+  .../tips/run?key=KEY (dry run) after deploying and send the result. If preview is empty it may be that no match passed, or
+  that ESPN's summary names fields differently (check boxscore.form, form and headToHeadGames on one real summary).
+- The Worker now uses TWO timers ("* * * * *" and "*/5 * * * *"). Cloudflare's free plan allows only a few per account; if the
+  deploy complains about timers, tell the owner.
+- A finished match is settled with the final score shown by ESPN, which may include extra time in cup games.
+- If a Tips alert push fails to send it is not retried (better one missed alert than a double alert).
