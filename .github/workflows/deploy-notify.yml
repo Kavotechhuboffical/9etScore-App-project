@@ -24,7 +24,9 @@ jobs:
           node-version: 22
 
       - name: Check the alert logic
-        run: node notify-worker/test.mjs
+        run: |
+          node notify-worker/test.mjs
+          node notify-worker/tips.test.mjs
 
       - name: Find or create the database
         run: |
