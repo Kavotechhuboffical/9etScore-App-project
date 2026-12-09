@@ -600,6 +600,22 @@ made from real numbers only (last 5 results and last meetings), never "sure" or 
   Never add odds, bookmaker names or betting links. Ask him to read the "Real money gambling" policy in Play Console help or
   ask Play support before publishing, and mention AdMob limits ads on gambling related content.
 
+### Tips upgrades 1, 2 and 3 (9 Dec 2026, written, not compiled, Worker part tested with node)
+- Live tip tracking (app only). lib/tips.dart: liveTipFor(market, match) turns the live score and minute into On track, In danger,
+  Already lost or Full time with a plain note ("1 goal so far. Needs 1 more goal"). "In danger" means less time left than about 20
+  minutes for each goal still needed (both teams to score: 22). It is a guide, never a promise. TipLiveStore (tipLive) polls
+  api.fixturesByDate every 30 s for pending tips from 10 minutes before kick-off to 4 hours after, started and stopped by TipsScreen.
+  Tip rows show the live minute, score, pill and note; the analysis page shows a Live now banner. When a match is over but the tip is
+  not marked yet, it reloads /tips about once a minute.
+- Track record page: tap the "30 days" pill on the Tips screen. TipRecordScreen (in lib/screens/tips_screen.dart) has Safe and Bold,
+  win percent (counts only won and lost, void is left out), won, lost, current win streak, a dot for each of the last 20 tips, and every
+  finished tip with "Locked before kick-off" and the time. Needs the new `locked` field from /tips (the old saved copy has none and then
+  the time is simply left out). tipStats() in lib/tips.dart does the counting.
+- Result and morning alerts (Worker): tipResultAlert and tipsReadyAlert in notify-worker/tips.js. Morning push goes to topic a_tips
+  (everyone with Tips alert on), so a follower of a tipped team gets it AND the per-tip push. If that feels like too much, drop the morning one.
+  buildMessage in worker.js now accepts an optional `tag`. No emoji and no dashes in any push text (owner rule).
+- Owner must redeploy the Worker (Deploy notify) AND build the app. The Worker is backward compatible with the old app.
+
 ### Still unverified (important)
 - FIRST REAL RESULT (9 Dec 2026): every count was 0 because real ESPN soccer summaries keep the last 5 results in the top level
   field `lastFiveGames` (fields seen: boxscore, format, gameInfo, lastFiveGames, leaders, broadcasts, pickcenter, hasOdds, rosters,
