@@ -599,10 +599,14 @@ made from real numbers only (last 5 results and last meetings), never "sure" or 
   ask Play support before publishing, and mention AdMob limits ads on gambling related content.
 
 ### Still unverified (important)
-- FIRST REAL RESULT (9 Dec 2026, dry run after deploy #10): scanned 19, preview empty, wouldPublish false. Not yet clear if no match
-  passed or if ESPN's real fields differ. A debug view was added: .../tips/run?key=KEY&dry=1&debug=1 lists the first 8 matches with
-  homeGames, awayGames, meetings (counts found), which fields exist, a sample form game and the closest market. ASK THE OWNER
-  for that result before step 3. If homeGames or awayGames are 0, fix formGames or meetingsOf in notify-worker/tips.js to the real field names.
+- FIRST REAL RESULT (9 Dec 2026): every count was 0 because real ESPN soccer summaries keep the last 5 results in the top level
+  field `lastFiveGames` (fields seen: boxscore, format, gameInfo, lastFiveGames, leaders, broadcasts, pickcenter, hasOdds, rosters,
+  news, header, seasonseries, meta, standings). `headToHeadGames` was NOT present for those matches, so meetings are often 0 and tips
+  will then be "good" with 2 checks (never "strong"). Fixed: formGames now also reads lastFiveGames. The event shape inside it is
+  assumed to match the old form shape (gameResult, atVs, homeTeamScore, awayTeamScore, score). VERIFY with
+  .../tips/run?key=KEY&dry=1&debug=1 (it now shows formEntryKeys, sampleFormGame and seasonSeries for the first match) and look
+  at homeGames and awayGames: they must be 5. If meetings stay 0 everywhere, consider building them from the team schedule feed
+  or from seasonseries, or drop the meetings check from the wording ("Passed 2 of 2").
 - The Worker was tested only with made up ESPN data (no internet in the Claude workspace). The owner was asked to open
   .../tips/run?key=KEY (dry run) after deploying and send the result. If preview is empty it may be that no match passed, or
   that ESPN's summary names fields differently (check boxscore.form, form and headToHeadGames on one real summary).
