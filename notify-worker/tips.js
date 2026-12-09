@@ -47,7 +47,8 @@ function ownOpp(e) {
 
 // Last 5 results of one team, newest first: [{ gf, ga }].
 export function formGames(summary, teamId) {
-  const lists = [((summary.boxscore || {}).form) || [], summary.form || []];
+  // ESPN names it differently in different feeds. Real soccer summaries use lastFiveGames.
+  const lists = [summary.lastFiveGames || [], ((summary.boxscore || {}).form) || [], summary.form || []];
   for (const list of lists) {
     for (const f of list) {
       if (String((f.team || {}).id || '') !== String(teamId)) continue;
@@ -207,6 +208,7 @@ export function explain(m, summary) {
     homeGames: hf.length,
     awayGames: af.length,
     meetings: ms.length,
+    lastFiveGames: !!summary.lastFiveGames,
     boxscoreForm: !!(summary.boxscore && summary.boxscore.form),
     form: !!summary.form,
     headToHead: !!summary.headToHeadGames,
@@ -344,8 +346,10 @@ export async function tipsTick(io) {
         if (!out.debug.length) {
           // the first match also shows which fields ESPN sent, to spot different names
           info.fields = Object.keys(s).slice(0, 25);
-          const f0 = ((s.boxscore || {}).form || s.form || [])[0];
+          const f0 = (s.lastFiveGames || (s.boxscore || {}).form || s.form || [])[0];
+          info.formEntryKeys = f0 ? Object.keys(f0) : null;
           info.sampleFormGame = f0 && f0.events && f0.events[0] ? JSON.stringify(f0.events[0]).slice(0, 400) : null;
+          info.seasonSeries = s.seasonseries ? JSON.stringify(s.seasonseries).slice(0, 300) : null;
         }
         out.debug.push(info);
       }

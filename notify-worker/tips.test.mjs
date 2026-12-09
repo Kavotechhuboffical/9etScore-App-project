@@ -220,6 +220,17 @@ assert.equal(settleResult('dc_away', 2, 1), 'lost');
   assert.ok(r.published.length > 0);
 }
 
+// ---- real ESPN soccer summaries keep the form under lastFiveGames ----
+{
+  const busy = [[2, 1], [1, 1], [3, 1], [2, 0], [1, 2]];
+  const real = { lastFiveGames: [form('1', busy), form('2', busy)] }; // no meetings at all
+  const c = analyse(match('r', T), real);
+  assert.ok(c);
+  assert.equal(c.strength, 'good');
+  assert.equal(c.total, 2);
+  assert.equal(explain(match('r', T), real).homeGames, 5);
+}
+
 // ---- the debug view says why ----
 {
   const busy = [[2, 1], [1, 1], [3, 1], [2, 0], [1, 2]];
