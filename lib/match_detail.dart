@@ -333,7 +333,54 @@ class MatchDetail {
         return out.take(5).toList();
       }
     }
-    return const [];
+    return _seasonMeetings(json, fallback);
+  }
+
+  /// Fallback for when the feed has no headToHeadGames: ESPN's seasonseries
+  /// lists the meetings of these two teams, each with two competitors. The
+  /// Worker reads it the same way. Anything odd is skipped, so the worst case
+  /// is no meetings, as before.
+  static List<PastMeeting> _seasonMeetings(
+      Map<String, dynamic> json, MatchItem fallback) {
+    int? scoreOf(Object? v) {
+      final x = v is Map ? (v['value'] ?? v['displayValue']) : v;
+      return num.tryParse('${x ?? ''}')?.toInt();
+    }
+
+    final out = <PastMeeting>[];
+    for (final series in _l(json['seasonseries'])) {
+      for (final ev in _l(_m(series)['events'])) {
+        final e = _m(ev);
+        Map<String, dynamic>? h;
+        Map<String, dynamic>? a;
+        for (final c in _l(e['competitors'])) {
+          final cm = _m(c);
+          final id = '${_m(cm['team'])['id'] ?? cm['id'] ?? ''}';
+          if (id == fallback.home.id) h = cm;
+          if (id == fallback.away.id) a = cm;
+        }
+        if (h == null || a == null) continue;
+        final hg = scoreOf(h['score']);
+        final ag = scoreOf(a['score']);
+        if (hg == null || ag == null) continue;
+        // In that game our home side may have played away.
+        final flipped = '${h['homeAway'] ?? ''}' == 'away';
+        out.add(PastMeeting(
+          date: DateTime.tryParse('${e['date'] ?? ''}')?.toLocal(),
+          homeName: flipped ? fallback.away.name : fallback.home.name,
+          awayName: flipped ? fallback.home.name : fallback.away.name,
+          homeScore: flipped ? ag : hg,
+          awayScore: flipped ? hg : ag,
+          outcome: hg == ag ? 0 : (hg > ag ? 1 : -1),
+        ));
+      }
+    }
+    out.sort((x, y) {
+      final a = x.date, b = y.date;
+      if (a == null || b == null) return 0;
+      return b.compareTo(a);
+    });
+    return out.take(5).toList();
   }
 
   /// Recent results of one team, newest first.

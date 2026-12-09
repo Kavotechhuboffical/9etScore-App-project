@@ -504,3 +504,25 @@ TipStats tipStats(List<TipItem> tips, String tier) {
   }
   return TipStats(won, lost, voided, streak, settled);
 }
+
+/// The strongest Safe tip of the day, or null when there is no real choice
+/// (fewer than two Safe tips today). Strong beats Good, then more checks
+/// passed, then the earlier kick-off. It is picked from the whole day, so it
+/// does not change once matches start.
+TipItem? tipOfDay(List<TipItem> tips, String today) {
+  final c = tips.where((t) => t.day == today && t.tier == 'safe').toList();
+  if (c.length < 2) return null;
+  double ratio(TipItem t) => t.total == 0 ? 0 : t.passed / t.total;
+  c.sort((a, b) {
+    if (a.isStrong != b.isStrong) return a.isStrong ? -1 : 1;
+    final r = ratio(b).compareTo(ratio(a));
+    if (r != 0) return r;
+    if (a.passed != b.passed) return b.passed.compareTo(a.passed);
+    return a.kick.compareTo(b.kick);
+  });
+  return c.first;
+}
+
+/// A date as the Worker writes a tips day: yyyy-mm-dd.
+String tipDayText(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
