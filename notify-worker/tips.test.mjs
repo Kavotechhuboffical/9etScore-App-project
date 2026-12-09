@@ -1,6 +1,6 @@
 // Checks the Tips engine against made-up ESPN data. `node notify-worker/tips.test.mjs`
 import assert from 'node:assert/strict';
-import { analyse, explain, chooseDaily, settleResult, formGames, meetingsOf, tipsTick, tipsJson, tipAlert, CAP } from './tips.js';
+import { resetEmptyDay, analyse, explain, chooseDaily, settleResult, formGames, meetingsOf, tipsTick, tipsJson, tipAlert, CAP } from './tips.js';
 import { buildMessage } from './worker.js';
 
 // ---- fake ESPN pieces ----
@@ -242,6 +242,37 @@ assert.equal(settleResult('dc_away', 2, 1), 'lost');
   assert.equal(e2.homeGames, 0);
   assert.match(e2.reason, /fewer than 5/);
   assert.equal(e2.boxscoreForm, false);
+}
+
+// ---- reset only works when today has no tips ----
+{
+  const ran = [];
+  const mk = (n) => ({ prepare: (sql) => ({ bind: () => ({ first: async () => ({ n }), run: async () => { ran.push(sql.slice(0, 20)); } }) }) });
+  const bad = await resetEmptyDay(mk(2), Date.parse('2026-12-09T10:00:00Z'));
+  assert.equal(bad.ok, false);
+  assert.equal(ran.length, 0);
+  const good = await resetEmptyDay(mk(0), Date.parse('2026-12-09T10:00:00Z'));
+  assert.equal(good.ok, true);
+  assert.equal(good.day, '2026-12-09');
+  assert.equal(ran.length, 2);
+}
+
+// ---- a dry run looks again even after the day was published ----
+{
+  const busy = [[2, 1], [1, 1], [3, 1], [2, 0], [1, 2]];
+  const store = {
+    openTips: async () => [], getDay: async () => ({ published: true, started: 0 }),
+    scanned: async () => new Set(['q']), candidates: async () => [],
+  };
+  const io = {
+    dry: true, debug: true, now: () => Date.parse('2026-12-09T09:00:00Z'), store,
+    scoreboards: async () => ({ matches: [match('q', Date.parse('2026-12-09T15:00:00Z'))], leagueNames: {} }),
+    summary: async () => ({ lastFiveGames: [form('1', busy), form('2', busy)] }),
+  };
+  const r = await tipsTick(io);
+  assert.equal(r.scanned, 1);
+  assert.equal(r.preview.length, 1);
+  assert.equal(r.debug[0].homeGames, 5);
 }
 
 // ---- dry run saves nothing ----

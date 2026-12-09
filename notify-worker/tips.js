@@ -296,7 +296,8 @@ export async function tipsTick(io) {
 
   const open = await io.store.openTips();
   const dayRow = await io.store.getDay(day);
-  const needPublish = !dayRow || !dayRow.published;
+  // A dry run always looks again, so the debug view works even after the day was published.
+  const needPublish = io.dry || !dayRow || !dayRow.published;
   if (!open.length && !needPublish) return out;
 
   const { matches, leagueNames } = await io.scoreboards(now);
@@ -330,7 +331,7 @@ export async function tipsTick(io) {
     const lo = Math.max(start, now + MIN_LEAD_MS);
     const hi = start + DAY_MS;
     const eligible = matches.filter((m) => m.state === 'pre' && m.kick >= lo && m.kick < hi);
-    const done = await io.store.scanned(day);
+    const done = io.dry ? new Set() : await io.store.scanned(day);
     const todo = eligible.filter((m) => !done.has(m.id));
 
     const rows = [];
@@ -408,6 +409,16 @@ export async function tipsTick(io) {
     }
   }
   return out;
+}
+
+// Owner tool: start today's tips again, but ONLY when today has no tips yet (a tip is never taken back).
+export async function resetEmptyDay(db, now) {
+  const day = dayKey(windowStart(now));
+  const row = await db.prepare('SELECT COUNT(*) AS n FROM tips WHERE day = ?1').bind(day).first();
+  if (row && row.n > 0) return { ok: false, day, error: 'today already has tips and they are locked' };
+  await db.prepare('DELETE FROM tip_scan WHERE day = ?1').bind(day).run();
+  await db.prepare('DELETE FROM tip_days WHERE day = ?1').bind(day).run();
+  return { ok: true, day, note: 'today will be read again within 5 minutes' };
 }
 
 // ---------- storage (Cloudflare D1) ----------

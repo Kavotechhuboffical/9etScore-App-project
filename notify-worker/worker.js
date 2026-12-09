@@ -15,9 +15,10 @@
 //   /test?key=KEY&topic=test   sends one test notification to a topic
 //   /tips                      today's and recent Tips with their record (public, read by the app)
 //   /tips/run?key=KEY&dry=1    one Tips pass, shows what WOULD be saved (dry=0 runs it for real)
+//   /tips/reset?key=KEY        starts today's tips again (only if today has no tips yet)
 //   /tips/run?key=KEY&dry=1&debug=1   the same, and explains why the first matches did or did not pass
 
-import { tipsTick, d1Store, tipsJson } from './tips.js';
+import { tipsTick, d1Store, tipsJson, resetEmptyDay } from './tips.js';
 
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
 const TIPS_CRON = '*/5 * * * *'; // the Tips pass; the every-minute timer does the alerts
@@ -520,6 +521,7 @@ export default {
       const dry = url.searchParams.get('dry') !== '0';
       return json(await run(env, realIO(env, dry)));
     }
+    if (url.pathname === '/tips/reset') return json(await resetEmptyDay(env.DB, Date.now()));
     if (url.pathname === '/tips/run') {
       const dry = url.searchParams.get('dry') !== '0';
       const io = tipsIO(env, dry);
