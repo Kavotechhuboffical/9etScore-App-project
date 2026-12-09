@@ -12,13 +12,15 @@ DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
 /// Opens the date picker as a bottom sheet. Returns the chosen day, or null
 /// if the sheet was closed without choosing. Days outside [first]..[last]
-/// are greyed out and cannot be picked.
+/// are greyed out and cannot be picked. [enabled] can grey out more days
+/// inside that range (Tips uses it for days that have no tips).
 Future<DateTime?> showDateSheet(
   BuildContext context, {
   required DateTime selected,
   required DateTime today,
   required DateTime first,
   required DateTime last,
+  bool Function(DateTime day)? enabled,
 }) {
   return showModalBottomSheet<DateTime>(
     context: context,
@@ -32,6 +34,7 @@ Future<DateTime?> showDateSheet(
       today: _dateOnly(today),
       first: _dateOnly(first),
       last: _dateOnly(last),
+      enabled: enabled,
     ),
   );
 }
@@ -41,11 +44,13 @@ class _DateSheet extends StatefulWidget {
   final DateTime today;
   final DateTime first;
   final DateTime last;
+  final bool Function(DateTime day)? enabled;
   const _DateSheet({
     required this.selected,
     required this.today,
     required this.first,
     required this.last,
+    this.enabled,
   });
 
   @override
@@ -69,7 +74,10 @@ class _DateSheetState extends State<_DateSheet> {
   void _shift(int by) =>
       setState(() => _month = DateTime(_month.year, _month.month + by));
 
-  bool _allowed(DateTime d) => !d.isBefore(widget.first) && !d.isAfter(widget.last);
+  bool _allowed(DateTime d) =>
+      !d.isBefore(widget.first) &&
+      !d.isAfter(widget.last) &&
+      (widget.enabled?.call(d) ?? true);
 
   @override
   Widget build(BuildContext context) {
