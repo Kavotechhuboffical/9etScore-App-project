@@ -1,6 +1,6 @@
 // Checks the Tips engine against made-up ESPN data. `node notify-worker/tips.test.mjs`
 import assert from 'node:assert/strict';
-import { analyse, chooseDaily, settleResult, formGames, meetingsOf, tipsTick, tipsJson, tipAlert, CAP } from './tips.js';
+import { analyse, explain, chooseDaily, settleResult, formGames, meetingsOf, tipsTick, tipsJson, tipAlert, CAP } from './tips.js';
 import { buildMessage } from './worker.js';
 
 // ---- fake ESPN pieces ----
@@ -218,6 +218,19 @@ assert.equal(settleResult('dc_away', 2, 1), 'lost');
   now += 50 * 60000; // past the 45 minute limit
   r = await tipsTick(io);
   assert.ok(r.published.length > 0);
+}
+
+// ---- the debug view says why ----
+{
+  const busy = [[2, 1], [1, 1], [3, 1], [2, 0], [1, 2]];
+  const e = explain(match('x', T), summary(busy, busy, [[2, 1], [1, 1], [3, 0]]));
+  assert.equal(e.homeGames, 5);
+  assert.equal(e.meetings, 3);
+  assert.equal(e.passes, true);
+  const e2 = explain(match('y', T), { somethingElse: 1 });
+  assert.equal(e2.homeGames, 0);
+  assert.match(e2.reason, /fewer than 5/);
+  assert.equal(e2.boxscoreForm, false);
 }
 
 // ---- dry run saves nothing ----

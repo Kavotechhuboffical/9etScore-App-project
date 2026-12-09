@@ -155,6 +155,17 @@ function dcChecks(m, hf, af, ms, side) {
   return checks;
 }
 
+// All markets with their checks for one match.
+function optionsFor(m, hf, af, ms) {
+  const options = [];
+  const add = (market, tier, label, checks) => options.push({ market, tier, label, checks });
+  for (const [market, spec] of Object.entries(GOAL_MARKETS)) add(market, spec.tier, spec.label, goalChecks(spec, m, hf, af, ms));
+  add('btts', 'bold', 'Both teams to score', bttsChecks(m, hf, af, ms));
+  add('dc_home', 'safe', `${m.home.name} or draw`, dcChecks(m, hf, af, ms, 'home'));
+  add('dc_away', 'safe', `${m.away.name} or draw`, dcChecks(m, hf, af, ms, 'away'));
+  return options;
+}
+
 // The best tip for one match, or null. `m` is the parsed match, `summary` is ESPN's match summary.
 export function analyse(m, summary) {
   const hf = formGames(summary, m.home.id);
@@ -162,15 +173,8 @@ export function analyse(m, summary) {
   if (hf.length < 5 || af.length < 5) return null;
   const ms = meetingsOf(summary, m.home.id, m.away.id);
 
-  const options = [];
-  const add = (market, tier, label, checks) => options.push({ market, tier, label, checks });
-  for (const [market, spec] of Object.entries(GOAL_MARKETS)) add(market, spec.tier, spec.label, goalChecks(spec, m, hf, af, ms));
-  add('btts', 'bold', 'Both teams to score', bttsChecks(m, hf, af, ms));
-  add('dc_home', 'safe', `${m.home.name} or draw`, dcChecks(m, hf, af, ms, 'home'));
-  add('dc_away', 'safe', `${m.away.name} or draw`, dcChecks(m, hf, af, ms, 'away'));
-
   const found = [];
-  for (const o of options) {
+  for (const o of optionsFor(m, hf, af, ms)) {
     // Both team checks must pass. The meetings check can make it stronger.
     if (!o.checks[0].ok || !o.checks[1].ok) continue;
     const passed = o.checks.filter((c) => c.ok).length;
@@ -191,6 +195,34 @@ export function analyse(m, summary) {
   if (!found.length) return null;
   found.sort((a, b) => (b.strength === 'strong') - (a.strength === 'strong') || b.score - a.score || (a.tier === 'safe' ? -1 : 1));
   return found[0];
+}
+
+// For the debug view: why a match did or did not become a tip.
+export function explain(m, summary) {
+  const hf = formGames(summary, m.home.id);
+  const af = formGames(summary, m.away.id);
+  const ms = meetingsOf(summary, m.home.id, m.away.id);
+  const out = {
+    match: `${m.home.name} v ${m.away.name}`,
+    homeGames: hf.length,
+    awayGames: af.length,
+    meetings: ms.length,
+    boxscoreForm: !!(summary.boxscore && summary.boxscore.form),
+    form: !!summary.form,
+    headToHead: !!summary.headToHeadGames,
+  };
+  if (hf.length >= 5 && af.length >= 5) {
+    let best = null;
+    for (const o of optionsFor(m, hf, af, ms)) {
+      const w = o.checks[0].w + o.checks[1].w;
+      if (!best || w > best.w) best = { w, text: `${o.label}: ${o.checks[0].w} and ${o.checks[1].w} (need both to pass)`, pass: o.checks[0].ok && o.checks[1].ok };
+    }
+    out.closest = best && best.text;
+    out.passes = !!(best && best.pass);
+  } else {
+    out.reason = 'fewer than 5 recent games for one team';
+  }
+  return out;
 }
 
 // ---------- choosing the day's tips and settling them ----------
@@ -258,6 +290,7 @@ export async function tipsTick(io) {
   const start = windowStart(now);
   const day = dayKey(start);
   const out = { day, settled: [], scanned: 0, published: [], sent: [], preview: [] };
+  if (io.debug) out.debug = [];
 
   const open = await io.store.openTips();
   const dayRow = await io.store.getDay(day);
@@ -306,6 +339,16 @@ export async function tipsTick(io) {
       const s = await io.summary(m);
       if (!s) continue; // try again next pass
       const c = analyse(m, s);
+      if (io.debug && out.debug.length < 8) {
+        const info = explain(m, s);
+        if (!out.debug.length) {
+          // the first match also shows which fields ESPN sent, to spot different names
+          info.fields = Object.keys(s).slice(0, 25);
+          const f0 = ((s.boxscore || {}).form || s.form || [])[0];
+          info.sampleFormGame = f0 && f0.events && f0.events[0] ? JSON.stringify(f0.events[0]).slice(0, 400) : null;
+        }
+        out.debug.push(info);
+      }
       rows.push({ match_id: m.id, day, kick: m.kick, data: c ? JSON.stringify({ m: metaOf(m, leagueNames), c }) : '' });
     }
     out.scanned = rows.length;
