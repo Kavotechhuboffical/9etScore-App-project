@@ -7,6 +7,7 @@ import '../ads/ads_config.dart';
 import '../config.dart';
 import '../services.dart';
 import '../theme.dart';
+import '../widgets/app_toggle.dart';
 import '../widgets/feedback_dialog.dart';
 import '../widgets/reward_dialog.dart';
 import 'competitions_screen.dart';
@@ -71,6 +72,13 @@ class SettingsScreen extends StatelessWidget {
                           subtitle: 'Match alerts, system',
                           onTap: () =>
                               _push(context, const NotificationsScreen()),
+                        ),
+                        _toggleItem(
+                          icon: Icons.gps_fixed,
+                          title: 'Tips tab',
+                          subtitle: 'Show daily football tips',
+                          value: settings.tipsEnabled,
+                          onChanged: settings.setTipsEnabled,
                         ),
                         _item(
                           icon: Icons.palette_outlined,
@@ -280,6 +288,46 @@ class SettingsScreen extends StatelessWidget {
               letterSpacing: 0.6,
               fontWeight: FontWeight.w700,
               color: C.primary)),
+    );
+  }
+
+  Widget _toggleItem({
+    required IconData icon,
+    required String title,
+    String? subtitle,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return InkWell(
+      onTap: () => onChanged(!value),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 56),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        child: Row(
+          children: [
+            Icon(icon, size: 26, color: C.muted),
+            const SizedBox(width: 20),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                      style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                          color: C.ink)),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 2),
+                    Text(subtitle,
+                        style: TextStyle(fontSize: 13, color: C.muted)),
+                  ],
+                ],
+              ),
+            ),
+            AppToggle(value: value, onChanged: onChanged),
+          ],
+        ),
+      ),
     );
   }
 

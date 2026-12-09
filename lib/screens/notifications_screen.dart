@@ -131,6 +131,23 @@ class NotificationsScreen extends StatelessWidget {
                             ),
                           ),
                         ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 20, 20, 6),
+                          child: Text('TIPS',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  letterSpacing: 0.6,
+                                  fontWeight: FontWeight.w700,
+                                  color: C.muted)),
+                        ),
+                        _big(
+                          icon: Icons.gps_fixed,
+                          title: 'Tips alert',
+                          subtitle:
+                              'A new tip when one of your followed teams plays',
+                          value: settings.notifOn('tips'),
+                          onChanged: (v) => settings.setNotif('tips', v),
+                        ),
                       ],
                     ),
                   ),
