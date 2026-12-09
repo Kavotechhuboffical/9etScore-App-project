@@ -296,4 +296,12 @@ assert.equal(settleResult('dc_away', 2, 1), 'lost');
   assert.equal(r.preview.length, 1);
 }
 
+// ---- meetings from seasonseries when headToHeadGames is missing ----
+{
+  const ev = (d, h, a) => ({ date: d, competitors: [{ homeAway: 'home', team: { id: '1' }, score: String(h) }, { homeAway: 'away', team: { id: '2' }, score: String(a) }] });
+  const s = { seasonseries: [{ events: [ev('2026-10-01T00:00:00Z', 2, 1), ev('2026-03-01T00:00:00Z', 0, 3), { date: 'x', competitors: [] }] }] };
+  assert.deepEqual(meetingsOf(s, '1', '2').map((x) => [x.hg, x.ag]), [[2, 1], [0, 3]]);
+  assert.equal(meetingsOf({}, '1', '2').length, 0);
+}
+
 console.log('tips: all checks passed');

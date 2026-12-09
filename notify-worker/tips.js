@@ -80,7 +80,29 @@ export function meetingsOf(summary, homeId, awayId) {
     out.sort((x, y) => y.t - x.t);
     if (out.length) return out.slice(0, 5);
   }
-  return [];
+  return seasonMeetings(summary, homeId, awayId);
+}
+
+// Fallback: ESPN's seasonseries lists the meetings of these two teams in this season,
+// each with two competitors. Read it carefully, any odd entry is skipped.
+function seasonMeetings(summary, homeId, awayId) {
+  const out = [];
+  const series = Array.isArray(summary.seasonseries) ? summary.seasonseries : [];
+  for (const s of series) {
+    for (const e of (s && s.events) || []) {
+      const cs = (e && e.competitors) || [];
+      const score = (c) => num(c && c.score && typeof c.score === 'object' ? c.score.value ?? c.score.displayValue : c && c.score);
+      const h = cs.find((c) => String((c.team || {}).id || c.id || '') === String(homeId));
+      const a = cs.find((c) => String((c.team || {}).id || c.id || '') === String(awayId));
+      if (!h || !a) continue;
+      const hg = score(h);
+      const ag = score(a);
+      if (hg === null || ag === null) continue;
+      out.push({ hg, ag, t: Date.parse(e.date) || 0 });
+    }
+  }
+  out.sort((x, y) => y.t - x.t);
+  return out.slice(0, 5);
 }
 
 // ---------- the checks ----------
@@ -267,7 +289,7 @@ function windowStart(now) {
 
 const metaOf = (m, leagueNames) => ({
   league: m.league,
-  leagueName: leagueNames[m.league] || '',
+  leagueName: leagueNames[m.league] || m.leagueName || '',
   home: { id: m.home.id, name: m.home.name, logo: m.home.logo },
   away: { id: m.away.id, name: m.away.name, logo: m.away.logo },
 });

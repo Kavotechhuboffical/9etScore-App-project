@@ -422,12 +422,16 @@ function realIO(env, dry) {
       const all = await Promise.all(days.map((d) => getJson(`${ESPN}/all/scoreboard?dates=${d}`)));
       const seen = new Map();
       const leagueNames = {};
+      const leagueIds = {};
       for (const j of all) {
         if (!j) continue;
-        for (const l of j.leagues || []) if (l.slug && l.name) leagueNames[l.slug] = l.name;
+        for (const l of j.leagues || []) {
+          if (l.slug && l.name) leagueNames[l.slug] = l.name;
+          if (l.id) leagueIds[String(l.id)] = { slug: l.slug || '', name: l.name || '' };
+        }
         for (const e of j.events || []) seen.set(String(e.id), e);
       }
-      return { events: [...seen.values()], leagueNames };
+      return { events: [...seen.values()], leagueNames, leagueIds };
     },
     async summary(m) {
       const urls = [...(m.league ? [`${ESPN}/${m.league}/summary?event=${m.id}`] : []), `${ESPN}/all/summary?event=${m.id}`];
@@ -479,8 +483,25 @@ function tipsIO(env, dry) {
     summary: base.summary,
     send: base.send,
     async scoreboards(now) {
-      const { events, leagueNames } = await base.scoreboards(now);
-      return { matches: events.map(parseEvent).filter(Boolean), leagueNames };
+      const { events, leagueNames, leagueIds } = await base.scoreboards(now);
+      const matches = [];
+      for (const e of events) {
+        const m = parseEvent(e);
+        if (!m) continue;
+        // The "all" scoreboard often has no league link. Use the league id inside the event uid (l:700) instead.
+        if (!m.league) {
+          const comp = (e.competitions || [])[0] || {};
+          const id = (/l:(\d+)/.exec(`${e.uid || ''} ${comp.uid || ''}`) || [])[1];
+          const info = id && (leagueIds || {})[id];
+          if (info) {
+            m.league = info.slug || '';
+            if (info.slug && info.name) leagueNames[info.slug] = info.name;
+            else if (info.name) m.leagueName = info.name;
+          }
+        }
+        matches.push(m);
+      }
+      return { matches, leagueNames };
     },
   };
 }
