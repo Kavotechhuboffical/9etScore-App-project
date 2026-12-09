@@ -20,6 +20,29 @@ Color get _green => C.dark ? const Color(0xFF3DD68C) : const Color(0xFF1F9D55);
 Color get _red => C.dark ? const Color(0xFFFF6B6B) : const Color(0xFFD64545);
 Color get _amber => C.dark ? const Color(0xFFE0A93B) : const Color(0xFFB7791F);
 
+Color _liveColor(TipLiveKind k) => switch (k) {
+      TipLiveKind.onTrack => _green,
+      TipLiveKind.danger => _amber,
+      TipLiveKind.lost => _red,
+      TipLiveKind.fullTime => C.muted,
+    };
+
+/// "Locked before kick-off" with the time the tip was saved, when known.
+String _lockText(TipItem t) => t.locked == null
+    ? 'Locked before kick-off'
+    : 'Locked before kick-off · ${formatClock(t.locked!)}';
+
+const _kMonths = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+String _shortDate(DateTime d) => '${d.day} ${_kMonths[d.month - 1]}';
+
+void _openRecord(BuildContext context, bool bold) {
+  Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => TipRecordScreen(initialBold: bold)));
+}
+
 /// The round middle button of the bottom bar: teal fill, gold ring, navy target.
 class TipsNavIcon extends StatelessWidget {
   final bool selected;
@@ -109,12 +132,14 @@ class _TipsScreenState extends State<TipsScreen> {
     tipsStore.addListener(_onStore);
     tipOpenRequest.addListener(_maybeOpen);
     tipsStore.load();
+    tipLive.start();
   }
 
   @override
   void dispose() {
     tipsStore.removeListener(_onStore);
     tipOpenRequest.removeListener(_maybeOpen);
+    tipLive.stop();
     super.dispose();
   }
 
@@ -123,6 +148,13 @@ class _TipsScreenState extends State<TipsScreen> {
     setState(() {});
     _warm();
     _maybeOpen();
+    // New tips may already be playing: look at the live scores now.
+    tipLive.refresh();
+  }
+
+  Future<void> _reload() async {
+    await tipsStore.load();
+    await tipLive.refresh(force: true);
   }
 
   /// Looks up today's matches quietly, so a tap on a team opens at once.
@@ -190,7 +222,11 @@ class _TipsScreenState extends State<TipsScreen> {
                   style: TextStyle(
                       fontSize: 22, fontWeight: FontWeight.w800, color: C.ink)),
               const Spacer(),
-              if (d != null) _RecordPill(record: _bold ? d.bold : d.safe),
+              if (d != null)
+                _RecordPill(
+                  record: _bold ? d.bold : d.safe,
+                  onTap: () => _openRecord(context, _bold),
+                ),
             ],
           ),
         ),
@@ -277,7 +313,7 @@ class _TipsScreenState extends State<TipsScreen> {
         header,
         Expanded(
           child: HapticRefresh(
-            onRefresh: tipsStore.load,
+            onRefresh: _reload,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: EdgeInsets.zero,
@@ -329,13 +365,25 @@ class _TierChip extends StatelessWidget {
 /// A thin record button for the header: the last 30 days, won and lost.
 class _RecordPill extends StatelessWidget {
   final TipRecord record;
-  const _RecordPill({required this.record});
+  final VoidCallback onTap;
+  const _RecordPill({required this.record, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: _pill(),
+    );
+  }
+
+  Widget _pill() {
     return Container(
       height: 28,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.only(left: 12, right: 6),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: C.border),
@@ -358,6 +406,8 @@ class _RecordPill extends StatelessWidget {
           Text('${record.lost}',
               style: TextStyle(
                   fontSize: 13, fontWeight: FontWeight.w800, color: _red)),
+          const SizedBox(width: 2),
+          Icon(Icons.chevron_right, size: 16, color: C.muted),
         ],
       ),
     );
@@ -437,6 +487,36 @@ class _StatusPill extends StatelessWidget {
         icon = Icons.schedule;
         text = 'Pending';
     }
+    return _PillBox(color: color, icon: icon, text: text);
+  }
+}
+
+/// How a tip is doing while its match is on: On track, In danger, and so on.
+class _LivePill extends StatelessWidget {
+  final TipLive live;
+  const _LivePill(this.live);
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = switch (live.kind) {
+      TipLiveKind.onTrack => Icons.trending_up,
+      TipLiveKind.danger => Icons.warning_amber_rounded,
+      TipLiveKind.lost => Icons.trending_down,
+      TipLiveKind.fullTime => Icons.schedule,
+    };
+    return _PillBox(
+        color: _liveColor(live.kind), icon: icon, text: live.pill);
+  }
+}
+
+class _PillBox extends StatelessWidget {
+  final Color color;
+  final IconData icon;
+  final String text;
+  const _PillBox({required this.color, required this.icon, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
@@ -455,6 +535,26 @@ class _StatusPill extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A small lock line: the tip was saved before kick-off and cannot change.
+class _LockLine extends StatelessWidget {
+  final TipItem tip;
+  const _LockLine(this.tip);
+
+  @override
+  Widget build(BuildContext context) => Row(
+        children: [
+          Icon(Icons.lock_outline, size: 13, color: C.muted),
+          const SizedBox(width: 5),
+          Expanded(
+            child: Text(_lockText(tip),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: C.muted)),
+          ),
+        ],
+      );
 }
 
 /// One team: crest, name and the score once the match is over. Tapping the
@@ -521,10 +621,12 @@ class _TipRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final finished = tip.status == 'won' || tip.status == 'lost';
+    final finished = tip.isSettled;
     return ListenableBuilder(
-      listenable: favorites,
-      builder: (context, _) => InkWell(
+      listenable: Listenable.merge([favorites, tipLive]),
+      builder: (context, _) {
+        final live = tip.isPending ? tipLive.of(tip.id) : null;
+        return InkWell(
         onTap: () => _openAnalysis(context, tip),
         child: Container(
           decoration: BoxDecoration(
@@ -538,11 +640,14 @@ class _TipRow extends StatelessWidget {
                 width: 56,
                 child: Padding(
                   padding: const EdgeInsets.only(top: 3),
-                  child: Text(finished ? 'FT' : formatClock(tip.kick),
+                  child: Text(
+                      live != null
+                          ? live.minute
+                          : (finished ? 'FT' : formatClock(tip.kick)),
                       style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: C.muted)),
+                          color: live != null ? C.primary : C.muted)),
                 ),
               ),
               Expanded(
@@ -557,12 +662,12 @@ class _TipRow extends StatelessWidget {
                       ),
                     _TeamLine(
                         team: tip.home,
-                        score: tip.scoreHome,
+                        score: live?.home ?? tip.scoreHome,
                         onTap: () => _openTeam(context, tip, true)),
                     const SizedBox(height: 8),
                     _TeamLine(
                         team: tip.away,
-                        score: tip.scoreAway,
+                        score: live?.away ?? tip.scoreAway,
                         onTap: () => _openTeam(context, tip, false)),
                     const SizedBox(height: 10),
                     Row(
@@ -588,16 +693,28 @@ class _TipRow extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        _StatusPill(tip.status),
+                        live != null
+                            ? _LivePill(live)
+                            : _StatusPill(tip.status),
                       ],
                     ),
+                    const SizedBox(height: 6),
+                    if (live != null)
+                      Text(live.note,
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: _liveColor(live.kind)))
+                    else
+                      _LockLine(tip),
                   ],
                 ),
               ),
             ],
           ),
         ),
-      ),
+      );
+      },
     );
   }
 }
@@ -640,12 +757,17 @@ class TipAnalysisScreen extends StatelessWidget {
                 ),
               ),
               Expanded(
-                child: ListView(
+                child: ListenableBuilder(
+                  listenable: tipLive,
+                  builder: (context, _) {
+                    final live = tip.isPending ? tipLive.of(tip.id) : null;
+                    final banner = _banner(live);
+                    return ListView(
                   padding: EdgeInsets.zero,
                   children: [
-                    _matchRow(context),
-                    _tipRow(),
-                    if (_banner() != null) _banner()!,
+                    _matchRow(context, live),
+                    _tipRow(live),
+                    if (banner != null) banner,
                     const _Band('Why we picked it'),
                     ..._reasons(),
                     if (goalsHome != null && goalsAway != null) ...[
@@ -665,6 +787,8 @@ class TipAnalysisScreen extends StatelessWidget {
                           style: TextStyle(fontSize: 12, color: C.muted)),
                     ),
                   ],
+                );
+                  },
                 ),
               ),
               // A small banner ad stays at the bottom. It takes no space until
@@ -682,11 +806,12 @@ class TipAnalysisScreen extends StatelessWidget {
   }
 
   /// The match, with a chevron: tap it for the full match details.
-  Widget _matchRow(BuildContext context) {
-    final finished = tip.status == 'won' || tip.status == 'lost';
-    final when = tip.leagueName.isEmpty
-        ? (finished ? 'Full time' : formatClock(tip.kick))
-        : '${tip.leagueName} · ${finished ? 'Full time' : formatClock(tip.kick)}';
+  Widget _matchRow(BuildContext context, TipLive? live) {
+    final finished = tip.isSettled;
+    final stage = live != null
+        ? live.minute
+        : (finished ? 'Full time' : formatClock(tip.kick));
+    final when = tip.leagueName.isEmpty ? stage : '${tip.leagueName} · $stage';
     return InkWell(
       onTap: () => _openMatch(context, tip),
       child: Container(
@@ -704,13 +829,13 @@ class TipAnalysisScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   _TeamLine(
                       team: tip.home,
-                      score: tip.scoreHome,
+                      score: live?.home ?? tip.scoreHome,
                       crest: 28,
                       onTap: () => _openTeam(context, tip, true)),
                   const SizedBox(height: 8),
                   _TeamLine(
                       team: tip.away,
-                      score: tip.scoreAway,
+                      score: live?.away ?? tip.scoreAway,
                       crest: 28,
                       onTap: () => _openTeam(context, tip, false)),
                 ],
@@ -724,7 +849,7 @@ class TipAnalysisScreen extends StatelessWidget {
   }
 
   /// The tip itself: its name, how many checks passed, and the status.
-  Widget _tipRow() {
+  Widget _tipRow(TipLive? live) {
     return Container(
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: C.border)),
@@ -745,22 +870,34 @@ class TipAnalysisScreen extends StatelessWidget {
                 Text(
                     'Passed ${tip.passed} of ${tip.total} checks · ${tip.isStrong ? 'Strong' : 'Good'}',
                     style: TextStyle(fontSize: 13, color: C.muted)),
+                const SizedBox(height: 6),
+                _LockLine(tip),
               ],
             ),
           ),
           const SizedBox(width: 8),
-          _StatusPill(tip.status),
+          live != null ? _LivePill(live) : _StatusPill(tip.status),
         ],
       ),
     );
   }
 
-  Widget? _banner() {
+  Widget? _banner(TipLive? live) {
+    if (live != null) {
+      final icon = switch (live.kind) {
+        TipLiveKind.onTrack => Icons.trending_up,
+        TipLiveKind.danger => Icons.warning_amber_rounded,
+        TipLiveKind.lost => Icons.trending_down,
+        TipLiveKind.fullTime => Icons.schedule,
+      };
+      return _bannerBox(_liveColor(live.kind), icon,
+          'Live now. ${live.pill}. ${live.minute}, score ${live.home} - ${live.away}. ${live.note}.');
+    }
     if (tip.status == 'void') {
       return _bannerBox(C.muted, Icons.remove_circle_outline,
           'Void. The match did not finish, so this tip is not counted.');
     }
-    if ((tip.status == 'won' || tip.status == 'lost') && tip.hasScore) {
+    if (tip.isSettled && tip.hasScore) {
       final won = tip.status == 'won';
       final goals = tip.scoreHome! + tip.scoreAway!;
       return _bannerBox(
@@ -875,6 +1012,287 @@ class TipAnalysisScreen extends StatelessWidget {
                       fontSize: 15, fontWeight: FontWeight.w700, color: C.ink)),
             ),
         ],
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------ track record
+
+/// Every finished tip of one kind, with the win percent, the current winning
+/// streak and a dot for each of the last 20 tips. Losses are shown too.
+class TipRecordScreen extends StatefulWidget {
+  final bool initialBold;
+  const TipRecordScreen({super.key, this.initialBold = false});
+
+  @override
+  State<TipRecordScreen> createState() => _TipRecordScreenState();
+}
+
+class _TipRecordScreenState extends State<TipRecordScreen> {
+  late bool _bold = widget.initialBold;
+
+  @override
+  Widget build(BuildContext context) {
+    final tier = _bold ? 'bold' : 'safe';
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlayStyle(dark: C.dark),
+      child: Scaffold(
+        backgroundColor: C.bg,
+        body: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 12, 16, 4),
+                child: Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'Back',
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: Icon(Icons.arrow_back, color: C.ink),
+                    ),
+                    Text('Track record',
+                        style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            color: C.ink)),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                child: Row(
+                  children: [
+                    _TierChip('Safe', !_bold, () => setState(() => _bold = false)),
+                    const SizedBox(width: 8),
+                    _TierChip('Bold', _bold, () => setState(() => _bold = true)),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: ListenableBuilder(
+                  listenable: tipsStore,
+                  builder: (context, _) => _body(tier),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _body(String tier) {
+    final d = tipsStore.data;
+    if (d == null) {
+      return const _Message(
+          title: 'No record to show yet',
+          line: 'Go back to Tips and pull down to load it.');
+    }
+    final st = tipStats(d.tips, tier);
+    final listed = d.tips.where((t) => t.tier == tier && !t.isPending).toList()
+      ..sort((a, b) => b.kick.compareTo(a.kick));
+    final last = st.settled.take(20).toList().reversed.toList();
+
+    return HapticRefresh(
+      onRefresh: tipsStore.load,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
+        children: [
+          _summary(st),
+          if (last.isNotEmpty) ...[
+            const _Band('Last 20 tips'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final t in last)
+                    Container(
+                      width: 16,
+                      height: 16,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: t.status == 'won' ? _green : _red,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+              child: Text('Green is a win, red is a loss. Newest on the right.',
+                  style: TextStyle(fontSize: 12, color: C.muted)),
+            ),
+          ],
+          if (listed.isNotEmpty) ...[
+            const _Band('Every finished tip, last 30 days'),
+            for (final t in listed) _RecordRow(tip: t),
+          ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
+            child: Text(
+                'Every tip is saved before kick-off. Nobody can change or delete it afterwards, and wins and losses both show here.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: C.muted)),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+            child: Text(_kFooter,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: C.muted)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _summary(TipStats st) {
+    if (st.played == 0) {
+      return Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: C.border)),
+        ),
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
+        child: Column(
+          children: [
+            Text('No finished tips yet',
+                style: TextStyle(
+                    fontSize: 15, fontWeight: FontWeight.w700, color: C.ink)),
+            const SizedBox(height: 4),
+            Text('Results show here after the matches end.',
+                style: TextStyle(fontSize: 13, color: C.muted)),
+          ],
+        ),
+      );
+    }
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: C.border)),
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text('${st.percent}%',
+                  style: TextStyle(
+                      fontSize: 40,
+                      fontWeight: FontWeight.w800,
+                      height: 1.0,
+                      color: C.ink)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(
+                      'won, ${st.won} of ${st.played} finished tips in the last 30 days',
+                      style: TextStyle(fontSize: 13, color: C.muted)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              _Stat('Won', '${st.won}', _green),
+              _Stat('Lost', '${st.lost}', _red),
+              _Stat('Win streak', '${st.streak}', C.ink),
+            ],
+          ),
+          if (st.played < 10) ...[
+            const SizedBox(height: 14),
+            Text('Early days. With only a few tips the percent can change a lot.',
+                style: TextStyle(fontSize: 12, color: C.muted)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color color;
+  const _Stat(this.label, this.value, this.color);
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(value,
+                style: TextStyle(
+                    fontSize: 22, fontWeight: FontWeight.w800, color: color)),
+            const SizedBox(height: 2),
+            Text(label, style: TextStyle(fontSize: 12, color: C.muted)),
+          ],
+        ),
+      );
+}
+
+/// One finished tip in the track record. Tap for the analysis.
+class _RecordRow extends StatelessWidget {
+  final TipItem tip;
+  const _RecordRow({required this.tip});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => _openAnalysis(context, tip),
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: C.border)),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 56,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: Text(_shortDate(tip.kick),
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: C.muted)),
+              ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${tip.home.name} v ${tip.away.name}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: C.ink)),
+                  const SizedBox(height: 3),
+                  Text(
+                      tip.hasScore
+                          ? '${tip.label}  ${tip.scoreHome} - ${tip.scoreAway}'
+                          : tip.label,
+                      style: TextStyle(fontSize: 13, color: C.ink)),
+                  const SizedBox(height: 4),
+                  _LockLine(tip),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            _StatusPill(tip.status),
+          ],
+        ),
       ),
     );
   }

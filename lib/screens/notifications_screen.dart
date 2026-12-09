@@ -144,7 +144,7 @@ class NotificationsScreen extends StatelessWidget {
                           icon: Icons.gps_fixed,
                           title: 'Tips alert',
                           subtitle:
-                              'A new tip when one of your followed teams plays',
+                              'Tips ready each morning, plus new tips and results for your followed teams',
                           value: settings.notifOn('tips'),
                           onChanged: (v) => settings.setNotif('tips', v),
                         ),
