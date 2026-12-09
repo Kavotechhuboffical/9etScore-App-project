@@ -607,6 +607,9 @@ made from real numbers only (last 5 results and last meetings), never "sure" or 
   .../tips/run?key=KEY&dry=1&debug=1 (it now shows formEntryKeys, sampleFormGame and seasonSeries for the first match) and look
   at homeGames and awayGames: they must be 5. If meetings stay 0 everywhere, consider building them from the team schedule feed
   or from seasonseries, or drop the meetings check from the wording ("Passed 2 of 2").
+- 9 Dec 2026: after the lastFiveGames fix the dry run came back empty (scanned 0) because the real 5 minute timer had already run with the
+  old code and saved today as published with no tips. Added .../tips/reset?key=KEY (only works when today has no tips) and made dry runs
+  always scan fresh (ignoring the published flag). Next: owner deploys, opens /tips/reset, then /tips/run?key=KEY&dry=1&debug=1, and /tips later.
 - The Worker was tested only with made up ESPN data (no internet in the Claude workspace). The owner was asked to open
   .../tips/run?key=KEY (dry run) after deploying and send the result. If preview is empty it may be that no match passed, or
   that ESPN's summary names fields differently (check boxscore.form, form and headToHeadGames on one real summary).
