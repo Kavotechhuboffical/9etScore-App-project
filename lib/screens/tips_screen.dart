@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../models.dart' show formatClock;
 import '../theme.dart';
 import '../tips.dart';
+import '../widgets/ad_banner.dart';
 import '../widgets/haptic_refresh.dart';
 import '../widgets/match_tile.dart' show TeamLogo;
 
@@ -109,15 +110,28 @@ class _TipsScreenState extends State<TipsScreen> {
   Widget build(BuildContext context) {
     final d = tipsStore.data;
     final tier = _bold ? 'bold' : 'safe';
-    final children = <Widget>[
-      Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-        child: Text('Tips',
-            style: TextStyle(
-                fontSize: 24, fontWeight: FontWeight.w800, color: C.ink)),
-      ),
-      _Segments(bold: _bold, onChanged: (v) => setState(() => _bold = v)),
-    ];
+    // The header (title, record pill, Safe or Bold) stays fixed. Only the
+    // list below it scrolls.
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+          child: Row(
+            children: [
+              Text('Tips',
+                  style: TextStyle(
+                      fontSize: 24, fontWeight: FontWeight.w800, color: C.ink)),
+              const Spacer(),
+              if (d != null) _RecordPill(record: _bold ? d.bold : d.safe),
+            ],
+          ),
+        ),
+        _Segments(bold: _bold, onChanged: (v) => setState(() => _bold = v)),
+        const SizedBox(height: 4),
+      ],
+    );
+    final children = <Widget>[];
 
     if (d == null) {
       children.add(const SizedBox(height: 24));
@@ -132,11 +146,9 @@ class _TipsScreenState extends State<TipsScreen> {
         ));
       }
     } else {
-      final rec = _bold ? d.bold : d.safe;
-      children.add(_RecordCard(record: rec, bold: _bold));
       if (_bold) {
         children.add(Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
           child: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
@@ -193,13 +205,21 @@ class _TipsScreenState extends State<TipsScreen> {
           style: TextStyle(fontSize: 12, color: C.muted)),
     ));
 
-    return HapticRefresh(
-      onRefresh: tipsStore.load,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.zero,
-        children: children,
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        header,
+        Expanded(
+          child: HapticRefresh(
+            onRefresh: tipsStore.load,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.zero,
+              children: children,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -258,50 +278,40 @@ class _Segments extends StatelessWidget {
   }
 }
 
-class _RecordCard extends StatelessWidget {
+/// A thin record button for the header: the last 30 days, won and lost.
+class _RecordPill extends StatelessWidget {
   final TipRecord record;
-  final bool bold;
-  const _RecordCard({required this.record, required this.bold});
+  const _RecordPill({required this.record});
 
   @override
   Widget build(BuildContext context) {
-    Widget stat(String label, int n, Color color) => Expanded(
-          child: Column(
-            children: [
-              Text('$n',
-                  style: TextStyle(
-                      fontSize: 40, fontWeight: FontWeight.w800, color: color)),
-              Text(label, style: TextStyle(fontSize: 13, color: C.muted)),
-            ],
-          ),
-        );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-        decoration: BoxDecoration(
-          color: C.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: C.border),
-        ),
-        child: Column(
-          children: [
-            Text('LAST 30 DAYS · ${bold ? 'BOLD' : 'SAFE'} TIPS',
-                style: TextStyle(
-                    fontSize: 11,
-                    letterSpacing: 0.6,
-                    fontWeight: FontWeight.w700,
-                    color: C.muted)),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                stat('Won', record.won, _green),
-                Container(width: 1, height: 44, color: C.border),
-                stat('Lost', record.lost, _red),
-              ],
-            ),
-          ],
-        ),
+    return Container(
+      height: 30,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: C.surface,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: C.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('30 days',
+              style: TextStyle(
+                  fontSize: 12, fontWeight: FontWeight.w600, color: C.muted)),
+          const SizedBox(width: 10),
+          Icon(Icons.check, size: 14, color: _green),
+          const SizedBox(width: 2),
+          Text('${record.won}',
+              style: TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w800, color: _green)),
+          const SizedBox(width: 10),
+          Icon(Icons.close, size: 14, color: _red),
+          const SizedBox(width: 2),
+          Text('${record.lost}',
+              style: TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w800, color: _red)),
+        ],
       ),
     );
   }
@@ -559,6 +569,13 @@ class TipAnalysisScreen extends StatelessWidget {
                         style: TextStyle(fontSize: 12, color: C.muted)),
                   ],
                 ),
+              ),
+              // A small banner ad stays at the bottom. It takes no space until
+              // an ad has loaded.
+              Container(
+                width: double.infinity,
+                color: C.nav,
+                child: const Center(child: AdBanner()),
               ),
             ],
           ),
