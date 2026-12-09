@@ -616,6 +616,13 @@ made from real numbers only (last 5 results and last meetings), never "sure" or 
   buildMessage in worker.js now accepts an optional `tag`. No emoji and no dashes in any push text (owner rule).
 - Owner must redeploy the Worker (Deploy notify) AND build the app. The Worker is backward compatible with the old app.
 
+### Tips step 4 (9 Dec 2026, written)
+- Wording check: the only betting-like text was "Bold tips pay more but lose more often." Now "Bold tips are riskier and lose more often."
+  No odds, bookmaker names, stakes or betting links anywhere in lib/, website/ or the push texts. Terms still say not to rely on the app for betting decisions (kept on purpose).
+- website/privacy.html: new Tips section (reads tips from our Cloudflare service, IP like any server, not betting advice, no odds, 18+), Tips alert in Notifications and Permissions. website/terms.html: new Tips section. website/index.html: FAQ "What are Tips?". Dates are 9 December 2026. Redeploy with Deploy website.
+- Off switch: notify-worker/worker.js tipsEnabled(), table tips_switch (schema.sql), /tips/switch?key=KEY&on=0 or 1. The app already hides the tab when /tips says enabled:false.
+- Still open for the owner: read Google Play's "Real money gambling" policy (or ask Play support) before publishing. Note AdMob may limit ads near gambling content; the Tip analysis page has a banner ad. If unsure, remove that banner first.
+
 ### Still unverified (important)
 - FIRST REAL RESULT (9 Dec 2026): every count was 0 because real ESPN soccer summaries keep the last 5 results in the top level
   field `lastFiveGames` (fields seen: boxscore, format, gameInfo, lastFiveGames, leaders, broadcasts, pickcenter, hasOdds, rosters,
