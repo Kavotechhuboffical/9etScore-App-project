@@ -19,7 +19,9 @@ State of the project:
   Read the section "## Tips feature" near the bottom of this file BEFORE doing anything. It has the full design and the next steps.
 
 Work order:
-1. TIPS STEP 3 (the app): Tips screen, middle Tips button in the bottom bar, Tips alert switch. Details in "## Tips feature".
+1. TIPS STEP 3 (the app) is WRITTEN (9 Dec 2026, not compiled): lib/tips.dart, lib/screens/tips_screen.dart, main.dart (5 tabs, middle Tips button),
+   settings (Tips tab switch), push (tips_v2 channel, a_tips topic), notifications screen (Tips alert), push_open (tap opens Tips). Owner must build it
+   and send any red text. Also fixed in the Worker: league names (read from the uid l:ID) and a seasonseries fallback for meetings.
 2. TIPS STEP 4: update the privacy page, a switch to turn the whole Tips tab off, and a Google Play rules check.
    Before step 3, ask the owner for the result of the Worker dry run (see "Still unverified" in the Tips section).
 3. The one time "Remove ads" purchase (P6) waits until the owner has a Google Play account. It needs the app registered in
@@ -573,7 +575,7 @@ made from real numbers only (last 5 results and last meetings), never "sure" or 
   (show "Tips come in the morning"); when it is true and there are none for today show "No strong tip today".
 - Key protected test address: .../tips/run?key=KEY&dry=1 shows what would be saved, nothing written. dry=0 runs a real pass.
 
-### NEXT: step 3, the app (owner works only from his phone, deliver ONE zip with only the changed files)
+### DONE (written, waits for the first build): step 3, the app (owner works only from his phone, deliver ONE zip with only the changed files)
 - lib/tips.dart: models and a loader for GET notifyBase + "/tips" (notifyBase is in lib/config.dart). Use the existing disk
   cache (lib/disk_cache.dart) so the screen opens instantly, refresh on open and on pull down.
 - lib/screens/tips_screen.dart (list, tabs, record card) and the analysis screen (can be a second class in the same file).
