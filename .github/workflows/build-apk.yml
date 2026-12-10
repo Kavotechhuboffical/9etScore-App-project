@@ -108,6 +108,10 @@ jobs:
 
       - run: flutter pub get
 
+      # League number -> name table, so no match shows a number like L776.
+      - name: Read ESPN league list
+        run: python3 tool/league_ids.py
+
       - name: Generate app icons
         run: dart run flutter_launcher_icons
 
