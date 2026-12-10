@@ -742,17 +742,24 @@ class _TipRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(
-                width: 56,
+                width: 64,
                 child: Padding(
-                  padding: const EdgeInsets.only(top: 3),
-                  child: Text(
-                      live != null
-                          ? live.minute
-                          : (finished ? 'FT' : formatClock(tip.kick)),
-                      style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: live != null ? C.primary : C.muted)),
+                  padding: const EdgeInsets.only(top: 3, right: 4),
+                  // One line always: with large phone text it shrinks to fit.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                        live != null
+                            ? live.minute
+                            : (finished ? 'FT' : formatClock(tip.kick)),
+                        maxLines: 1,
+                        softWrap: false,
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: live != null ? C.primary : C.muted)),
+                  ),
                 ),
               ),
               Expanded(
