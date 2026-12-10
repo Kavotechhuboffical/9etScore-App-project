@@ -16,6 +16,10 @@ on:
         description: "Show REAL ads (use only for the build you publish; never tap your own ads)"
         type: boolean
         default: false
+      crash_test:
+        description: "Add a Test a crash button (testing only, not for Google Play)"
+        type: boolean
+        default: false
       ads_off:
         description: "Build with NO ads library at all (to test if ads cause a launch crash)"
         type: boolean
@@ -164,6 +168,7 @@ jobs:
           if [ "${{ inputs.all_abis }}" = "true" ]; then TARGET=""; fi
           DEFINES=""
           if [ "${{ inputs.live_ads }}" = "true" ]; then DEFINES="--dart-define=TEST_ADS=false"; fi
+          if [ "${{ inputs.crash_test }}" = "true" ]; then DEFINES="$DEFINES --dart-define=CRASH_TEST=true"; fi
           flutter build apk --release --no-shrink --split-per-abi $TARGET --build-number=${{ github.run_number }} $DEFINES
 
       - name: Build release AAB (Google Play)
