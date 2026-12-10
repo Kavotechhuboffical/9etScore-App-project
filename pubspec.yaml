@@ -42,6 +42,11 @@ flutter:
   assets:
     - assets/icon/icon.png
   fonts:
+    # Score numbers only. The build downloads this file.
+    - family: ChakraPetch
+      fonts:
+        - asset: assets/fonts/ChakraPetch-Bold.ttf
+          weight: 700
     - family: Inter
       fonts:
         - asset: assets/fonts/Inter-Regular.ttf
