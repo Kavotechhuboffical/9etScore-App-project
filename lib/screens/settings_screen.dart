@@ -126,6 +126,13 @@ class SettingsScreen extends StatelessWidget {
                                   title: 'Privacy policy',
                                   url: privacyPolicyUrl)),
                         ),
+                        if (AdService.instance.privacyOptionsRequired)
+                          _item(
+                            icon: Icons.privacy_tip_outlined,
+                            title: 'Ad privacy choices',
+                            subtitle: 'Change your ad permission',
+                            onTap: AdService.instance.showPrivacyOptions,
+                          ),
                         _item(
                           icon: Icons.description_outlined,
                           title: 'Terms and conditions',

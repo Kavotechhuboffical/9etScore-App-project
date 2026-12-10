@@ -254,7 +254,7 @@ class MatchAnalysisScreen extends StatelessWidget {
               ),
               const SizedBox(height: 14),
               Text(
-                  'This is a guide from past results, not a promise. Football is unpredictable, and anything can happen on the day. Never risk money you cannot afford to lose. 18+ only.',
+                  'This is a guide from past results, not a promise. Football is unpredictable, and anything can happen on the day. 9etScore does not offer betting.',
                   style: TextStyle(fontSize: 14, height: 1.45, color: C.ink)),
             ],
           ),
