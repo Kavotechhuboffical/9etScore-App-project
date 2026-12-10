@@ -3,6 +3,30 @@
 Hand this file to Claude in a new chat together with this zip and say
 "continue from REMAINING.md, one step at a time".
 
+## LATEST (updated 10 Dec 2026). Read this first. It replaces the older "Work order" below.
+
+### Done today
+- AAB option: "Build APK" workflow has tick boxes build_apk (default on) and build_aab (for Google Play, also tick live_ads).
+- Score style: font Chakra Petch (downloaded by the workflow into assets/fonts), home goals teal, away goals gold,
+  ":" between them on the match page. On a live goal only the scoring side flips and grows, GOAL tag in its colour.
+- Europe/UK ad consent popup (lib/ads/ad_service.dart, UMP) and Settings row "Ad privacy choices".
+  AdMob message "9etScore Europe" is published (EEA, UK, Switzerland, Do not consent on).
+- Match analysis warning now says "9etScore does not offer betting."
+- TESTED on the owner's phone: popup (UK VPN), "Ad privacy choices", new score colours on a live match.
+
+### Still to check
+- See the goal effect during a real live goal.
+- Run one build with build_aab ticked (not yet confirmed).
+- AdMob, Blocking controls: confirm gambling ads are blocked.
+- The share picture and past match scores still use the old score style.
+
+### Next (one at a time, ask the owner first)
+1. Crash reports (Firebase Crashlytics): code WRITTEN 10 Dec, not built yet. Test with the crash_test tick box. Redeploy website.
+2. Update popup (works once the app is on Google Play).
+3. Rating popup.
+4. Optional: player page, top scorers (check the free feed has them), large text check.
+5. Waiting for a Google Play account: Play upload and the "Remove ads" purchase.
+
 ## START HERE (updated 8 Dec 2026, hand-over to the owner's OTHER Claude account)
 Read this section first. The owner works ONLY from his phone, no laptop, everything must run on GitHub. He wants
 complete ready-to-use files (not diffs), minimal targeted changes, and plain simple explanations (like a primary school
