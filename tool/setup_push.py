@@ -27,6 +27,8 @@ JSON_FILE = APP / "google-services.json"
 PACKAGE = "com.getscore.app"
 PLUGIN_ID = "com.google.gms.google-services"
 PLUGIN_VERSION = "4.4.2"
+CRASH_ID = "com.google.firebase.crashlytics"
+CRASH_VERSION = "3.0.8"
 MARK = "getscore-push"
 
 META = """<!-- getscore-push -->
@@ -123,6 +125,29 @@ def patch_app_build():
     print(f"{path.name}: plugin applied")
 
 
+def add_crashlytics():
+    """Puts the Crashlytics plugin right after the Google services plugin."""
+    for folder in (ANDROID, APP):
+        name = "settings" if folder == ANDROID else "build"
+        path = pick(folder / f"{name}.gradle.kts", folder / f"{name}.gradle")
+        text = path.read_text()
+        if CRASH_ID in text:
+            continue
+        kts = path.suffix == ".kts"
+
+        def both(m):
+            line = m.group(0)
+            return line + "\n" + line.replace(PLUGIN_ID, CRASH_ID).replace(
+                PLUGIN_VERSION, CRASH_VERSION)
+
+        text, n = re.subn(
+            rf"(?m)^.*{re.escape(PLUGIN_ID)}.*$", both, text, count=1)
+        if n == 0:
+            fail(f"could not add Crashlytics to {path.name}")
+        path.write_text(text)
+        print(f"{path.name}: Crashlytics added ({'kts' if kts else 'groovy'})")
+
+
 def patch_manifest():
     if not MANIFEST.exists():
         fail("AndroidManifest.xml not found.")
@@ -179,5 +204,6 @@ if __name__ == "__main__":
     check_json()
     patch_settings()
     patch_app_build()
+    add_crashlytics()
     patch_manifest()
     write_resources()
