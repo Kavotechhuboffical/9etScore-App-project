@@ -89,6 +89,27 @@ void main() {
     expect(detail.hasForm, true);
   });
 
+  test('reads recent form from lastFiveGames', () {
+    final detail = MatchDetail.fromEspn({
+      'lastFiveGames': [
+        {
+          'team': {'id': '10'},
+          'events': [
+            {
+              'gameResult': 'W',
+              'score': '2-0',
+              'atVs': 'vs',
+              'gameDate': '2026-11-21T15:00:00Z',
+              'opponent': {'displayName': 'Rivals FC'},
+            },
+          ],
+        },
+      ],
+    }, match);
+    expect(detail.homeForm.single.score, '2 - 0');
+    expect(detail.hasFormTab, true);
+  });
+
   test('reads last meetings and counts wins for each side', () {
     Map<String, dynamic> game(String at, String home, String away, String date) =>
         {
