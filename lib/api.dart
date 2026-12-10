@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 
 import 'config.dart';
+import 'league_ids.dart';
 import 'disk_cache.dart';
 import 'highlights.dart';
 import 'models.dart';
@@ -255,6 +256,7 @@ class ApiClient {
 
   /// ESPN league code -> display name, filled in as leagues are met.
   final Map<String, String> leagueNames = {
+    ...espnLeagueNames,
     ..._knownNames,
     for (final l in leagues) l.code: l.name,
   };
@@ -330,6 +332,12 @@ class ApiClient {
   String leagueName(String code) {
     final known = leagueNames[code];
     if (known != null && !isGenericName(known)) return known;
+    final m = RegExp(r'^l(\d+)$').firstMatch(code);
+    if (m != null) {
+      // Never show ESPN's league number to people.
+      final slug = _knownLeagueIds[m.group(1)] ?? espnLeagueSlugs[m.group(1)];
+      return leagueNames[slug] ?? 'Football';
+    }
     if (code.isEmpty) return 'Football';
     return code.toUpperCase();
   }
@@ -345,6 +353,7 @@ class ApiClient {
     '720': 'ger.1',
     '710': 'fra.1',
     '2': 'uefa.champions',
+    '776': 'uefa.europa',
   };
 
   /// A match that has not been played yet may only tell us its competition by
@@ -354,7 +363,7 @@ class ApiClient {
     final m = RegExp(r'^l(\d+)$').firstMatch(code);
     if (m == null) return code;
     final id = m.group(1)!;
-    final known = _slugs[code] ?? _knownLeagueIds[id];
+    final known = _slugs[code] ?? _knownLeagueIds[id] ?? espnLeagueSlugs[id];
     if (known != null) return known;
     try {
       final json = await _get(
@@ -423,7 +432,9 @@ class ApiClient {
       final info = index[id];
       slug = '${info?['slug'] ?? ''}';
       name = '${info?['name'] ?? ''}';
-      if (slug.isEmpty) slug = _knownLeagueIds[id] ?? 'l$id';
+      if (slug.isEmpty) {
+        slug = _knownLeagueIds[id] ?? espnLeagueSlugs[id] ?? 'l$id';
+      }
     }
     final code = slug!;
     var label = name;

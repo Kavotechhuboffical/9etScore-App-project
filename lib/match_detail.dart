@@ -385,7 +385,12 @@ class MatchDetail {
 
   /// Recent results of one team, newest first.
   static List<FormGame> _formFor(Map<String, dynamic> json, String teamId) {
-    final sources = [_l(_m(json['boxscore'])['form']), _l(json['form'])];
+    // Real soccer summaries use lastFiveGames; the other two are older shapes.
+    final sources = [
+      _l(json['lastFiveGames']),
+      _l(_m(json['boxscore'])['form']),
+      _l(json['form']),
+    ];
     for (final list in sources) {
       for (final f in list) {
         final fm = _m(f);
