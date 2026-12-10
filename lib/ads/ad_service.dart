@@ -22,6 +22,15 @@ class AdService extends ChangeNotifier {
 
   Future<void>? _initFuture;
 
+  bool _canRequest = false;
+  bool _privacyOptions = false;
+
+  /// True once Google's consent check says ads may be requested.
+  bool get canRequestAds => _canRequest;
+
+  /// True where people must be able to change their choice (Europe, UK).
+  bool get privacyOptionsRequired => _privacyOptions;
+
   RewardedAd? _rewarded;
   bool _loadingRewarded = false;
   bool _showing = false;
@@ -84,18 +93,85 @@ class AdService extends ChangeNotifier {
       // Let the app finish opening first, so the ads library never starts
       // at the same moment as the app itself.
       await Future<void>.delayed(const Duration(seconds: 2));
+      // Ask for permission first where the law needs it.
+      await _askConsent();
+      await _readConsent();
+      if (!_canRequest) {
+        _initFuture = null; // for example no network: try again later
+        return;
+      }
       await MobileAds.instance.initialize();
       _loadRewarded();
       _loadInterstitial();
       _loadAppOpen();
     } catch (e) {
       debugPrint('Ads could not start: $e');
+      _initFuture = null;
+    }
+  }
+
+  // --------------------------------------------------------------- consent
+
+  /// Shows Google's permission message if this person needs to see it.
+  Future<void> _askConsent() {
+    final done = Completer<void>();
+    void finish() {
+      if (!done.isCompleted) done.complete();
+    }
+
+    ConsentInformation.instance.requestConsentInfoUpdate(
+      ConsentRequestParameters(),
+      () async {
+        try {
+          await ConsentForm.loadAndShowConsentFormIfRequired((_) => finish());
+        } catch (_) {
+          finish();
+        }
+      },
+      (_) => finish(),
+    );
+    return done.future;
+  }
+
+  /// Reads the answer. Tells listeners only when something changed.
+  Future<void> _readConsent() async {
+    final can = await ConsentInformation.instance.canRequestAds();
+    final options = await ConsentInformation.instance
+            .getPrivacyOptionsRequirementStatus() ==
+        PrivacyOptionsRequirementStatus.required;
+    if (can == _canRequest && options == _privacyOptions) return;
+    _canRequest = can;
+    _privacyOptions = options;
+    notifyListeners();
+  }
+
+  /// Settings button: lets the person change their choice.
+  Future<void> showPrivacyOptions() async {
+    try {
+      await ConsentForm.showPrivacyOptionsForm((_) async {
+        // Ads loaded under the old choice are thrown away.
+        _interstitial?.dispose();
+        _interstitial = null;
+        _appOpen?.dispose();
+        _appOpen = null;
+        _rewarded?.dispose();
+        _rewarded = null;
+        await _readConsent();
+        if (_canRequest) {
+          _loadRewarded();
+          _loadInterstitial();
+          _loadAppOpen();
+        }
+      });
+    } catch (e) {
+      debugPrint('Privacy options could not open: $e');
     }
   }
 
   // ---------------------------------------------------------- interstitial
 
   void _loadInterstitial() {
+    if (!_canRequest) return;
     if (_interstitial != null || _loadingInterstitial) return;
     _loadingInterstitial = true;
     try {
@@ -258,6 +334,7 @@ class AdService extends ChangeNotifier {
   // -------------------------------------------------------------- app open
 
   void _loadAppOpen() {
+    if (!_canRequest) return;
     if (_appOpen != null || _loadingAppOpen) return;
     _loadingAppOpen = true;
     try {
@@ -357,6 +434,7 @@ class AdService extends ChangeNotifier {
   // -------------------------------------------------------------- rewarded
 
   void _loadRewarded() {
+    if (!_canRequest) return;
     if (_rewarded != null || _loadingRewarded) return;
     _loadingRewarded = true;
     try {
