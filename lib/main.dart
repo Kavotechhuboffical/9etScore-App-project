@@ -9,6 +9,7 @@ import 'screens/favorites_screen.dart';
 import 'ads/ad_offer.dart';
 import 'ads/ad_observer.dart';
 import 'ads/ad_service.dart';
+import 'crash.dart';
 import 'push.dart';
 import 'push_open.dart';
 import 'push_sync.dart';
@@ -28,6 +29,8 @@ import 'widgets/goal_banner.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // First, so a crash during start up is reported too.
+  await initCrashReports();
   await Future.wait([
     favorites.load(),
     settings.load(),
