@@ -5,6 +5,7 @@ import '../match_detail.dart';
 import '../match_insight.dart';
 import '../models.dart';
 import '../theme.dart';
+import '../widgets/ad_banner.dart';
 import '../widgets/match_tile.dart' show TeamLogo;
 
 Color get _green => C.dark ? const Color(0xFF3DD68C) : const Color(0xFF1F9D55);
@@ -39,11 +40,18 @@ class MatchAnalysisScreen extends StatelessWidget {
                       onPressed: () => Navigator.of(context).maybePop(),
                       icon: Icon(Icons.arrow_back, color: C.ink),
                     ),
-                    Text('Match analysis',
-                        style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            color: C.ink)),
+                    Expanded(
+                      child: Text('Match analysis',
+                          style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                              color: C.ink)),
+                    ),
+                    IconButton(
+                      tooltip: 'About this analysis',
+                      onPressed: () => _showInfo(context),
+                      icon: Icon(Icons.info_outline, color: C.ink),
+                    ),
                   ],
                 ),
               ),
@@ -73,10 +81,16 @@ class MatchAnalysisScreen extends StatelessWidget {
                             style: TextStyle(fontSize: 12, color: C.muted)),
                       ),
                     ],
-                    _warning(),
                     const SizedBox(height: 28),
                   ],
                 ),
+              ),
+              // A small banner ad stays at the bottom. It takes no space until
+              // an ad has loaded.
+              Container(
+                width: double.infinity,
+                color: C.nav,
+                child: const Center(child: AdBanner()),
               ),
             ],
           ),
@@ -213,25 +227,38 @@ class MatchAnalysisScreen extends StatelessWidget {
     );
   }
 
-  Widget _warning() {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: _amber.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.warning_amber_rounded, size: 20, color: _amber),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-                'This is a guide from past results, not a promise. Football is unpredictable, and anything can happen on the day. Never risk money you cannot afford to lose. 18+ only.',
-                style: TextStyle(fontSize: 13, height: 1.4, color: C.ink)),
+  void _showInfo(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: C.surface,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.warning_amber_rounded, size: 22, color: _amber),
+                  const SizedBox(width: 10),
+                  Text('Before you rely on this',
+                      style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: C.ink)),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text(
+                  'This is a guide from past results, not a promise. Football is unpredictable, and anything can happen on the day. Never risk money you cannot afford to lose. 18+ only.',
+                  style: TextStyle(fontSize: 14, height: 1.45, color: C.ink)),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
