@@ -382,3 +382,12 @@ assert.equal(settleResult('dc_away', 2, 1), 'lost');
 }
 
 console.log('tips: all checks passed');
+
+// ---- a new tips day starts at 12:00am Nigeria time (23:00 UTC) ----
+{
+  const store = { recent: async () => [], getDay: async () => null };
+  const { tipsJson } = await import('./tips.js');
+  assert.equal((await tipsJson(store, Date.parse('2026-12-09T22:59:00Z'))).today.day, '2026-12-09');
+  assert.equal((await tipsJson(store, Date.parse('2026-12-09T23:00:00Z'))).today.day, '2026-12-10');
+  assert.equal((await tipsJson(store, Date.parse('2026-12-10T05:19:00Z'))).today.day, '2026-12-10');
+}

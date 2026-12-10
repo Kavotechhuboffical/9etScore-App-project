@@ -1,6 +1,6 @@
 // 9etScore Tips: the daily tips engine that runs inside the notify Worker.
 //
-// Every morning it looks at the day's matches, reads each team's last 5 results
+// Just after midnight (Nigeria time) it looks at the day's matches, reads each team's last 5 results
 // and the last meetings from ESPN's match summary, runs simple checks, and
 // keeps the few best matches as tips. A tip is LOCKED when it is saved: it is
 // never changed or deleted, only marked won, lost or void when the match ends.
@@ -12,7 +12,7 @@
 const DAY_MS = 86400000;
 const MIN_MS = 60000;
 
-export const START_HOUR_UTC = 7; // a tips day starts at 07:00 UTC
+export const TZ_OFFSET_MS = 60 * MIN_MS; // Nigeria is UTC+1: a tips day starts at 12:00am Nigeria time
 export const MAX_SCANS = 20; // match summaries per pass (free plan: 50 outside calls, a summary may try 2 addresses)
 export const PUBLISH_AFTER_MS = 45 * MIN_MS; // publish at the latest 45 minutes after the day's first pass
 export const MIN_LEAD_MS = 30 * MIN_MS; // a tip must kick off at least 30 minutes after it is published
@@ -278,14 +278,11 @@ export function settleResult(market, hg, ag) {
 
 // ---------- one pass ----------
 
-const dayKey = (ms) => new Date(ms).toISOString().slice(0, 10);
+// The Nigeria calendar date (yyyy-mm-dd) at this moment.
+const dayKey = (ms) => new Date(ms + TZ_OFFSET_MS).toISOString().slice(0, 10);
 
-function windowStart(now) {
-  const d = new Date(now);
-  let s = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), START_HOUR_UTC);
-  if (now < s) s -= DAY_MS;
-  return s;
-}
+// 12:00am Nigeria time of the current day, as a UTC timestamp.
+const windowStart = (now) => Date.parse(`${dayKey(now)}T00:00:00Z`) - TZ_OFFSET_MS;
 
 const metaOf = (m, leagueNames) => ({
   league: m.league,
@@ -340,7 +337,7 @@ export function tipResultAlert(t, status, hg, ag) {
   };
 }
 
-// The morning push, sent once when the day's tips are published: goes to everyone who has Tips alert on.
+// The "tips are ready" push, sent once when the day's tips are published: goes to everyone who has Tips alert on.
 export function tipsReadyAlert(tips, day) {
   const count = (tier) => tips.filter((t) => t.tier === tier).length;
   const part = (n, name) => `${n} ${name} ${n === 1 ? 'tip' : 'tips'}`;
