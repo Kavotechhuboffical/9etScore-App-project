@@ -627,7 +627,7 @@ made from real numbers only (last 5 results and last meetings), never "sure" or 
 - Share a tip: share icon at the top right of the Tip analysis page. lib/widgets/tip_share_card.dart (teams, tip, Safe or Bold, Strong or Good,
   lock time or the result with the final score, "not a promise, 18+"). No odds, no money. Settled tips are shared honestly (Won or Lost).
 - Tip of the day: tipOfDay() in lib/tips.dart. Strongest SAFE tip of today (Strong first, then more checks passed, then earlier kick-off),
-  only when there are at least 2 Safe tips today. Gold ring and a star at the top of Today on the Safe tab (_FeaturedTip in tips_screen.dart).
+  only when there are at least 2 Safe tips today. A star and label at the top of Today on the Safe tab, no ring or box (owner asked; _FeaturedTip in tips_screen.dart).
   Picked from the whole day, so it does not change after matches start. Bold has none.
 - Match analysis: 3 dots menu on the match page, after Share. lib/match_insight.dart reads the Form data the match page already loads
   (last 5 of each team and last meetings) and writes plain lines: goals look likely or few, both teams scoring common or less common,
