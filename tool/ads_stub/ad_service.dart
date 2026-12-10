@@ -8,6 +8,9 @@ class AdService extends ChangeNotifier {
 
   bool get adFree => true;
   int get adFreeMinutesLeft => 0;
+  bool get canRequestAds => false;
+  bool get privacyOptionsRequired => false;
+  Future<void> showPrivacyOptions() async {}
 
   Future<void> load() async {}
   Future<void> init() async {}
