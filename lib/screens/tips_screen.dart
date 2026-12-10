@@ -321,7 +321,7 @@ class _TipsScreenState extends State<TipsScreen> {
         byDay.putIfAbsent(shown, () => []);
         days = [shown];
       }
-      // The strongest Safe tip of today gets a gold ring at the top.
+      // The strongest Safe tip of today goes at the top.
       final featured = tier == 'safe' ? tipOfDay(d.tips, d.today) : null;
       for (final day in days) {
         final list = byDay[day]!..sort((a, b) => a.kick.compareTo(b.kick));
@@ -334,10 +334,10 @@ class _TipsScreenState extends State<TipsScreen> {
           children.add(_Message(
               title: d.published
                   ? 'No strong tip today'
-                  : 'Tips come in the morning',
+                  : 'Tips are coming',
               line: d.published
                   ? 'We only show a tip when the numbers are strong enough.'
-                  : 'Check back after the morning. Tips are made once a day.'));
+                  : 'Check back soon. New tips are made after 12:00am.'));
         } else {
           final star = day == d.today ? featured : null;
           if (star != null) children.add(_FeaturedTip(tip: star));
@@ -722,10 +722,7 @@ class _TeamLine extends StatelessWidget {
 /// tip and its status. Tap the row for the analysis.
 class _TipRow extends StatelessWidget {
   final TipItem tip;
-
-  /// No line under the row (used inside the gold ring of Tip of the day).
-  final bool flat;
-  const _TipRow({required this.tip, this.flat = false});
+  const _TipRow({required this.tip});
 
   @override
   Widget build(BuildContext context) {
@@ -737,11 +734,9 @@ class _TipRow extends StatelessWidget {
         return InkWell(
         onTap: () => _openAnalysis(context, tip),
         child: Container(
-          decoration: flat
-              ? null
-              : BoxDecoration(
-                  border: Border(bottom: BorderSide(color: C.border)),
-                ),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: C.border)),
+          ),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -829,44 +824,33 @@ class _TipRow extends StatelessWidget {
   }
 }
 
-/// Tip of the day: the strongest Safe tip, in a gold ring at the top of Today.
+/// Tip of the day: the strongest Safe tip, at the top of Today with a star.
 class _FeaturedTip extends StatelessWidget {
   final TipItem tip;
   const _FeaturedTip({required this.tip});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _kGold, width: 1.8),
-        color: _kGold.withValues(alpha: 0.07),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-              child: Row(
-                children: [
-                  const Icon(Icons.star_rounded, size: 18, color: _kGold),
-                  const SizedBox(width: 6),
-                  const Text('Tip of the day',
-                      style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.3,
-                          color: _kGold)),
-                ],
-              ),
-            ),
-            _TipRow(tip: tip, flat: true),
-          ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Row(
+            children: [
+              Icon(Icons.star_rounded, size: 18, color: _kGold),
+              SizedBox(width: 6),
+              Text('Tip of the day',
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.3,
+                      color: _kGold)),
+            ],
+          ),
         ),
-      ),
+        _TipRow(tip: tip),
+      ],
     );
   }
 }
