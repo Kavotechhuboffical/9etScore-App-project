@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../crash.dart';
 import '../ads/ad_service.dart';
 import '../ads/ads_config.dart';
 import '../config.dart';
@@ -142,6 +143,13 @@ class SettingsScreen extends StatelessWidget {
                                   title: 'Terms and conditions',
                                   url: termsUrl)),
                         ),
+                        if (kCrashTest)
+                          _item(
+                            icon: Icons.bug_report_outlined,
+                            title: 'Test a crash',
+                            subtitle: 'Closes the app on purpose',
+                            onTap: testCrash,
+                          ),
                         _item(
                           icon: Icons.info_outline,
                           title: 'About 9etScore',
