@@ -26,6 +26,7 @@ class _AdBannerState extends State<AdBanner> {
   BannerAd? _ad;
   bool _loaded = false;
   bool _failed = false;
+  bool _loading = false;
 
   @override
   void initState() {
@@ -52,9 +53,12 @@ class _AdBannerState extends State<AdBanner> {
   }
 
   Future<void> _load() async {
+    if (_loading) return;
+    _loading = true;
     try {
       await AdService.instance.init();
       if (!mounted || AdService.instance.adFree) return;
+      if (!AdService.instance.canRequestAds) return;
       final ad = BannerAd(
         adUnitId: kBannerUnitId,
         size: widget.large ? AdSize.mediumRectangle : AdSize.banner,
@@ -82,6 +86,8 @@ class _AdBannerState extends State<AdBanner> {
       await ad.load();
     } catch (_) {
       if (mounted) setState(() => _failed = true);
+    } finally {
+      _loading = false;
     }
   }
 

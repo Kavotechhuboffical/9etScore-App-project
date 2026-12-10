@@ -312,17 +312,22 @@ class _MatchTileState extends State<MatchTile> with TickerProviderStateMixin {
             padding: const EdgeInsets.only(right: 8),
             child: Icon(Icons.star, size: 16, color: C.gold),
           ),
-        _scoreText(match.notStarted ? '' : (goals ?? ''), justScored),
+        _scoreText(match.notStarted ? '' : (goals ?? ''),
+            identical(team, match.home)),
       ],
     );
   }
 
   /// The score flips over like an airport board when that side scores.
-  Widget _scoreText(String text, bool justScored) {
+  Widget _scoreText(String text, bool home) {
     return FlipScore(
       text,
       animate: match.isLive,
-      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: C.ink),
+      style: TextStyle(
+          fontFamily: scoreFont,
+          fontSize: 17,
+          fontWeight: FontWeight.w700,
+          color: scoreColor(home)),
     );
   }
 }

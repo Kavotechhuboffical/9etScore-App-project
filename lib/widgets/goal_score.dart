@@ -4,6 +4,12 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 
+/// Font used only for score numbers.
+const scoreFont = 'ChakraPetch';
+
+/// Home goals are teal, away goals are gold (same as Match pulse).
+Color scoreColor(bool home) => home ? C.primary : C.gold;
+
 int _goals(String? s) => int.tryParse(s ?? '') ?? 0;
 
 bool _reduceMotion(BuildContext context) =>
@@ -116,13 +122,28 @@ class _PopScoreState extends State<PopScore>
     duration: const Duration(milliseconds: 3200),
   );
 
+  bool _homeScored = false;
+  bool _awayScored = false;
+
   @override
   void didUpdateWidget(PopScore oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final up = _goals(widget.home) > _goals(oldWidget.home) ||
-        _goals(widget.away) > _goals(oldWidget.away);
-    if (widget.animate && up) _c.forward(from: 0);
+    final home = _goals(widget.home) > _goals(oldWidget.home);
+    final away = _goals(widget.away) > _goals(oldWidget.away);
+    if (widget.animate && (home || away)) {
+      _homeScored = home;
+      _awayScored = away;
+      _c.forward(from: 0);
+    }
   }
+
+  Widget _side(String goals, bool home, double scale) => Transform.scale(
+        scale: scale,
+        child: FlipScore(goals,
+            animate: widget.animate,
+            style: widget.style
+                .copyWith(fontFamily: scoreFont, color: scoreColor(home))),
+      );
 
   @override
   void dispose() {
@@ -141,16 +162,19 @@ class _PopScoreState extends State<PopScore>
 
         // Pop: quick grow in the first 12 %, settle back by 35 %.
         double scale = 1;
-        Color? color;
         if (active && !still) {
           scale = t < 0.12
               ? 1 + 0.4 * (t / 0.12)
               : t < 0.35
                   ? 1.4 - 0.4 * Curves.easeOut.transform((t - 0.12) / 0.23)
                   : 1;
-          color = Color.lerp(C.gold, widget.style.color,
-              Curves.easeOut.transform((t / 0.6).clamp(0.0, 1.0)));
         }
+        // The tag takes the colour of the side that scored.
+        final tagColor = _homeScored && !_awayScored ? C.primary : C.gold;
+        final onTag =
+            _homeScored && !_awayScored ? C.onPrimary : Colors.black87;
+        final home = widget.home;
+        final away = widget.away;
 
         // Tag: fades in fast, holds, fades out at the end.
         final tag = !active
@@ -164,11 +188,23 @@ class _PopScoreState extends State<PopScore>
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Transform.scale(
-              scale: scale,
-              child: Text(widget.text,
-                  style: widget.style.copyWith(color: color)),
-            ),
+            if (home == null && away == null)
+              Text(widget.text, style: widget.style)
+            else
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _side(home ?? '0', true, _homeScored ? scale : 1),
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                        horizontal: (widget.style.fontSize ?? 20) * 0.25),
+                    child: Text(':',
+                        style: widget.style.copyWith(
+                            fontFamily: scoreFont, color: C.muted)),
+                  ),
+                  _side(away ?? '0', false, _awayScored ? scale : 1),
+                ],
+              ),
             const SizedBox(height: 4),
             Stack(
               alignment: Alignment.center,
@@ -184,21 +220,21 @@ class _PopScoreState extends State<PopScore>
                           padding: const EdgeInsets.symmetric(
                               horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
-                            color: C.gold,
+                            color: tagColor,
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Row(
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(Icons.sports_soccer,
-                                  size: 12, color: Colors.black87),
+                                  size: 12, color: onTag),
                               SizedBox(width: 4),
                               Text('GOAL',
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w800,
                                     letterSpacing: 1,
-                                    color: Colors.black87,
+                                    color: onTag,
                                   )),
                             ],
                           ),
