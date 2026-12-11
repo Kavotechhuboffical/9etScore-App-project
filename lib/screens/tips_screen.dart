@@ -9,6 +9,7 @@ import '../widgets/ad_banner.dart';
 import '../widgets/date_sheet.dart';
 import '../widgets/haptic_refresh.dart';
 import '../widgets/match_tile.dart' show TeamLogo;
+import '../widgets/slide_titles.dart';
 import '../widgets/tip_share_card.dart';
 import 'match_screen.dart';
 import 'team_screen.dart' show openTeam;
@@ -259,9 +260,13 @@ class _TipsScreenState extends State<TipsScreen> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
           child: Row(
             children: [
-              _TierChip('Safe', !_bold, () => setState(() => _bold = false)),
-              const SizedBox(width: 8),
-              _TierChip('Bold', _bold, () => setState(() => _bold = true)),
+              SlideTitles(
+                labels: const ['Safe', 'Bold'],
+                index: _bold ? 1 : 0,
+                onChanged: (i) => setState(() => _bold = i == 1),
+                big: 20,
+                small: 16,
+              ),
               const Spacer(),
               if (d != null)
                 _DayButton(
@@ -360,13 +365,22 @@ class _TipsScreenState extends State<TipsScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         header,
+        // Swipe left for Bold, right for Safe.
         Expanded(
-          child: HapticRefresh(
-            onRefresh: _reload,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.zero,
-              children: children,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragEnd: (d) {
+              final v = d.primaryVelocity ?? 0;
+              if (v.abs() < 250) return;
+              setState(() => _bold = v < 0);
+            },
+            child: HapticRefresh(
+              onRefresh: _reload,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.zero,
+                children: children,
+              ),
             ),
           ),
         ),
@@ -376,40 +390,6 @@ class _TipsScreenState extends State<TipsScreen> {
 }
 
 // ---------------------------------------------------------------- pieces
-
-/// Small Safe or Bold button, same style as the league chips on Scores.
-class _TierChip extends StatelessWidget {
-  final String label;
-  final bool on;
-  final VoidCallback onTap;
-  const _TierChip(this.label, this.on, this.onTap);
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        if (on) return;
-        HapticFeedback.selectionClick();
-        onTap();
-      },
-      child: Container(
-        height: 30,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: on ? C.primarySoft : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: on ? C.primary : C.border),
-        ),
-        child: Text(label,
-            style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: on ? C.primary : C.ink)),
-      ),
-    );
-  }
-}
 
 /// A thin record button for the header: the last 30 days, won and lost.
 /// The calendar button next to Safe and Bold. Looks exactly like the one on
@@ -1224,9 +1204,13 @@ class _TipRecordScreenState extends State<TipRecordScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
                 child: Row(
                   children: [
-                    _TierChip('Safe', !_bold, () => setState(() => _bold = false)),
-                    const SizedBox(width: 8),
-                    _TierChip('Bold', _bold, () => setState(() => _bold = true)),
+                    SlideTitles(
+                      labels: const ['Safe', 'Bold'],
+                      index: _bold ? 1 : 0,
+                      onChanged: (i) => setState(() => _bold = i == 1),
+                      big: 20,
+                      small: 16,
+                    ),
                   ],
                 ),
               ),
