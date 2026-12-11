@@ -355,6 +355,23 @@ TipLive? liveTipFor(String market, MatchItem m) {
       final waiting = h == 0 ? m.home.name : m.away.name;
       return make(left < 22 ? TipLiveKind.danger : TipLiveKind.onTrack,
           '$waiting still to score');
+    case 'under25':
+      if (total >= 3) {
+        return make(TipLiveKind.lost, '${_goalWord(total)}, over the limit');
+      }
+      if (total == 2) {
+        return make(TipLiveKind.danger, '2 goals so far. One more and it is lost');
+      }
+      return make(TipLiveKind.onTrack, '${_goalWord(total)} so far');
+    case 'btts_no':
+      if (h >= 1 && a >= 1) {
+        return make(TipLiveKind.lost, 'Both teams have scored');
+      }
+      if (h == 0 && a == 0) {
+        return make(TipLiveKind.onTrack, 'Neither team has scored yet');
+      }
+      final blank = h == 0 ? m.home.name : m.away.name;
+      return make(TipLiveKind.onTrack, '$blank still without a goal');
     case 'dc_home':
     case 'dc_away':
       final mine = market == 'dc_home' ? h : a;
@@ -364,6 +381,25 @@ TipLive? liveTipFor(String market, MatchItem m) {
             mine > other ? 'Ahead right now' : 'Level right now');
       }
       return make(TipLiveKind.danger, 'Behind by ${other - mine}');
+    case 'home_win':
+    case 'away_win':
+      final winSide = market == 'home_win' ? h : a;
+      final winOther = market == 'home_win' ? a : h;
+      if (winSide > winOther) {
+        return make(TipLiveKind.onTrack, 'Ahead right now');
+      }
+      if (winSide == winOther) {
+        // Level is normal early on, a worry late in the match.
+        return make(left < 30 ? TipLiveKind.danger : TipLiveKind.onTrack,
+            'Level right now. Needs a goal to win');
+      }
+      return make(TipLiveKind.danger, 'Behind by ${winOther - winSide}');
+    case 'dc_12':
+      if (h != a) {
+        return make(TipLiveKind.onTrack, 'One team is ahead');
+      }
+      return make(left < 25 ? TipLiveKind.danger : TipLiveKind.onTrack,
+          'Level right now. Needs a winner');
   }
   return null;
 }
