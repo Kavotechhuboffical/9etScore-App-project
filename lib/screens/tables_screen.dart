@@ -9,6 +9,7 @@ import '../widgets/league_logo.dart';
 import '../widgets/match_tile.dart';
 import '../widgets/skeleton.dart';
 import '../widgets/standings_table.dart';
+import '../widgets/top_scorers.dart';
 import 'team_screen.dart';
 
 /// League tables. Picked competitions come first and the first one opens.
@@ -21,6 +22,7 @@ class TablesScreen extends StatefulWidget {
 
 class _TablesScreenState extends State<TablesScreen> {
   String? _code;
+  bool _scorers = false;
   final Map<String, List<StandingRow>> _data = {};
   bool _loading = false;
   String? _error;
@@ -183,13 +185,10 @@ class _TablesScreenState extends State<TablesScreen> {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
           child: Row(
             children: [
-              Expanded(
-                child: Text('Tables',
-                    style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
-                        color: C.ink)),
-              ),
+              _mode('Table', false),
+              const SizedBox(width: 8),
+              _mode('Top scorers', true),
+              const SizedBox(width: 4),
               IconButton(
                 tooltip: 'Table guide',
                 onPressed: _showInfo,
@@ -208,8 +207,36 @@ class _TablesScreenState extends State<TablesScreen> {
             ],
           ),
         ),
-        Expanded(child: _body()),
+        Expanded(
+          child: _scorers && _code != null
+              ? TopScorers(_code!, key: ValueKey(_code))
+              : _body(),
+        ),
       ],
+    );
+  }
+
+  /// Half-width button: Table or Top scorers.
+  Widget _mode(String label, bool scorers) {
+    final on = _scorers == scorers;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() => _scorers = scorers),
+        child: Container(
+          height: 40,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: on ? C.primarySoft : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: on ? C.primary : C.border),
+          ),
+          child: Text(label,
+              style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: on ? C.primary : C.muted)),
+        ),
+      ),
     );
   }
 

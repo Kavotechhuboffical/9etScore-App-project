@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../crash.dart';
+import '../store.dart';
 import '../ads/ad_service.dart';
 import '../ads/ads_config.dart';
 import '../config.dart';
@@ -190,13 +191,17 @@ class SettingsScreen extends StatelessWidget {
     showFeedbackDialog(context);
   }
 
-  static void _rate(BuildContext context) {
-    // Placeholder until the app is on Google Play (playStoreUrl in config.dart).
+  static Future<void> _rate(BuildContext context) async {
+    if ((kRatingPopup || kShareLink) && kStoreLink.isNotEmpty) {
+      if (await openStore()) return;
+      if (!context.mounted) return;
+    }
     _say(context, 'Rating opens once 9etScore is on Google Play.');
   }
 
   static void _share() {
-    final link = playStoreUrl.isEmpty ? '' : '\n$playStoreUrl';
+    const store = kShareLink ? kStoreLink : playStoreUrl;
+    final link = store.isEmpty ? '' : '\n$store';
     Share.share(
         'Follow live football scores, tables and highlights with 9etScore.$link');
   }
