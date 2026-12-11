@@ -10,6 +10,7 @@ import 'ads/ad_offer.dart';
 import 'ads/ad_observer.dart';
 import 'ads/ad_service.dart';
 import 'crash.dart';
+import 'store.dart';
 import 'push.dart';
 import 'push_open.dart';
 import 'push_sync.dart';
@@ -241,6 +242,12 @@ class _HomeShellState extends State<HomeShell> {
     settings.addListener(_rebuild);
     tipsStore.addListener(_rebuild);
     tipsTabRequest.addListener(_onTabRequest);
+    // Play Store extras (only in builds where they were ticked).
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await checkForUpdate(context);
+      if (mounted) await maybeAskRating(context);
+    });
     // Tips load quietly now, so the tab and its list are ready.
     unawaited(tipsStore.load());
     // A tapped push may have asked for a tab before this screen existed.

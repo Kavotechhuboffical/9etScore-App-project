@@ -643,6 +643,18 @@ class ApiClient {
     return _parseStandings(json);
   }
 
+  /// Goal scorers of one competition this season. Empty when there are none.
+  Future<List<Scorer>> topScorers(String code, {bool force = false}) async {
+    try {
+      final json = await _get('$espnSite/$code/statistics',
+          ttl: force ? Duration.zero : const Duration(minutes: 30));
+      return parseScorers(json);
+    } catch (e) {
+      if (_isNoData(e)) return <Scorer>[];
+      throw ApiException(busyMessage);
+    }
+  }
+
   // The "all" version of the team feed needs no competition code, so it works
   // for every league and cup. It lists FINISHED matches only, which is what
   // the team page wants (form and recent results, never the match that is
@@ -782,4 +794,37 @@ class ApiClient {
     found.sort((a, b) => a.kickoff.compareTo(b.kickoff));
     return found;
   }
+}
+
+class Scorer {
+  final String name;
+  final String team;
+  final String? logo;
+  final int goals;
+  const Scorer(this.name, this.team, this.logo, this.goals);
+}
+
+/// Reads the "goalsLeaders" list of ESPN's statistics feed. Anything missing
+/// or oddly shaped is skipped.
+List<Scorer> parseScorers(Map<String, dynamic>? json) {
+  final out = <Scorer>[];
+  for (final stat in (json?['stats'] as List?) ?? const []) {
+    if (stat is! Map || stat['name'] != 'goalsLeaders') continue;
+    for (final l in (stat['leaders'] as List?) ?? const []) {
+      if (l is! Map) continue;
+      final athlete = l['athlete'];
+      if (athlete is! Map) continue;
+      final name = athlete['displayName']?.toString() ?? '';
+      final goals = (l['value'] as num?)?.toInt() ?? 0;
+      if (name.isEmpty || goals <= 0) continue;
+      final team = athlete['team'] is Map ? athlete['team'] as Map : const {};
+      final logos = team['logos'];
+      final logo = logos is List && logos.isNotEmpty && logos.first is Map
+          ? (logos.first as Map)['href']?.toString()
+          : team['logo']?.toString();
+      out.add(
+          Scorer(name, team['displayName']?.toString() ?? '', logo, goals));
+    }
+  }
+  return out;
 }
