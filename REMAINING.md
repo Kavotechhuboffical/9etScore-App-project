@@ -26,7 +26,9 @@ Hand this file to Claude in a new chat together with this zip and say
 3. Rating popup and share link: WRITTEN 11 Dec (tick rating_popup / share_link_on, store_link). lib/store.dart.
    Rating popup shows on the 3rd opening. For the Play release tick all three, REAL ads and AAB.
 4. Top scorers: WRITTEN 11 Dec (Tables > Top scorers, lib/widgets/top_scorers.dart). Feed shape NOT verified live.
-   Optional still: player page, large text check.
+   Optional still: none from this item.
+5. WRITTEN 11 Dec, not built yet: player page (tap Top scorers or Lineups; athlete feed NOT verified live),
+   new score style on share picture and past scores, phone text size capped at 1.15.
 5. Waiting for a Google Play account: Play upload and the "Remove ads" purchase.
 
 ## START HERE (updated 8 Dec 2026, hand-over to the owner's OTHER Claude account)
