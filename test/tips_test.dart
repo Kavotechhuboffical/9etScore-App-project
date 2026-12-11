@@ -155,6 +155,36 @@ void main() {
         'Ahead right now');
   });
 
+  test('win, either team to win, under 2.5 and both teams to score: No', () {
+    expect(liveTipFor('home_win', _match('in', '1', '0'))!.note,
+        'Ahead right now');
+    expect(liveTipFor('home_win', _match('in', '0', '1'))!.kind,
+        TipLiveKind.danger);
+    expect(liveTipFor('away_win', _match('in', '0', '1'))!.kind,
+        TipLiveKind.onTrack);
+    expect(liveTipFor('home_win', _match('in', '1', '1'))!.kind,
+        TipLiveKind.onTrack);
+    expect(
+        liveTipFor('home_win',
+                _match('in', '1', '1', clock: "80'", detail: "80'"))!
+            .kind,
+        TipLiveKind.danger);
+    expect(liveTipFor('dc_12', _match('in', '2', '1'))!.kind,
+        TipLiveKind.onTrack);
+    expect(
+        liveTipFor('dc_12', _match('in', '0', '0', clock: "85'", detail: "85'"))!
+            .kind,
+        TipLiveKind.danger);
+    expect(liveTipFor('under25', _match('in', '1', '1'))!.kind,
+        TipLiveKind.danger);
+    expect(liveTipFor('under25', _match('in', '2', '1'))!.kind,
+        TipLiveKind.lost);
+    expect(liveTipFor('btts_no', _match('in', '1', '1'))!.kind,
+        TipLiveKind.lost);
+    expect(liveTipFor('btts_no', _match('in', '1', '0'))!.kind,
+        TipLiveKind.onTrack);
+  });
+
   test('track record counts, percent and streak', () {
     final tips = [
       _tip('1', 'safe', 'won', 9),
