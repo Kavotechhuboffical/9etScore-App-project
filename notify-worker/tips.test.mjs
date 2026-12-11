@@ -38,52 +38,102 @@ assert.equal(formGames({ form: [{ team: { id: '9' }, events: [] }] }, '1').lengt
 
 const T = Date.parse('2026-12-09T15:00:00Z');
 
-// ---- Over 1.5 strong: every game had 2+ goals, meetings too ----
+// ---- Over 1.5 strong: every game had 2+ goals, meetings too, and the numbers agree ----
 {
-  const busy = [[2, 1], [1, 1], [3, 1], [2, 0], [1, 2]];
-  const c = analyse(match('a', T), summary(busy, busy, [[2, 1], [1, 1], [3, 0], [0, 2], [2, 2]]));
+  const busy = [[3, 2], [2, 2], [4, 1], [3, 1], [2, 3]];
+  const c = analyse(match('a', T), summary(busy, busy, [[3, 1], [2, 2], [3, 2], [1, 3], [2, 2]]));
   assert.ok(c);
   assert.equal(c.tier, 'safe');
   assert.equal(c.market, 'over15');
   assert.equal(c.strength, 'strong');
-  assert.equal(`${c.passed} of ${c.total}`, '3 of 3');
-  assert.match(c.reasons[0].text, /^5 of the last 5 matches had 2 or more goals\. Average 2\.8 goals a match\.$/);
-  assert.deepEqual(c.goals.home, [3, 2, 4, 2, 3]);
+  assert.equal(`${c.passed} of ${c.total}`, '4 of 4'); // 2 team checks, meetings, the numbers
+  assert.match(c.reasons[0].text, /^5 of the last 5 matches had 2 or more goals\. Average 4\.6 goals a match\.$/);
+  assert.equal(c.reasons[3].title, 'The numbers agree');
+  assert.match(c.reasons[3].text, /^Our goal estimate for this match: Sevilla \d\.\d, Malaga \d\.\d\.$/);
+  assert.deepEqual(c.goals.home, [5, 4, 5, 4, 5]);
 }
 
-// ---- both team checks must pass; with no meeting data it is "good" with 2 checks ----
+// ---- no meeting data: "good" with 2 team checks plus the numbers ----
 {
-  const busy = [[2, 1], [1, 1], [3, 1], [2, 0], [1, 2]];
+  const busy = [[3, 2], [2, 2], [4, 1], [3, 1], [2, 3]];
   const c = analyse(match('b', T), summary(busy, busy, []));
   assert.equal(c.strength, 'good');
-  assert.equal(c.total, 2);
+  assert.equal(c.total, 3);
+  // one quiet team: the goal tips are gone
   const dull = [[0, 0], [1, 0], [0, 0], [0, 1], [0, 0]];
   const c2 = analyse(match('c', T), summary(busy, dull, [[2, 1], [1, 1], [3, 0]]));
   assert.ok(!c2 || (c2.market !== 'over15' && c2.market !== 'over25' && c2.market !== 'btts'));
 }
 
-// ---- Both teams to score can be good with a weak meetings check ----
+// ---- ordinary form is NOT enough any more: the numbers must be strong too ----
 {
-  const scorers = [[1, 1], [2, 1], [1, 0], [2, 2], [1, 3]];
-  const c = analyse(match('d', T), summary(scorers, scorers, [[2, 0], [1, 0], [0, 1], [3, 0], [1, 1]]));
-  assert.ok(c);
-  // meetings: both scored only 1 of 5, so that check fails and the tip is "good"
-  const btts = c; // over 1.5 also fits these games; make sure bold appears when it is the only fit
-  assert.ok(['over15', 'btts', 'over25'].includes(btts.market));
+  const mild = [[2, 1], [1, 1], [3, 1], [2, 0], [1, 2]]; // about 2.8 goals a game: Over 1.5 is only likely, not very likely
+  assert.equal(analyse(match('d', T), summary(mild, mild, [[2, 1], [1, 1], [3, 0], [0, 2], [2, 2]])), null);
 }
 
 // ---- fewer than 5 games means no tip ----
 assert.equal(analyse(match('e', T), summary([[2, 1]], [[2, 1]], [])), null);
 
-// ---- double chance for a strong home side ----
+// ---- a very low scoring game gives Under 3.5 ----
 {
-  const strong = [[2, 0], [1, 0], [0, 0], [3, 1], [1, 0]];
-  const weak = [[0, 2], [0, 1], [1, 1], [0, 3], [0, 1]];
-  const c = analyse(match('f', T), summary(strong, weak, [[2, 0], [1, 0], [1, 1], [0, 0], [3, 1]]));
+  const tight = [[1, 0], [0, 0], [1, 0], [0, 1], [1, 0]];
+  const tight2 = [[0, 0], [1, 0], [0, 1], [1, 0], [0, 0]];
+  const c = analyse(match('t', T), summary(tight, tight2, [[1, 0], [0, 0], [1, 0]]));
+  assert.equal(c.market, 'under35');
+}
+
+// ---- double chance for a side that is hard to beat but does not score a lot ----
+{
+  const grind = [[1, 0], [1, 0], [0, 0], [2, 1], [1, 0]];
+  const weak = [[0, 1], [0, 0], [0, 2], [1, 1], [0, 1]];
+  const c = analyse(match('f', T), summary(grind, weak, [[1, 0], [2, 0], [1, 1], [1, 0], [0, 0]]));
   assert.ok(c);
   assert.equal(c.market, 'dc_home');
   assert.equal(c.label, 'Sevilla or draw');
 }
+
+// ---- when one side is clearly stronger, the tip is that side to WIN (not goals, not double chance) ----
+{
+  const strong = [[3, 0], [2, 0], [4, 1], [3, 0], [2, 0]];
+  const weak = [[0, 2], [0, 1], [1, 3], [0, 2], [0, 1]];
+  const c = analyse(match('w', T), summary(strong, weak, [[3, 0], [2, 0], [2, 1], [3, 0], [1, 0]]));
+  assert.ok(c);
+  assert.equal(c.market, 'home_win');
+  assert.equal(c.label, 'Sevilla to win');
+  assert.equal(c.tier, 'safe');
+  assert.equal(c.strength, 'strong');
+  assert.match(c.reasons[0].text, /^Sevilla won 5 of the last 5 matches\.$/);
+  // the same story with the sides turned around: the strong team is away, a win is not quite sure enough for Safe, so double chance
+  const away = analyse(match('w2', T), summary(weak, strong, [[0, 2], [0, 1], [1, 3], [0, 2], [0, 1]]));
+  assert.ok(away);
+  assert.ok(['away_win', 'dc_away'].includes(away.market));
+  assert.ok(away.label === 'Malaga to win' || away.label === 'Malaga or draw');
+}
+
+// ---- a side that is better but not by enough for Safe is a BOLD win tip ----
+{
+  const decent = [[3, 2], [2, 1], [3, 2], [1, 2], [0, 3]];
+  const poor = [[0, 2], [1, 3], [0, 1], [1, 0], [0, 3]];
+  const c = analyse(match('bw', T), summary(decent, poor, [[2, 1], [3, 1], [1, 1]]));
+  assert.ok(c);
+  assert.equal(c.market, 'home_win');
+  assert.equal(c.tier, 'bold');
+}
+
+// ---- every market can be picked and settled ----
+assert.equal(settleResult('home_win', 2, 1), 'won');
+assert.equal(settleResult('home_win', 1, 1), 'lost');
+assert.equal(settleResult('away_win', 0, 1), 'won');
+assert.equal(settleResult('away_win', 1, 1), 'lost');
+assert.equal(settleResult('dc_12', 2, 2), 'lost');
+assert.equal(settleResult('dc_12', 1, 0), 'won');
+assert.equal(settleResult('dc_12', 0, 3), 'won');
+assert.equal(settleResult('under25', 1, 1), 'won');
+assert.equal(settleResult('under25', 2, 1), 'lost');
+assert.equal(settleResult('btts_no', 2, 0), 'won');
+assert.equal(settleResult('btts_no', 0, 0), 'won');
+assert.equal(settleResult('btts_no', 1, 1), 'lost');
+assert.equal(settleResult('something_new', 1, 1), 'void');
 
 // ---- the daily choice: at most 3 safe and 2 bold, best first ----
 {
@@ -130,7 +180,7 @@ assert.equal(settleResult('dc_away', 2, 1), 'lost');
     cleanup: async () => {},
     recent: async () => Object.values(db.tips).sort((a, b) => b.kick - a.kick),
   };
-  const busy = [[2, 1], [1, 1], [3, 1], [2, 0], [1, 2]];
+  const busy = [[3, 2], [2, 2], [4, 1], [3, 1], [2, 3]];
   let now = Date.parse('2026-12-09T07:02:00Z');
   const evs = [];
   for (let i = 0; i < 30; i++) evs.push(match(`m${i}`, Date.parse('2026-12-09T15:00:00Z') + i * 60000));
@@ -257,7 +307,7 @@ assert.equal(settleResult('dc_away', 2, 1), 'lost');
   let now = Date.parse('2026-12-09T12:00:00Z');
   const evs = [];
   for (let i = 0; i < 90; i++) evs.push(match(`n${i}`, Date.parse('2026-12-09T20:00:00Z') + i * 1000));
-  const busy = [[2, 1], [1, 1], [3, 1], [2, 0], [1, 2]];
+  const busy = [[3, 2], [2, 2], [4, 1], [3, 1], [2, 3]];
   const io = { dry: false, now: () => now, store, scoreboards: async () => ({ matches: evs, leagueNames: {} }), summary: async () => summary(busy, busy, []) };
   let r = await tipsTick(io);
   assert.equal(r.published.length, 0); // 70 still waiting
@@ -268,18 +318,18 @@ assert.equal(settleResult('dc_away', 2, 1), 'lost');
 
 // ---- real ESPN soccer summaries keep the form under lastFiveGames ----
 {
-  const busy = [[2, 1], [1, 1], [3, 1], [2, 0], [1, 2]];
+  const busy = [[3, 2], [2, 2], [4, 1], [3, 1], [2, 3]];
   const real = { lastFiveGames: [form('1', busy), form('2', busy)] }; // no meetings at all
   const c = analyse(match('r', T), real);
   assert.ok(c);
   assert.equal(c.strength, 'good');
-  assert.equal(c.total, 2);
+  assert.equal(c.total, 3);
   assert.equal(explain(match('r', T), real).homeGames, 5);
 }
 
 // ---- the debug view says why ----
 {
-  const busy = [[2, 1], [1, 1], [3, 1], [2, 0], [1, 2]];
+  const busy = [[3, 2], [2, 2], [4, 1], [3, 1], [2, 3]];
   const e = explain(match('x', T), summary(busy, busy, [[2, 1], [1, 1], [3, 0]]));
   assert.equal(e.homeGames, 5);
   assert.equal(e.meetings, 3);
@@ -305,7 +355,7 @@ assert.equal(settleResult('dc_away', 2, 1), 'lost');
 
 // ---- a dry run looks again even after the day was published ----
 {
-  const busy = [[2, 1], [1, 1], [3, 1], [2, 0], [1, 2]];
+  const busy = [[3, 2], [2, 2], [4, 1], [3, 1], [2, 3]];
   const store = {
     openTips: async () => [], getDay: async () => ({ published: true, started: 0 }),
     scanned: async () => new Set(['q']), candidates: async () => [],
@@ -330,7 +380,7 @@ assert.equal(settleResult('dc_away', 2, 1), 'lost');
     candidates: async () => [], insertTips: async () => writes.push('tips'), settle: async () => writes.push('settle'),
     cleanup: async () => {}, recent: async () => [],
   };
-  const busy = [[2, 1], [1, 1], [3, 1], [2, 0], [1, 2]];
+  const busy = [[3, 2], [2, 2], [4, 1], [3, 1], [2, 3]];
   const io = {
     dry: true, now: () => Date.parse('2026-12-09T07:05:00Z'), store,
     scoreboards: async () => ({ matches: [match('z', Date.parse('2026-12-09T15:00:00Z'))], leagueNames: {} }),

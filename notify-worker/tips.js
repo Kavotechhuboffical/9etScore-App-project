@@ -1,12 +1,14 @@
 // 9etScore Tips: the daily tips engine that runs inside the notify Worker.
 //
 // Just after midnight (Nigeria time) it looks at the day's matches, reads each team's last 5 results
-// and the last meetings from ESPN's match summary, runs simple checks, and
+// and the last meetings from ESPN's match summary, works out a goal estimate for the match, and
 // keeps the few best matches as tips. A tip is LOCKED when it is saved: it is
 // never changed or deleted, only marked won, lost or void when the match ends.
 //
-// Markets:  safe  = over15, under35, dc_home, dc_away
-//           bold  = over25, btts
+// Markets (the Safe or Bold tier is decided per match by how likely the market is, see MARKETS):
+//   result:  home_win, away_win, dc_home (home or draw), dc_away (away or draw), dc_12 (either team wins)
+//   goals:   over15, under35, over25, under25
+//   scoring: btts (both teams to score), btts_no
 // No odds are used or shown anywhere.
 
 const DAY_MS = 86400000;
@@ -105,22 +107,93 @@ function seasonMeetings(summary, homeId, awayId) {
   return out.slice(0, 5);
 }
 
+// ---------- the numbers: a goal estimate for the match ----------
+//
+// Counting "4 of the last 5" is not enough on its own: 5 games are a small sample. So every match also
+// gets a goal estimate. Each team's last 5 games are pulled toward the average team (SHRINK), the
+// attack of one side is set against the defence of the other, and the earlier meetings nudge the result.
+// From the two goal estimates we work out how likely every final score is (Poisson, with the usual
+// small correction for 0-0 and 1-1), and from that how likely each market is. A tip needs BOTH:
+// the form checks pass AND the market is likely enough. Nothing here uses or shows odds.
+
+const AVG_TEAM = 1.32; // goals one team scores in an average match
+const AVG_HOME = 1.5; // an average home team
+const AVG_AWAY = 1.15; // an average away team
+const SHRINK = 8; // the league average counts like this many extra games (tuned so a stated chance matches what happens)
+const MEET_WEIGHT = 0.15; // how much the last meetings move the estimate
+const GRID = 10; // scores up to 10 goals for one side are counted
+const RHO = -0.1; // draw correction (more 0-0 and 1-1 than plain Poisson gives)
+
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+
+// Expected goals { home, away } for this fixture.
+export function estimate(hf, af, ms) {
+  const mean = (g, key) => g.reduce((s, x) => s + x[key], 0) / g.length;
+  const pull = (g, key) => ((mean(g, key) * g.length) + SHRINK * AVG_TEAM) / (g.length + SHRINK) / AVG_TEAM;
+  const hAtt = pull(hf, 'gf');
+  const hDef = pull(hf, 'ga');
+  const aAtt = pull(af, 'gf');
+  const aDef = pull(af, 'ga');
+  let home = AVG_HOME * hAtt * aDef;
+  let away = AVG_AWAY * aAtt * hDef;
+  if (ms.length >= 3) {
+    const mh = ms.reduce((s, x) => s + x.hg, 0) / ms.length;
+    const ma = ms.reduce((s, x) => s + x.ag, 0) / ms.length;
+    home = home * (1 - MEET_WEIGHT) + mh * MEET_WEIGHT;
+    away = away * (1 - MEET_WEIGHT) + ma * MEET_WEIGHT;
+  }
+  return { home: clamp(home, 0.25, 3.5), away: clamp(away, 0.2, 3.2) };
+}
+
+const poissonRow = (l) => {
+  const p = [Math.exp(-l)];
+  for (let k = 1; k <= GRID; k++) p.push((p[k - 1] * l) / k);
+  return p;
+};
+
+// Every final score with its chance: [{ h, a, p }], adding up to 1.
+export function scoreGrid(lh, la) {
+  const ph = poissonRow(lh);
+  const pa = poissonRow(la);
+  const cells = [];
+  let sum = 0;
+  for (let h = 0; h <= GRID; h++) {
+    for (let a = 0; a <= GRID; a++) {
+      let p = ph[h] * pa[a];
+      if (h === 0 && a === 0) p *= 1 - lh * la * RHO;
+      else if (h === 0 && a === 1) p *= 1 + lh * RHO;
+      else if (h === 1 && a === 0) p *= 1 + la * RHO;
+      else if (h === 1 && a === 1) p *= 1 - RHO;
+      cells.push({ h, a, p });
+      sum += p;
+    }
+  }
+  for (const c of cells) c.p /= sum;
+  return cells;
+}
+
 // ---------- the checks ----------
 
 const avgGoals = (g) => (g.reduce((s, x) => s + x.gf + x.ga, 0) / g.length).toFixed(1);
+const times = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-const GOAL_MARKETS = {
+// Goal-count markets: the same checks, a different rule for what counts as a hit.
+const GOAL_RULES = {
   over15: {
-    tier: 'safe', label: 'Over 1.5 goals', hit: (t) => t >= 2, phrase: '2 or more goals',
+    hit: (t) => t >= 2, phrase: '2 or more goals',
     good: 'games are busy', bad: 'games are quiet', mGood: 'They score when they meet', mBad: 'Past meetings were quiet',
   },
   under35: {
-    tier: 'safe', label: 'Under 3.5 goals', hit: (t) => t <= 3, phrase: '3 goals or fewer',
+    hit: (t) => t <= 3, phrase: '3 goals or fewer',
     good: 'games are tight', bad: 'games are open', mGood: 'Few goals when they meet', mBad: 'Past meetings had many goals',
   },
   over25: {
-    tier: 'bold', label: 'Over 2.5 goals', hit: (t) => t >= 3, phrase: '3 or more goals',
+    hit: (t) => t >= 3, phrase: '3 or more goals',
     good: 'games have goals', bad: 'games are quiet', mGood: 'Goals when they meet', mBad: 'Past meetings were quiet',
+  },
+  under25: {
+    hit: (t) => t <= 2, phrase: '2 goals or fewer',
+    good: 'games are tight', bad: 'games have goals', mGood: 'Few goals when they meet', mBad: 'Past meetings had goals',
   },
 };
 
@@ -154,6 +227,22 @@ function bttsChecks(m, hf, af, ms) {
   return checks;
 }
 
+// Both teams to score: No. One side stays blank when a team scored nothing or kept a clean sheet.
+function bttsNoChecks(m, hf, af, ms) {
+  const team = (name, g) => {
+    const hits = g.filter((x) => x.gf === 0 || x.ga === 0).length;
+    const ok = hits >= 4;
+    return { ok, w: hits, title: ok ? `${name} games have a blank side` : `${name} games see both score`, text: `In ${hits} of the last 5 matches at least one side did not score.` };
+  };
+  const checks = [team(m.home.name, hf), team(m.away.name, af)];
+  if (ms.length >= 3) {
+    const hits = ms.filter((x) => x.hg === 0 || x.ag === 0).length;
+    const ok = hits >= Math.ceil(0.6 * ms.length);
+    checks.push({ ok, w: hits, title: ok ? 'One side stayed blank when they met' : 'Both scored in past meetings', text: `In ${hits} of the last ${ms.length} meetings at least one side did not score.` });
+  }
+  return checks;
+}
+
 // Double chance: `side` is the team we say will not lose.
 function dcChecks(m, hf, af, ms, side) {
   const fav = side === 'home' ? m.home.name : m.away.name;
@@ -178,15 +267,127 @@ function dcChecks(m, hf, af, ms, side) {
   return checks;
 }
 
-// All markets with their checks for one match.
+// One side wins outright: `side` is the team we say will win.
+function winChecks(m, hf, af, ms, side) {
+  const fav = side === 'home' ? m.home.name : m.away.name;
+  const other = side === 'home' ? m.away.name : m.home.name;
+  const favGames = side === 'home' ? hf : af;
+  const otherGames = side === 'home' ? af : hf;
+  const favWins = favGames.filter((x) => x.gf > x.ga).length;
+  const otherWins = otherGames.filter((x) => x.gf > x.ga).length;
+  const checks = [
+    { ok: favWins >= 3, w: favWins, title: favWins >= 3 ? `${fav} are winning` : `${fav} do not win enough`, text: `${fav} won ${favWins} of the last 5 matches.` },
+    {
+      ok: otherWins <= 1, w: 5 - otherWins, title: otherWins <= 1 ? `${other} rarely win` : `${other} win often`,
+      text: otherWins === 0 ? `${other} did not win in the last 5 matches.` : `${other} won ${otherWins} of the last 5 matches.`,
+    },
+  ];
+  if (ms.length >= 3) {
+    const hits = ms.filter((x) => (side === 'home' ? x.hg > x.ag : x.ag > x.hg)).length;
+    const ok = hits >= Math.ceil(0.6 * ms.length);
+    checks.push({ ok, w: hits, title: ok ? `${fav} beat them before` : 'Past meetings are mixed', text: `${fav} won ${hits} of the last ${ms.length} meetings.` });
+  }
+  return checks;
+}
+
+// Either team to win (no draw): neither team draws much.
+function noDrawChecks(m, hf, af, ms) {
+  const team = (name, g) => {
+    const draws = g.filter((x) => x.gf === x.ga).length;
+    const ok = draws <= 1;
+    return { ok, w: 5 - draws, title: ok ? `${name} rarely draw` : `${name} draw often`, text: draws === 0 ? `${name} did not draw in the last 5 matches.` : `${name} drew ${draws} of the last 5 matches.` };
+  };
+  const checks = [team(m.home.name, hf), team(m.away.name, af)];
+  if (ms.length >= 3) {
+    const draws = ms.filter((x) => x.hg === x.ag).length;
+    const ok = draws <= Math.floor(0.25 * ms.length);
+    checks.push({ ok, w: ms.length - draws, title: ok ? 'They rarely draw when they meet' : 'Past meetings were often level', text: `${times(draws, 'meeting', 'meetings')} of the last ${ms.length} ended level.` });
+  }
+  return checks;
+}
+
+// ---------- the markets ----------
+//
+// win(h, a): does the tip win with this final score? It is used for settling AND for the chance.
+// base:  how often this market lands in an average match (used to tell a real signal from a market that
+//        almost always lands anyway).
+// safe / bold: how likely the market must be (by our estimate) to be a Safe or a Bold tip. null = never.
+//        A Home win or Away win is Safe only when one side is clearly stronger, otherwise it is Bold.
+// Over 0.5 and Under 4.5 are left out on purpose: nearly every match passes them.
+const MARKETS = {
+  over15: { label: () => 'Over 1.5 goals', win: (h, a) => GOAL_RULES.over15.hit(h + a), base: 0.77, safe: 0.8, bold: null, checks: (m, hf, af, ms) => goalChecks(GOAL_RULES.over15, m, hf, af, ms) },
+  under35: { label: () => 'Under 3.5 goals', win: (h, a) => GOAL_RULES.under35.hit(h + a), base: 0.8, safe: 0.82, bold: null, checks: (m, hf, af, ms) => goalChecks(GOAL_RULES.under35, m, hf, af, ms) },
+  over25: { label: () => 'Over 2.5 goals', win: (h, a) => GOAL_RULES.over25.hit(h + a), base: 0.52, safe: null, bold: 0.6, checks: (m, hf, af, ms) => goalChecks(GOAL_RULES.over25, m, hf, af, ms) },
+  under25: { label: () => 'Under 2.5 goals', win: (h, a) => GOAL_RULES.under25.hit(h + a), base: 0.48, safe: null, bold: 0.6, checks: (m, hf, af, ms) => goalChecks(GOAL_RULES.under25, m, hf, af, ms) },
+  btts: { label: () => 'Both teams to score', win: (h, a) => h >= 1 && a >= 1, base: 0.52, safe: null, bold: 0.6, checks: bttsChecks },
+  btts_no: { label: () => 'Both teams to score: No', win: (h, a) => h === 0 || a === 0, base: 0.48, safe: null, bold: 0.6, checks: bttsNoChecks },
+  home_win: { label: (m) => `${m.home.name} to win`, win: (h, a) => h > a, base: 0.45, safe: 0.7, bold: 0.55, checks: (m, hf, af, ms) => winChecks(m, hf, af, ms, 'home') },
+  away_win: { label: (m) => `${m.away.name} to win`, win: (h, a) => a > h, base: 0.29, safe: 0.7, bold: 0.55, checks: (m, hf, af, ms) => winChecks(m, hf, af, ms, 'away') },
+  dc_home: { label: (m) => `${m.home.name} or draw`, win: (h, a) => h >= a, base: 0.71, safe: 0.82, bold: null, checks: (m, hf, af, ms) => dcChecks(m, hf, af, ms, 'home') },
+  dc_away: { label: (m) => `${m.away.name} or draw`, win: (h, a) => a >= h, base: 0.55, safe: 0.8, bold: null, checks: (m, hf, af, ms) => dcChecks(m, hf, af, ms, 'away') },
+  dc_12: { label: () => 'Either team to win', win: (h, a) => h !== a, base: 0.74, safe: 0.8, bold: null, checks: noDrawChecks },
+};
+
+export const MARKET_IDS = Object.keys(MARKETS);
+
+// How far past its own bar a chance is, and which tier it earns.
+function tierOf(spec, p) {
+  if (spec.safe !== null && p >= spec.safe) return { tier: 'safe', bar: spec.safe };
+  if (spec.bold !== null && p >= spec.bold) return { tier: 'bold', bar: spec.bold };
+  return null;
+}
+
+// All markets with their checks and chance for one match.
 function optionsFor(m, hf, af, ms) {
+  const est = estimate(hf, af, ms);
+  const grid = scoreGrid(est.home, est.away);
   const options = [];
-  const add = (market, tier, label, checks) => options.push({ market, tier, label, checks });
-  for (const [market, spec] of Object.entries(GOAL_MARKETS)) add(market, spec.tier, spec.label, goalChecks(spec, m, hf, af, ms));
-  add('btts', 'bold', 'Both teams to score', bttsChecks(m, hf, af, ms));
-  add('dc_home', 'safe', `${m.home.name} or draw`, dcChecks(m, hf, af, ms, 'home'));
-  add('dc_away', 'safe', `${m.away.name} or draw`, dcChecks(m, hf, af, ms, 'away'));
-  return options;
+  for (const [market, spec] of Object.entries(MARKETS)) {
+    const p = grid.reduce((s, c) => (spec.win(c.h, c.a) ? s + c.p : s), 0);
+    options.push({ market, spec, label: spec.label(m), p, checks: spec.checks(m, hf, af, ms) });
+  }
+  return { est, options };
+}
+
+// The tip for one match from its options, or null. Among the markets that qualify, a Safe one beats a
+// Bold one; then the market the numbers like MOST compared with an average match (p / base) wins. That
+// is what turns a clearly stronger side into "X to win" instead of a goals tip, and a goals-heavy match
+// with no clear side into Over / Both teams to score.
+function pick(m, est, options, hf, af) {
+  const found = [];
+  for (const o of options) {
+    // Both team checks must pass. The meetings check can make it stronger.
+    if (!o.checks[0].ok || !o.checks[1].ok) continue;
+    const t = tierOf(o.spec, o.p);
+    if (!t) continue;
+    const passedEvidence = o.checks.filter((c) => c.ok).length;
+    const hasMeetings = o.checks.length === 3;
+    const numbers = {
+      ok: true,
+      w: Math.round(o.p * 10),
+      title: 'The numbers agree',
+      text: `Our goal estimate for this match: ${m.home.name} ${est.home.toFixed(1)}, ${m.away.name} ${est.away.toFixed(1)}.`,
+    };
+    const checks = [...o.checks, numbers];
+    const passed = passedEvidence + 1;
+    found.push({
+      market: o.market,
+      tier: t.tier,
+      label: o.label,
+      strength: hasMeetings && passedEvidence === 3 && o.p >= t.bar + 0.03 ? 'strong' : 'good',
+      passed,
+      total: checks.length,
+      score: Math.round((o.p - t.bar) * 1000) + passed * 10, // how far past its own bar, so different markets compare fairly
+      chance: Math.round(o.p * 100), // owner debug only, never saved with the tip
+      lift: o.p / o.spec.base,
+      reasons: checks.map((c) => ({ ok: c.ok, title: c.title, text: c.text })),
+      goals: { home: hf.map((x) => x.gf + x.ga), away: af.map((x) => x.gf + x.ga) },
+    });
+  }
+  if (!found.length) return null;
+  found.sort((a, b) => (b.tier === 'safe') - (a.tier === 'safe') || b.lift - a.lift || b.score - a.score);
+  const { lift, ...best } = found[0];
+  return best;
 }
 
 // The best tip for one match, or null. `m` is the parsed match, `summary` is ESPN's match summary.
@@ -195,29 +396,8 @@ export function analyse(m, summary) {
   const af = formGames(summary, m.away.id);
   if (hf.length < 5 || af.length < 5) return null;
   const ms = meetingsOf(summary, m.home.id, m.away.id);
-
-  const found = [];
-  for (const o of optionsFor(m, hf, af, ms)) {
-    // Both team checks must pass. The meetings check can make it stronger.
-    if (!o.checks[0].ok || !o.checks[1].ok) continue;
-    const passed = o.checks.filter((c) => c.ok).length;
-    const total = o.checks.length;
-    const score = passed * 10 + o.checks.reduce((s, c) => s + c.w, 0);
-    found.push({
-      market: o.market,
-      tier: o.tier,
-      label: o.label,
-      strength: total === 3 && passed === 3 ? 'strong' : 'good', // strong needs the meetings check too
-      passed,
-      total,
-      score,
-      reasons: o.checks.map((c) => ({ ok: c.ok, title: c.title, text: c.text })),
-      goals: { home: hf.map((x) => x.gf + x.ga), away: af.map((x) => x.gf + x.ga) },
-    });
-  }
-  if (!found.length) return null;
-  found.sort((a, b) => (b.strength === 'strong') - (a.strength === 'strong') || b.score - a.score || (a.tier === 'safe' ? -1 : 1));
-  return found[0];
+  const { est, options } = optionsFor(m, hf, af, ms);
+  return pick(m, est, options, hf, af);
 }
 
 // For the debug view: why a match did or did not become a tip.
@@ -236,13 +416,18 @@ export function explain(m, summary) {
     headToHead: !!summary.headToHeadGames,
   };
   if (hf.length >= 5 && af.length >= 5) {
+    const { est, options } = optionsFor(m, hf, af, ms);
+    out.expectedGoals = { home: +est.home.toFixed(2), away: +est.away.toFixed(2) };
+    out.chances = Object.fromEntries(options.map((o) => [o.market, Math.round(o.p * 100)]));
     let best = null;
-    for (const o of optionsFor(m, hf, af, ms)) {
+    for (const o of options) {
       const w = o.checks[0].w + o.checks[1].w;
-      if (!best || w > best.w) best = { w, text: `${o.label}: ${o.checks[0].w} and ${o.checks[1].w} (need both to pass)`, pass: o.checks[0].ok && o.checks[1].ok };
+      if (!best || w > best.w) best = { w, text: `${o.label}: ${o.checks[0].w} and ${o.checks[1].w} (need both to pass)` };
     }
     out.closest = best && best.text;
-    out.passes = !!(best && best.pass);
+    const c = pick(m, est, options, hf, af);
+    out.passes = !!c;
+    if (c) out.picked = `${c.label} (${c.tier}, ${c.strength}, about ${c.chance} percent)`;
   } else {
     out.reason = 'fewer than 5 recent games for one team';
   }
@@ -264,16 +449,9 @@ export function chooseDaily(rows) {
 
 // 'won' or 'lost' for a finished match.
 export function settleResult(market, hg, ag) {
-  const t = hg + ag;
-  const win =
-    market === 'over15' ? t >= 2
-    : market === 'under35' ? t <= 3
-    : market === 'over25' ? t >= 3
-    : market === 'btts' ? hg >= 1 && ag >= 1
-    : market === 'dc_home' ? hg >= ag
-    : market === 'dc_away' ? ag >= hg
-    : null;
-  return win === null ? 'void' : win ? 'won' : 'lost';
+  const spec = MARKETS[market];
+  if (!spec) return 'void';
+  return spec.win(hg, ag) ? 'won' : 'lost';
 }
 
 // ---------- one pass ----------
@@ -448,7 +626,7 @@ export async function tipsTick(io) {
     const chosen = chooseDaily(pool.filter((r) => r.kick >= now + MIN_LEAD_MS));
 
     if (io.dry) {
-      out.preview = chosen.map((r) => ({ match: `${r.m.home.name} v ${r.m.away.name}`, tier: r.c.tier, tip: r.c.label, strength: r.c.strength, passed: `${r.c.passed} of ${r.c.total}` }));
+      out.preview = chosen.map((r) => ({ match: `${r.m.home.name} v ${r.m.away.name}`, tier: r.c.tier, tip: r.c.label, chance: r.c.chance, strength: r.c.strength, passed: `${r.c.passed} of ${r.c.total}` }));
       out.wouldPublish = ready;
     } else if (ready) {
       const tips = chosen.map((r) => ({
