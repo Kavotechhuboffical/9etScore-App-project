@@ -20,6 +20,22 @@ on:
         description: "Add a Test a crash button (testing only, not for Google Play)"
         type: boolean
         default: false
+      rating_popup:
+        description: "Add the rating popup (uses the Play Store link below)"
+        type: boolean
+        default: false
+      share_link_on:
+        description: "Put the Play Store link in Share app"
+        type: boolean
+        default: false
+      store_link:
+        description: "Play Store link (for rating and share)"
+        type: string
+        default: "https://play.google.com/store/apps/details?id=com.getscore.app"
+      update_popup:
+        description: "Add the update popup (works only when installed from Google Play)"
+        type: boolean
+        default: false
       ads_off:
         description: "Build with NO ads library at all (to test if ads cause a launch crash)"
         type: boolean
@@ -41,6 +57,16 @@ jobs:
         run: |
           echo "::error::Tick Build APK or Build AAB, then run again."
           exit 1
+
+      - name: Check the Play Store link
+        if: ${{ inputs.rating_popup || inputs.share_link_on }}
+        env:
+          STORE_LINK: ${{ inputs.store_link }}
+        run: |
+          case "$STORE_LINK" in
+            "https://play.google.com/store/apps/details?id="*) echo "Link looks good." ;;
+            *) echo "::error::Paste a full Play Store link, starting with https://play.google.com/store/apps/details?id="; exit 1 ;;
+          esac
 
       - uses: actions/checkout@v5
 
@@ -163,20 +189,32 @@ jobs:
 
       - name: Build release APKs
         if: ${{ inputs.build_apk }}
+        env:
+          STORE_LINK: ${{ inputs.store_link }}
         run: |
           TARGET="--target-platform android-arm64"
           if [ "${{ inputs.all_abis }}" = "true" ]; then TARGET=""; fi
-          DEFINES=""
-          if [ "${{ inputs.live_ads }}" = "true" ]; then DEFINES="--dart-define=TEST_ADS=false"; fi
-          if [ "${{ inputs.crash_test }}" = "true" ]; then DEFINES="$DEFINES --dart-define=CRASH_TEST=true"; fi
-          flutter build apk --release --no-shrink --split-per-abi $TARGET --build-number=${{ github.run_number }} $DEFINES
+          DEFINES=()
+          if [ "${{ inputs.live_ads }}" = "true" ]; then DEFINES+=("--dart-define=TEST_ADS=false"); fi
+          if [ "${{ inputs.rating_popup }}" = "true" ]; then DEFINES+=("--dart-define=RATING_POPUP=true"); fi
+          if [ "${{ inputs.share_link_on }}" = "true" ]; then DEFINES+=("--dart-define=SHARE_LINK=true"); fi
+          if [ "${{ inputs.update_popup }}" = "true" ]; then DEFINES+=("--dart-define=UPDATE_POPUP=true"); fi
+          DEFINES+=("--dart-define=STORE_LINK=$STORE_LINK")
+          if [ "${{ inputs.crash_test }}" = "true" ]; then DEFINES+=("--dart-define=CRASH_TEST=true"); fi
+          flutter build apk --release --no-shrink --split-per-abi $TARGET --build-number=${{ github.run_number }} "${DEFINES[@]}"
 
       - name: Build release AAB (Google Play)
         if: ${{ inputs.build_aab }}
+        env:
+          STORE_LINK: ${{ inputs.store_link }}
         run: |
-          DEFINES=""
-          if [ "${{ inputs.live_ads }}" = "true" ]; then DEFINES="--dart-define=TEST_ADS=false"; fi
-          flutter build appbundle --release --no-shrink --build-number=${{ github.run_number }} $DEFINES
+          DEFINES=()
+          if [ "${{ inputs.live_ads }}" = "true" ]; then DEFINES+=("--dart-define=TEST_ADS=false"); fi
+          if [ "${{ inputs.rating_popup }}" = "true" ]; then DEFINES+=("--dart-define=RATING_POPUP=true"); fi
+          if [ "${{ inputs.share_link_on }}" = "true" ]; then DEFINES+=("--dart-define=SHARE_LINK=true"); fi
+          if [ "${{ inputs.update_popup }}" = "true" ]; then DEFINES+=("--dart-define=UPDATE_POPUP=true"); fi
+          DEFINES+=("--dart-define=STORE_LINK=$STORE_LINK")
+          flutter build appbundle --release --no-shrink --build-number=${{ github.run_number }} "${DEFINES[@]}"
 
       - uses: actions/upload-artifact@v6
         with:
