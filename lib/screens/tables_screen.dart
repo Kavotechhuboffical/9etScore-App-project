@@ -185,10 +185,13 @@ class _TablesScreenState extends State<TablesScreen> {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
           child: Row(
             children: [
-              _mode('Table', false),
-              const SizedBox(width: 8),
-              _mode('Top scorers', true),
-              const SizedBox(width: 4),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: _titles(),
+                ),
+              ),
               IconButton(
                 tooltip: 'Table guide',
                 onPressed: _showInfo,
@@ -207,36 +210,103 @@ class _TablesScreenState extends State<TablesScreen> {
             ],
           ),
         ),
+        // Swipe left for Top scorers, right for the Table.
         Expanded(
-          child: _scorers && _code != null
-              ? TopScorers(_code!, key: ValueKey(_code))
-              : _body(),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragEnd: (d) {
+              final v = d.primaryVelocity ?? 0;
+              if (v.abs() < 250) return;
+              _setMode(v < 0);
+            },
+            child: _scorers && _code != null
+                ? TopScorers(_code!, key: ValueKey(_code))
+                : _body(),
+          ),
         ),
       ],
     );
   }
 
-  /// Half-width button: Table or Top scorers.
-  Widget _mode(String label, bool scorers) {
-    final on = _scorers == scorers;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => _scorers = scorers),
-        child: Container(
-          height: 40,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: on ? C.primarySoft : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: on ? C.primary : C.border),
+  void _setMode(bool scorers) {
+    if (_scorers != scorers) setState(() => _scorers = scorers);
+  }
+
+  /// "Table" and "Top scorers" as big words, with a line that slides under
+  /// the chosen one.
+  Widget _titles() {
+    const gap = 28.0;
+    const slide = Duration(milliseconds: 280);
+    TextStyle style(bool on) => DefaultTextStyle.of(context).style.merge(
+        TextStyle(
+            fontSize: on ? 26 : 19,
+            fontWeight: FontWeight.w800,
+            color: on ? C.ink : C.muted));
+
+    double width(String text, bool on) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style(on)),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      final w = painter.width.ceilToDouble();
+      painter.dispose();
+      return w;
+    }
+
+    Widget word(String text, bool scorers) {
+      final on = _scorers == scorers;
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _setMode(scorers),
+        child: AnimatedContainer(
+          duration: slide,
+          curve: Curves.easeOut,
+          width: width(text, on) + 1,
+          child: AnimatedDefaultTextStyle(
+            duration: slide,
+            curve: Curves.easeOut,
+            style: style(on),
+            softWrap: false,
+            overflow: TextOverflow.visible,
+            child: Text(text),
           ),
-          child: Text(label,
-              style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: on ? C.primary : C.muted)),
         ),
-      ),
+      );
+    }
+
+    final tableWidth = width('Table', !_scorers) + 1;
+    final scorersWidth = width('Top scorers', _scorers) + 1;
+    return Stack(
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              word('Table', false),
+              const SizedBox(width: gap),
+              word('Top scorers', true),
+            ],
+          ),
+        ),
+        AnimatedPositioned(
+          duration: slide,
+          curve: Curves.easeOut,
+          left: _scorers ? tableWidth + gap : 0,
+          width: _scorers ? scorersWidth : tableWidth,
+          bottom: 0,
+          height: 4,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: C.primary,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
