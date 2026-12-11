@@ -106,7 +106,9 @@ class LineupPlayer {
   final String jersey;
   final String pos;
   final int place;
-  const LineupPlayer(this.name, this.jersey, this.pos, this.place);
+  final String id;
+  const LineupPlayer(this.name, this.jersey, this.pos, this.place,
+      {this.id = ''});
 
   /// Surname for the pitch label.
   String get shortName {
@@ -248,7 +250,8 @@ class MatchDetail {
       if (name.isEmpty) continue;
       final pos = '${_m(p['position'])['abbreviation'] ?? ''}';
       final place = int.tryParse('${p['formationPlace'] ?? 0}') ?? 0;
-      final lp = LineupPlayer(name, '${p['jersey'] ?? ''}', pos, place);
+      final lp = LineupPlayer(name, '${p['jersey'] ?? ''}', pos, place,
+          id: '${a['id'] ?? ''}');
       if (p['starter'] == true) {
         starters.add(lp);
       } else {

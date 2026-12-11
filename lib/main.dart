@@ -112,10 +112,14 @@ class _GetScoreAppState extends State<GetScoreApp> with WidgetsBindingObserver {
           themeMode: dark ? ThemeMode.dark : ThemeMode.light,
           // Fixed-width digits everywhere, so scores, minutes and tables
           // line up and never jiggle when a number changes.
-          builder: (context, child) => DefaultTextStyle.merge(
-            style: const TextStyle(
-                fontFeatures: [FontFeature.tabularFigures()]),
-            child: child ?? const SizedBox.shrink(),
+          // Very large phone text is held at a size the screens can fit.
+          builder: (context, child) => MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.15,
+            child: DefaultTextStyle.merge(
+              style: const TextStyle(
+                  fontFeatures: [FontFeature.tabularFigures()]),
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
           navigatorKey: appNavigatorKey,
           navigatorObservers: [AdNavObserver()],

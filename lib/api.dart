@@ -655,6 +655,18 @@ class ApiClient {
     }
   }
 
+  /// Facts about one player. Empty when the feed has none.
+  Future<Map<String, dynamic>> player(String code, String id) async {
+    try {
+      return await _get('$espnCore/$code/athletes/$id',
+              ttl: const Duration(hours: 6)) ??
+          const {};
+    } catch (e) {
+      if (_isNoData(e)) return const {};
+      throw ApiException(busyMessage);
+    }
+  }
+
   // The "all" version of the team feed needs no competition code, so it works
   // for every league and cup. It lists FINISHED matches only, which is what
   // the team page wants (form and recent results, never the match that is
@@ -801,7 +813,8 @@ class Scorer {
   final String team;
   final String? logo;
   final int goals;
-  const Scorer(this.name, this.team, this.logo, this.goals);
+  final String id;
+  const Scorer(this.name, this.team, this.logo, this.goals, {this.id = ''});
 }
 
 /// Reads the "goalsLeaders" list of ESPN's statistics feed. Anything missing
@@ -822,8 +835,8 @@ List<Scorer> parseScorers(Map<String, dynamic>? json) {
       final logo = logos is List && logos.isNotEmpty && logos.first is Map
           ? (logos.first as Map)['href']?.toString()
           : team['logo']?.toString();
-      out.add(
-          Scorer(name, team['displayName']?.toString() ?? '', logo, goals));
+      out.add(Scorer(name, team['displayName']?.toString() ?? '', logo, goals,
+          id: athlete['id']?.toString() ?? ''));
     }
   }
   return out;
