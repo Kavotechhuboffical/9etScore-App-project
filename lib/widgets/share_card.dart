@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../models.dart';
 import '../services.dart';
+import 'goal_score.dart';
 import 'match_tile.dart';
 
 // The card has its own fixed brand look so it reads the same on every phone,
@@ -165,8 +166,10 @@ class ScoreCard extends StatelessWidget {
     final big = m.notStarted
         ? '${m.kickoff.hour.toString().padLeft(2, '0')}:'
             '${m.kickoff.minute.toString().padLeft(2, '0')}'
-        : '${m.homeScore ?? 0} - ${m.awayScore ?? 0}';
-    return Container(
+        : '';
+    // The picture has a fixed size, so the phone's text size is not applied.
+    return MediaQuery.withNoTextScaling(
+      child: Container(
       width: 340,
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
       decoration: BoxDecoration(
@@ -214,9 +217,30 @@ class ScoreCard extends StatelessWidget {
                       const SizedBox(height: 14),
                       FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text(big,
-                            style: const TextStyle(
-                                fontSize: 34, fontWeight: FontWeight.w800)),
+                        child: m.notStarted
+                            ? Text(big,
+                                style: const TextStyle(
+                                    fontSize: 34, fontWeight: FontWeight.w800))
+                            : Text.rich(
+                                TextSpan(
+                                  style: const TextStyle(
+                                      fontFamily: scoreFont,
+                                      fontSize: 38,
+                                      fontWeight: FontWeight.w700),
+                                  children: [
+                                    TextSpan(
+                                        text: '${m.homeScore ?? 0}',
+                                        style: const TextStyle(color: _teal)),
+                                    const TextSpan(
+                                        text: ' : ',
+                                        style:
+                                            TextStyle(color: Colors.white54)),
+                                    TextSpan(
+                                        text: '${m.awayScore ?? 0}',
+                                        style: const TextStyle(color: _gold)),
+                                  ],
+                                ),
+                              ),
                       ),
                       const SizedBox(height: 10),
                       Container(
@@ -250,6 +274,7 @@ class ScoreCard extends StatelessWidget {
           ],
         ),
       ),
+    ),
     );
   }
 

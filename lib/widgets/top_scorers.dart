@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../config.dart';
+import '../screens/player_screen.dart';
 import '../services.dart';
 import '../theme.dart';
 import 'goal_score.dart';
@@ -70,7 +71,17 @@ class _TopScorersState extends State<TopScorers> {
           while (place > 0 && rows[place - 1].goals == r.goals) {
             place--;
           }
-          return Padding(
+          return InkWell(
+            onTap: r.id.isEmpty
+                ? null
+                : () => openPlayer(context,
+                    code: widget.code,
+                    id: r.id,
+                    name: r.name,
+                    team: r.team,
+                    logo: r.logo,
+                    goals: r.goals),
+            child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Row(
               children: [
@@ -106,6 +117,7 @@ class _TopScorersState extends State<TopScorers> {
                         color: C.primary)),
               ],
             ),
+          ),
           );
         },
       ),

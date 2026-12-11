@@ -250,3 +250,37 @@ class _PopScoreState extends State<PopScore>
     );
   }
 }
+
+/// A score such as "2 - 1" in the score font: home teal, away gold. Other
+/// text (a kick-off time, an empty score) is shown as it is.
+class ScoreNumbers extends StatelessWidget {
+  final String score;
+  final double size;
+
+  /// Null gives each side its own colour.
+  final Color? color;
+  const ScoreNumbers(this.score, {super.key, required this.size, this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final base = TextStyle(
+        fontFamily: scoreFont, fontSize: size, fontWeight: FontWeight.w700);
+    final m = RegExp(r'^\s*(\d+)\s*-\s*(\d+)(.*)$').firstMatch(score);
+    if (m == null) {
+      return Text(score, style: base.copyWith(color: color ?? C.ink));
+    }
+    return Text.rich(
+      TextSpan(style: base, children: [
+        TextSpan(
+            text: m.group(1),
+            style: TextStyle(color: color ?? scoreColor(true))),
+        TextSpan(text: ' : ', style: TextStyle(color: color ?? C.muted)),
+        TextSpan(
+            text: m.group(2),
+            style: TextStyle(color: color ?? scoreColor(false))),
+        if (m.group(3)!.isNotEmpty)
+          TextSpan(text: m.group(3), style: TextStyle(color: C.muted)),
+      ]),
+    );
+  }
+}

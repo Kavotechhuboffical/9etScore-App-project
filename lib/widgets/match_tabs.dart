@@ -3,8 +3,10 @@ import 'package:flutter/services.dart';
 
 import '../match_detail.dart';
 import '../models.dart';
+import '../screens/player_screen.dart';
 import '../screens/team_screen.dart';
 import '../theme.dart';
+import 'goal_score.dart';
 import 'match_tile.dart';
 import 'skeleton.dart';
 
@@ -358,6 +360,8 @@ class LineupsTab extends StatelessWidget {
         const SizedBox(height: 8),
         _Pitch(
           height: _pitchHeight(box),
+          onHome: (pl) => _open(context, pl, match.home),
+          onAway: (pl) => _open(context, pl, match.away),
           home: home == null ? const [] : layoutLineup(home, top: true),
           away: away == null ? const [] : layoutLineup(away, top: false),
         ),
@@ -366,9 +370,11 @@ class LineupsTab extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: _subs(home, _homeColor)),
+              Expanded(
+                  child: _subs(context, home, _homeColor, match.home)),
               const SizedBox(width: 12),
-              Expanded(child: _subs(away, _awayColor)),
+              Expanded(
+                  child: _subs(context, away, _awayColor, match.away)),
             ],
           ),
       ],
@@ -393,7 +399,19 @@ class LineupsTab extends StatelessWidget {
     return f.isEmpty ? name : '$name · $f';
   }
 
-  Widget _subs(Lineup? l, Color color) {
+  void _open(BuildContext context, LineupPlayer p, Team team) {
+    if (p.id.isEmpty) return;
+    openPlayer(context,
+        code: match.leagueCode,
+        id: p.id,
+        name: p.name,
+        team: team.name,
+        logo: team.logo,
+        jersey: p.jersey,
+        position: p.pos);
+  }
+
+  Widget _subs(BuildContext context, Lineup? l, Color color, Team team) {
     final subs = l?.subs ?? const <LineupPlayer>[];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -403,7 +421,9 @@ class LineupsTab extends StatelessWidget {
                 fontSize: 12, fontWeight: FontWeight.w700, color: color)),
         const SizedBox(height: 6),
         for (final p in subs)
-          Padding(
+          InkWell(
+            onTap: () => _open(context, p, team),
+            child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 3),
             child: Row(
               children: [
@@ -423,6 +443,7 @@ class LineupsTab extends StatelessWidget {
               ],
             ),
           ),
+          ),
       ],
     );
   }
@@ -432,7 +453,14 @@ class _Pitch extends StatelessWidget {
   final double height;
   final List<PitchSpot> home;
   final List<PitchSpot> away;
-  const _Pitch({required this.height, required this.home, required this.away});
+  final void Function(LineupPlayer) onHome;
+  final void Function(LineupPlayer) onAway;
+  const _Pitch(
+      {required this.height,
+      required this.home,
+      required this.away,
+      required this.onHome,
+      required this.onAway});
 
   @override
   Widget build(BuildContext context) {
@@ -445,7 +473,7 @@ class _Pitch extends StatelessWidget {
             final w = box.maxWidth;
             final h = box.maxHeight;
             // A spot is about 40 tall: 26 circle, 2 gap, 12 name.
-            Widget spot(PitchSpot s, Color fill) {
+            Widget spot(PitchSpot s, Color fill, void Function() onTap) {
               var top = s.y / 100 * h - 13;
               if (top > h - 42) top = h - 42;
               if (top < 2) top = 2;
@@ -453,7 +481,10 @@ class _Pitch extends StatelessWidget {
                 left: s.x / 100 * w - 32,
                 top: top,
                 width: 64,
-                child: Column(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onTap,
+                  child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
@@ -480,14 +511,17 @@ class _Pitch extends StatelessWidget {
                             color: Colors.white)),
                   ],
                 ),
+                ),
               );
             }
 
             return Stack(
               children: [
                 Positioned.fill(child: CustomPaint(painter: _PitchPainter())),
-                for (final s in home) spot(s, _homeColor),
-                for (final s in away) spot(s, _awayColor),
+                for (final s in home)
+                  spot(s, _homeColor, () => onHome(s.player)),
+                for (final s in away)
+                  spot(s, _awayColor, () => onAway(s.player)),
               ],
             );
           },
@@ -1013,9 +1047,7 @@ class FormTab extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Text(m.scoreText,
-                style: TextStyle(
-                    fontSize: 14, fontWeight: FontWeight.w700, color: C.ink)),
+            child: ScoreNumbers(m.scoreText, size: 15),
           ),
           Expanded(
             child: Text(m.awayName,
@@ -1149,9 +1181,8 @@ class FormTab extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Text(g.score,
-              style: TextStyle(
-                  fontSize: 14, fontWeight: FontWeight.w700, color: C.ink)),
+          // One colour: the feed does not say which number is the home side.
+          ScoreNumbers(g.score, size: 14, color: C.ink),
           const SizedBox(width: 10),
           _badge(g.result, size: 22),
         ],
