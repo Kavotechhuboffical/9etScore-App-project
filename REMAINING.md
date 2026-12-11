@@ -22,9 +22,11 @@ Hand this file to Claude in a new chat together with this zip and say
 
 ### Next (one at a time, ask the owner first)
 1. Crash reports (Firebase Crashlytics): code WRITTEN 10 Dec, not built yet. Test with the crash_test tick box. Redeploy website.
-2. Update popup (works once the app is on Google Play).
-3. Rating popup.
-4. Optional: player page, top scorers (check the free feed has them), large text check.
+2. Update popup: WRITTEN 11 Dec (tick update_popup). Can only be tested from Google Play.
+3. Rating popup and share link: WRITTEN 11 Dec (tick rating_popup / share_link_on, store_link). lib/store.dart.
+   Rating popup shows on the 3rd opening. For the Play release tick all three, REAL ads and AAB.
+4. Top scorers: WRITTEN 11 Dec (Tables > Top scorers, lib/widgets/top_scorers.dart). Feed shape NOT verified live.
+   Optional still: player page, large text check.
 5. Waiting for a Google Play account: Play upload and the "Remove ads" purchase.
 
 ## START HERE (updated 8 Dec 2026, hand-over to the owner's OTHER Claude account)
