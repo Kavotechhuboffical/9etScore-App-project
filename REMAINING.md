@@ -697,3 +697,24 @@ made from real numbers only (last 5 results and last meetings), never "sure" or 
   deploy complains about timers, tell the owner.
 - A finished match is settled with the final score shown by ESPN, which may include extra time in cup games.
 - If a Tips alert push fails to send it is not retried (better one missed alert than a double alert).
+
+### Tips engine v2: all markets, goal estimate (11 Dec 2026, Worker tested with node, Dart not compiled)
+- Why: tips only ever used Over 1.5, Under 3.5, Over 2.5, BTTS and Home/Away or draw. When one side was clearly better there was no "X to win",
+  and goal tips were picked from "4 of the last 5" counts alone (5 games is a small sample).
+- notify-worker/tips.js now gives every match a goal estimate (estimate()): each team's last 5 are pulled toward the average team (SHRINK = 8),
+  attack is set against the other side's defence, last meetings nudge it. scoreGrid() turns it into the chance of every final score, and the
+  chance of each market is the sum of the scores where it wins. A tip needs the form checks (both teams, as before) AND a high enough chance.
+- Markets (id, label): home_win "X to win", away_win "X to win", dc_home "X or draw", dc_away "X or draw", dc_12 "Either team to win",
+  over15, under35, over25, under25, btts "Both teams to score", btts_no "Both teams to score: No". Old ids are unchanged, so saved tips still work.
+- Tier is per match, not per market: MARKETS has `safe` and `bold` minimum chances. A win tip is Safe only when one side is clearly stronger
+  (70 percent), Bold from 55 percent. Over 2.5, Under 2.5 and BTTS are Bold only (60 percent). Change the numbers in MARKETS to be stricter or looser.
+- One tip per match (the tips table key is the match id). A Safe market beats a Bold one, then the market with the biggest chance compared with an
+  average match (p / base) wins. That is why a clearly stronger side now gives "X to win" and a goals-heavy match with no clear side gives Over or BTTS.
+- Daily choice still 3 Safe + 2 Bold, "Strong" first, then how far the chance is past that market's own bar (so markets compare fairly).
+- Checks: every tip now has one extra check "The numbers agree" with the goal estimate (so "Passed 4 of 4" instead of 3 of 3). "Strong" needs the
+  meetings check AND a chance 3 points above the bar. No percent or odds are shown to users; the percent only shows in the owner dry run (`chance`,
+  and `chances`, `expectedGoals`, `picked` in debug=1).
+- App: liveTipFor in lib/tips.dart knows the 5 new markets (an old app build just shows no live pill for them). No other app change needed.
+- Backtest on SIMULATED matches (no real data offline): stated chances matched real hit rates with SHRINK 8 to 9; Safe tips hit about 83 percent vs
+  about 80 percent for the old engine, with a mix of wins, double chance, either-team-win, goals and BTTS. Real leagues differ, so watch the track record
+  for a week and tell me which tier or market is off, then tune `safe` / `bold` in MARKETS.
