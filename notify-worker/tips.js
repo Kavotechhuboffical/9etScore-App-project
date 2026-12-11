@@ -325,7 +325,7 @@ const MARKETS = {
   away_win: { label: (m) => `${m.away.name} to win`, win: (h, a) => a > h, base: 0.29, safe: 0.7, bold: 0.55, checks: (m, hf, af, ms) => winChecks(m, hf, af, ms, 'away') },
   dc_home: { label: (m) => `${m.home.name} or draw`, win: (h, a) => h >= a, base: 0.71, safe: 0.82, bold: null, checks: (m, hf, af, ms) => dcChecks(m, hf, af, ms, 'home') },
   dc_away: { label: (m) => `${m.away.name} or draw`, win: (h, a) => a >= h, base: 0.55, safe: 0.8, bold: null, checks: (m, hf, af, ms) => dcChecks(m, hf, af, ms, 'away') },
-  dc_12: { label: () => 'Either team to win', win: (h, a) => h !== a, base: 0.74, safe: 0.8, bold: null, checks: noDrawChecks },
+  dc_12: { label: () => 'Either team to win', win: (h, a) => h !== a, base: 0.68, safe: 0.77, bold: null, checks: noDrawChecks },
 };
 
 export const MARKET_IDS = Object.keys(MARKETS);
