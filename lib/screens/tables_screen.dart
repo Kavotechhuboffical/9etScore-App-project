@@ -192,6 +192,8 @@ class _TablesScreenState extends State<TablesScreen> {
                   alignment: Alignment.centerLeft,
                   child: SlideTitles(
                     labels: const ['Table', 'Top scorers'],
+                    big: 21,
+                    small: 16,
                     index: _scorers ? 1 : 0,
                     onChanged: (i) => _setMode(i == 1),
                   ),
