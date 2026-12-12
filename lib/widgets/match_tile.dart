@@ -224,8 +224,13 @@ class _MatchTileState extends State<MatchTile> with TickerProviderStateMixin {
                 Row(
                   children: [
                     SizedBox(
-                      width: 52,
-                      child: _statusText(live),
+                      width: 62,
+                      // One line always: "4:00pm" shrinks a little instead of breaking in two.
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: _statusText(live),
+                      ),
                     ),
                     Expanded(
                       child: Column(
@@ -249,6 +254,8 @@ class _MatchTileState extends State<MatchTile> with TickerProviderStateMixin {
   Widget _statusText(bool live) {
     final text = Text(
       match.statusLabel,
+      maxLines: 1,
+      softWrap: false,
       style: TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w700,

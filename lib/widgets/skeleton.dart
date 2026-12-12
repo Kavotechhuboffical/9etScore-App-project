@@ -67,7 +67,7 @@ class MatchListSkeleton extends StatelessWidget {
       ),
       child: Row(
         children: [
-          SizedBox(width: 52, child: bone(width: 32, height: 12)),
+          SizedBox(width: 62, child: bone(width: 32, height: 12)),
           Expanded(
             child: Column(
               children: [
