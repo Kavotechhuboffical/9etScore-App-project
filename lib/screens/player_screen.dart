@@ -65,13 +65,30 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   String _text(String key) => _info[key]?.toString() ?? '';
 
-  /// The player's initials in a circle, with the club badge on its corner.
+  /// The player's photo address: the one the feed sends, or ESPN's standard
+  /// headshot address built from the player id. Null when there is neither.
+  String? _photoUrl() {
+    final h = _info['headshot'];
+    if (h is Map) {
+      final href = h['href']?.toString() ?? '';
+      if (href.startsWith('http')) return href.replaceFirst('http://', 'https://');
+    }
+    if (widget.id.isEmpty) return null;
+    return 'https://a.espncdn.com/i/headshots/soccer/players/full/${widget.id}.png';
+  }
+
+  /// The player's photo (or initials) in a circle, with the club badge on its corner.
   Widget _avatar() {
     final parts = widget.name.trim().split(RegExp(r'\s+'));
     var initials = parts.first.characters.take(1).toString();
     if (parts.length > 1) {
       initials += parts.last.characters.take(1).toString();
     }
+    final letters = Text(initials.toUpperCase(),
+        textScaler: TextScaler.noScaling,
+        style: TextStyle(
+            fontSize: 30, fontWeight: FontWeight.w800, color: C.primary));
+    final photo = _photoUrl();
     return SizedBox(
       width: 96,
       height: 92,
@@ -81,17 +98,26 @@ class _PlayerScreenState extends State<PlayerScreen> {
             width: 88,
             height: 88,
             alignment: Alignment.center,
+            clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: C.primarySoft,
               border: Border.all(color: C.primary, width: 2),
             ),
-            child: Text(initials.toUpperCase(),
-                textScaler: TextScaler.noScaling,
-                style: TextStyle(
-                    fontSize: 30,
-                    fontWeight: FontWeight.w800,
-                    color: C.primary)),
+            // The photo when there is one. The initials stay while it loads
+            // and when the feed has no photo for this player.
+            child: photo == null
+                ? letters
+                : Image.network(
+                    photo,
+                    width: 88,
+                    height: 88,
+                    fit: BoxFit.cover,
+                    alignment: Alignment.topCenter,
+                    errorBuilder: (_, __, ___) => letters,
+                    loadingBuilder: (_, child, progress) =>
+                        progress == null ? child : letters,
+                  ),
           ),
           if (widget.logo != null && widget.logo!.isNotEmpty)
             Positioned(
