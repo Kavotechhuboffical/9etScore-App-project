@@ -8,11 +8,20 @@ import android.service.quicksettings.TileService
 
 /** The "9etScore" button in the phone's quick settings panel. One tap opens the app. */
 class GetScoreTileService : TileService() {
-    override fun onStartListening() {
-        val tile = qsTile ?: return
-        tile.state = Tile.STATE_INACTIVE
-        tile.updateTile()
+    // A tile the service never sets is shown dimmed and cannot be tapped, so set it
+    // at every chance: when it is added, when the panel opens, and after a tap.
+    private fun ready() {
+        try {
+            val tile = qsTile ?: return
+            tile.state = Tile.STATE_ACTIVE
+            tile.updateTile()
+        } catch (_: Exception) {
+        }
     }
+
+    override fun onTileAdded() = ready()
+
+    override fun onStartListening() = ready()
 
     override fun onClick() {
         val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return
