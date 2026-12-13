@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../app_settings_link.dart';
 import '../crash.dart';
 import '../store.dart';
 import '../ads/ad_service.dart';
@@ -74,6 +75,12 @@ class SettingsScreen extends StatelessWidget {
                           subtitle: 'Match alerts, system',
                           onTap: () =>
                               _push(context, const NotificationsScreen()),
+                        ),
+                        _item(
+                          icon: Icons.battery_saver_outlined,
+                          title: 'Keep 9etScore working',
+                          subtitle: 'Quick button and alerts after closing',
+                          onTap: () => _keepWorking(context),
                         ),
                         _toggleItem(
                           icon: Icons.gps_fixed,
@@ -228,6 +235,89 @@ class SettingsScreen extends StatelessWidget {
       default:
         return 'Follow phone';
     }
+  }
+
+  /// Some phones stop an app once it is swiped out of recent apps. This sheet
+  /// says what to allow and opens the phone's Settings page of the app.
+  static void _keepWorking(BuildContext context) {
+    Widget step(String n, String text) => Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 24,
+                height: 24,
+                alignment: Alignment.center,
+                decoration:
+                    BoxDecoration(shape: BoxShape.circle, color: C.primarySoft),
+                child: Text(n,
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: C.primary)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(text,
+                    style: TextStyle(fontSize: 15, height: 1.35, color: C.ink)),
+              ),
+            ],
+          ),
+        );
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: C.surface,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Keep 9etScore working',
+                  style: TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w800, color: C.ink)),
+              const SizedBox(height: 8),
+              Text(
+                  'Some phones stop an app when you swipe it away. Then the '
+                  'quick settings button and match alerts can stop working. '
+                  'Do this once:',
+                  style: TextStyle(fontSize: 15, height: 1.35, color: C.muted)),
+              const SizedBox(height: 16),
+              step('1', 'Tap the button below to open the phone settings for 9etScore.'),
+              step('2', 'Open Battery and choose Unrestricted (or No restrictions).'),
+              step('3', 'Turn on Auto-start, if you see it.'),
+              step('4', 'In your recent apps, lock 9etScore so it is not cleared.'),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: C.primary,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  onPressed: () async {
+                    final ok = await openPhoneAppSettings();
+                    if (ctx.mounted) Navigator.of(ctx).pop();
+                    if (!ok && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                          content: Text(
+                              'Could not open it. Open Settings, then Apps, then 9etScore.')));
+                    }
+                  },
+                  child: const Text('Open phone settings'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   static void _pickClock(BuildContext context) {
