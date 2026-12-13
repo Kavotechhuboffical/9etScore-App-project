@@ -19,6 +19,7 @@ class AdService extends ChangeNotifier {
   static const _kAdFreeUntil = 'ad_free_until';
   static const _kFirstRun = 'first_run_ms';
   static const _kOfferSnooze = 'offer_snooze_until';
+  static const _kLastAppOpen = 'last_app_open_ms';
 
   Future<void>? _initFuture;
 
@@ -49,6 +50,7 @@ class AdService extends ChangeNotifier {
   DateTime? _leftAt;
   DateTime _notificationOpenedAt = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime _lastFullscreenEnd = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime _lastAppOpenShown = DateTime.fromMillisecondsSinceEpoch(0);
 
   int _adFreeUntil = 0;
   int _firstRun = 0;
@@ -77,6 +79,9 @@ class AdService extends ChangeNotifier {
       _adFreeUntil = p.getInt(_kAdFreeUntil) ?? 0;
       _firstRun = p.getInt(_kFirstRun) ?? 0;
       _offerSnoozeUntil = p.getInt(_kOfferSnooze) ?? 0;
+      // Remembered after the app closes, so opening it again soon shows no app open ad.
+      _lastAppOpenShown =
+          DateTime.fromMillisecondsSinceEpoch(p.getInt(_kLastAppOpen) ?? 0);
       if (_firstRun == 0) {
         _firstRun = _now();
         await p.setInt(_kFirstRun, _firstRun);
@@ -370,6 +375,10 @@ class AdService extends ChangeNotifier {
   /// is ready (it then loads one for next time).
   bool _showAppOpenNow() {
     if (adFree || _showing || _justOpenedFromNotification) return false;
+    // Not again within kAppOpenGap of the last app open ad.
+    if (DateTime.now().difference(_lastAppOpenShown) < kAppOpenGap) {
+      return false;
+    }
     if (!_appOpenFresh) {
       _appOpen?.dispose();
       _appOpen = null;
@@ -379,6 +388,11 @@ class AdService extends ChangeNotifier {
     final ad = _appOpen!;
     _appOpen = null;
     _showing = true;
+    _lastAppOpenShown = DateTime.now();
+    SharedPreferences.getInstance()
+        .then((p) =>
+            p.setInt(_kLastAppOpen, _lastAppOpenShown.millisecondsSinceEpoch))
+        .catchError((_) => false);
     ad.fullScreenContentCallback = _guarded<AppOpenAd>(ad, (_) {
       _fullscreenEnded();
       _loadAppOpen();
@@ -420,7 +434,7 @@ class AdService extends ChangeNotifier {
       final away = now.difference(left);
       final sinceAd = now.difference(_lastFullscreenEnd);
       if (_showing ||
-          away < const Duration(seconds: 3) ||
+          away < kAppOpenAwayMin ||
           sinceAd < const Duration(seconds: 3)) {
         return;
       }
