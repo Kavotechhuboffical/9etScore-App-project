@@ -130,6 +130,10 @@ jobs:
       - name: Native polish
         run: python3 tool/setup_polish.py
 
+      # The 9etScore button in the quick settings panel.
+      - name: Quick settings tile
+        run: python3 tool/setup_tile.py
+
       - name: Wire in release signing
         run: python3 tool/setup_android.py
 
