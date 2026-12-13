@@ -718,3 +718,11 @@ made from real numbers only (last 5 results and last meetings), never "sure" or 
 - Backtest on SIMULATED matches (no real data offline): stated chances matched real hit rates with SHRINK 8 to 9; Safe tips hit about 83 percent vs
   about 80 percent for the old engine, with a mix of wins, double chance, either-team-win, goals and BTTS. Real leagues differ, so watch the track record
   for a week and tell me which tier or market is off, then tune `safe` / `bold` in MARKETS.
+- 11 Dec 2026 (later): "Either team to win" (dc_12, the no-draw tip) is now used more: Safe bar 80 to 77 percent and its ranking base 74 to 68 percent
+  so it is not always beaten by other markets. Simulated: about 9 percent of Safe tips, about 80 percent hit; the whole Safe tier stays about 83 percent.
+
+### Quick settings tile (13 Dec 2026, not built yet)
+- A "9etScore" button for the pull-down quick settings panel. One tap opens the app.
+- tool/setup_tile.py (run by the build workflow, like the widget) writes GetScoreTileService.kt and registers the service in AndroidManifest.xml.
+- The person must add it once: pull the panel down, tap the pencil (edit), drag "9etScore" into the panel. Android does not let an app add it by itself on old phones.
+- The tile icon is the app's white whistle (ic_stat_notify, the notification icon), so setup_push.py must run before setup_tile.py (the workflow order does this).
