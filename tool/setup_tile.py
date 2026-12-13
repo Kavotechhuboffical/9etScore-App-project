@@ -5,11 +5,12 @@ Run from the repo root AFTER `android/` exists (the GitHub workflow does it):
 
     python3 tool/setup_tile.py
 
-Copies the tile class into the app and registers the tile
+Copies the tile class and icon into the app and registers the tile
 service in AndroidManifest.xml. Safe to run twice. The person adds the tile
 once from the edit (pencil) button of the quick settings panel.
 """
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -23,12 +24,16 @@ SERVICE = """
         <!-- getscore-tile -->
         <service android:name=".GetScoreTileService"
                  android:exported="true"
-                 android:icon="@drawable/ic_stat_notify"
+                 android:icon="@drawable/ic_getscore_tile"
                  android:label="9etScore"
                  android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE"/>
             </intent-filter>
+            <!-- The system does not keep the service running just to show the tile, so the
+                 tile keeps looking tappable after the app is closed; a tap starts the app. -->
+            <meta-data android:name="android.service.quicksettings.ACTIVE_TILE"
+                       android:value="true"/>
         </service>
 """
 
@@ -59,10 +64,11 @@ def main():
     (activity.parent / "GetScoreTileService.kt").write_text(kt)
     print(f"tile class written next to MainActivity (package {package})")
 
-    # The tile uses the app's own white whistle icon (the same one as the notifications),
-    # which tool/setup_push.py puts in res/drawable-*dpi. So setup_push must run first.
-    if not list((MAIN / "res").glob("drawable*/ic_stat_notify.png")):
-        fail("ic_stat_notify.png not found. Run tool/setup_push.py before tool/setup_tile.py.")
+    # The app's whistle as a plain one-colour vector (like the flashlight icon), not the PNG.
+    dest = MAIN / "res" / "drawable"
+    dest.mkdir(parents=True, exist_ok=True)
+    for f in (SRC / "res" / "drawable").iterdir():
+        shutil.copy(f, dest / f.name)
 
     text = MANIFEST.read_text()
     if MARK in text:

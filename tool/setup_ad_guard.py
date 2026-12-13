@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Adds the "ad guard" to MainActivity: a small channel (getscore/ad_guard)
-that the app calls when a full screen ad hangs on a black screen. It brings
-the app back on top, which closes the stuck ad screen. Safe to run twice.
+that the app calls when a full screen ad hangs on a black screen (it brings
+the app back on top, which closes the stuck ad screen) and when the person taps
+"Keep 9etScore working" in Settings (opens the phone's Settings page of the app). Safe to run twice.
 
 Run from the repo root after `android/` exists (the workflow does it).
 """
@@ -34,6 +35,19 @@ class MainActivity : FlutterActivity() {{
                             Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                         )
                         startActivity(back)
+                        result.success(true)
+                    }} catch (e: Exception) {{
+                        result.success(false)
+                    }}
+                }} else if (call.method == "openAppSettings") {{
+                    // The phone's Settings page of this app (Battery, Auto-start).
+                    try {{
+                        val page = Intent(
+                            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            android.net.Uri.parse("package:" + packageName)
+                        )
+                        page.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(page)
                         result.success(true)
                     }} catch (e: Exception) {{
                         result.success(false)
