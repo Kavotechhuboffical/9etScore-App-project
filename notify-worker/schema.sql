@@ -62,3 +62,9 @@ CREATE TABLE IF NOT EXISTS tip_days (
   started INTEGER NOT NULL,
   published_at INTEGER
 );
+
+-- Goal minutes of past matches, so each one is read only once.
+CREATE TABLE IF NOT EXISTS goal_times (
+  event_id TEXT PRIMARY KEY,
+  data TEXT NOT NULL
+);

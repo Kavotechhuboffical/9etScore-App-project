@@ -11,6 +11,8 @@
 //   scoring: btts (both teams to score), btts_no
 // No odds are used or shown anywhere.
 
+import { POPULAR, TIMED, DAY_CAP, goalTimes, pastIds, timedResult, pickTimed, meetingIds } from './early.js';
+
 const DAY_MS = 86400000;
 const MIN_MS = 60000;
 
@@ -400,6 +402,44 @@ export function analyse(m, summary) {
   return pick(m, est, options, hf, af);
 }
 
+// Goal timelines of past matches, from the cache first. `budget.left` counts outside calls.
+async function timelines(io, ids, budget) {
+  const got = (io.store.getTimes && (await io.store.getTimes(ids))) || new Map();
+  const fresh = [];
+  let complete = true;
+  for (const id of ids) {
+    if (got.has(id)) continue;
+    if (budget.left <= 0) { complete = false; break; }
+    budget.left--;
+    const s = await io.summary({ id, league: '' });
+    if (!s) { complete = false; continue; }
+    const goals = goalTimes(s);
+    // each game keeps its own team's id, so "scored" and "conceded" can be told apart
+    got.set(id, goals);
+    fresh.push({ id, goals });
+  }
+  if (!io.dry && fresh.length && io.store.saveTimes) await io.store.saveTimes(fresh);
+  return { got, complete };
+}
+
+// A strong normal tip stays. Otherwise a big match may get a minute tip instead.
+async function choose(io, m, summary, budget, lastChance) {
+  const normal = analyse(m, summary);
+  if (!POPULAR.has(m.league) || (normal && normal.strength === 'strong')) return { c: normal };
+  const hf = formGames(summary, m.home.id);
+  const af = formGames(summary, m.away.id);
+  if (hf.length < 5 || af.length < 5) return { c: normal };
+  const h = pastIds(summary, m.home.id);
+  const a = pastIds(summary, m.away.id);
+  const { got, complete } = await timelines(io, [...new Set([...h, ...a, ...meetingIds(summary, m.kick)])], budget);
+  if (!complete && !lastChance) return { wait: true };
+  const own = (ids, team) => ids.map((id) => got.get(id) && Object.assign([...got.get(id)], { team: String(team) }));
+  const est = estimate(hf, af, meetingsOf(summary, m.home.id, m.away.id));
+  const timed = pickTimed(m, est, own(h, m.home.id), own(a, m.away.id), meetingIds(summary, m.kick).map((id) => got.get(id)));
+  if (!timed) return { c: normal };
+  return { c: { ...timed, goals: { home: hf.map((x) => x.gf + x.ga), away: af.map((x) => x.gf + x.ga) } } };
+}
+
 // For the debug view: why a match did or did not become a tip.
 export function explain(m, summary) {
   const hf = formGames(summary, m.home.id);
@@ -439,10 +479,12 @@ export function explain(m, summary) {
 // rows: [{ match_id, kick, m, c }]. Returns the day's tips, earliest kick-off first.
 export function chooseDaily(rows) {
   const rank = (a, b) =>
-    (b.c.strength === 'strong') - (a.c.strength === 'strong') || b.c.score - a.c.score || a.kick - b.kick;
+    (b.c.strength === 'strong') - (a.c.strength === 'strong') || POPULAR.has(b.m && b.m.league) - POPULAR.has(a.m && a.m.league) || b.c.score - a.c.score || a.kick - b.kick;
   const out = [];
+  let timed = 0;
   for (const tier of ['safe', 'bold']) {
-    out.push(...rows.filter((r) => r.c.tier === tier).sort(rank).slice(0, CAP[tier]));
+    const list = rows.filter((r) => r.c.tier === tier).sort(rank);
+    out.push(...list.filter((r) => !TIMED[r.c.market] || timed++ < DAY_CAP).slice(0, CAP[tier]));
   }
   return out.sort((a, b) => a.kick - b.kick);
 }
@@ -551,6 +593,8 @@ export async function tipsTick(io) {
   const { matches, leagueNames } = await io.scoreboards(now);
   const byId = new Map(matches.map((m) => [m.id, m]));
 
+  const budget = { left: MAX_SCANS };
+
   // 1. Settle finished tips, then tell the followers how it ended.
   for (const t of open) {
     const m = byId.get(t.id);
@@ -564,7 +608,14 @@ export async function tipsTick(io) {
       else {
         hg = m.home.score;
         ag = m.away.score;
-        status = settleResult(t.market, hg, ag);
+        if (!TIMED[t.market]) status = settleResult(t.market, hg, ag);
+        else if (budget.left > 0) {
+          budget.left--;
+          const s = await io.summary(m);
+          const goals = s && goalTimes(s);
+          if (goals) status = timedResult(t.market, goals, t.away_id);
+          else if (now - t.kick > OLD_MS) status = 'void';
+        }
       }
     } else if (now - t.kick > OLD_MS) {
       status = 'void';
@@ -591,16 +642,16 @@ export async function tipsTick(io) {
     const hi = start + DAY_MS;
     const eligible = matches.filter((m) => m.state === 'pre' && m.kick >= lo && m.kick < hi);
     const done = io.dry ? new Set() : await io.store.scanned(day);
-    const todo = eligible.filter((m) => !done.has(m.id));
+    const todo = eligible.filter((m) => !done.has(m.id)).sort((a, b) => POPULAR.has(b.league) - POPULAR.has(a.league));
 
     const rows = [];
-    let used = 0;
     for (const m of todo) {
-      if (used >= MAX_SCANS) break;
-      used++;
+      if (budget.left <= 0) break;
+      budget.left--;
       const s = await io.summary(m);
       if (!s) continue; // try again next pass
-      const c = analyse(m, s);
+      const { c, wait } = await choose(io, m, s, budget, now - started >= PUBLISH_AFTER_MS - 5 * MIN_MS);
+      if (wait) continue;
       if (io.debug && out.debug.length < 8) {
         const info = explain(m, s);
         if (!out.debug.length) {
@@ -694,6 +745,14 @@ export function d1Store(db) {
     for (let i = 0; i < stmts.length; i += 50) await db.batch(stmts.slice(i, i + 50));
   };
   return {
+    async getTimes(ids) {
+      if (!ids.length) return new Map();
+      const { results } = await db.prepare(`SELECT event_id, data FROM goal_times WHERE event_id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all();
+      return new Map((results || []).map((r) => [r.event_id, JSON.parse(r.data)]));
+    },
+    async saveTimes(rows) {
+      await batch(rows.map((r) => db.prepare('INSERT OR REPLACE INTO goal_times (event_id, data) VALUES (?1, ?2)').bind(r.id, JSON.stringify(r.goals))));
+    },
     async openTips() {
       const { results } = await db.prepare("SELECT id, kick, market, label, league, home_id, home_name, home_logo, away_id, away_name FROM tips WHERE status = 'pending'").all();
       return results || [];
