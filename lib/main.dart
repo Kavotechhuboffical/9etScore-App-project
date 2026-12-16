@@ -22,6 +22,7 @@ import 'screens/splash_screen.dart';
 import 'screens/tables_screen.dart';
 import 'screens/tips_screen.dart';
 import 'screens/tutorial_screen.dart';
+import 'widgets/screen_hint.dart';
 import 'services.dart';
 import 'theme.dart';
 import 'tips.dart';
@@ -240,6 +241,8 @@ class _Tab {
 class _HomeShellState extends State<HomeShell> {
   // The open tab, by name (the Tips tab can come and go).
   String _tab = 'scores';
+  // The tab whose how-to box was last asked for.
+  String? _hintTab;
   // The tab bar (not the banner ad) slides away while the person scrolls
   // down a list and comes back as soon as they scroll back up.
   bool _barVisible = true;
@@ -354,6 +357,13 @@ class _HomeShellState extends State<HomeShell> {
     ];
     final found = tabs.indexWhere((t) => t.id == _tab);
     final index = found < 0 ? 0 : found;
+    final open = tabs[index].id;
+    if (open != _hintTab) {
+      _hintTab = open;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(maybeShowScreenHint(context, open));
+      });
+    }
     final dark = C.dark;
     // Highlights already has its own big banner, so no second small one.
     final showBanner = tabs[index].id != 'highlights';
