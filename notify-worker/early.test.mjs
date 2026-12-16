@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { goalTimes, timedResult, pickTimed } from './early.js';
+import { goalTimes, timedResult, pickTimed, leagueOf } from './early.js';
 const sum = (score, keyEvents) => ({ keyEvents, header: { competitions: [{ status: { type: { completed: true } }, competitors: [{ team: { id: '1' }, score }, { team: { id: '2' }, score: '0' }] }] } });
 const goal = { scoringPlay: true, team: { id: '1' }, period: { number: 2 }, clock: { displayValue: "70'" } };
 assert.equal(goalTimes(sum('2', [goal])), null); // missing goal: not trusted
@@ -15,4 +15,7 @@ const open = [{ team: 'h', half: 1, min: 5 }, { team: 'w', half: 2, min: 60 }];
 const mm = { home: { id: 'h', name: 'A' }, away: { id: 'w', name: 'B' } };
 assert.equal(pickTimed(mm, { home: 1.1, away: 0.9 }, five, five, [open, open, open])?.market === 'early_none', false);
 assert.equal(pickTimed(mm, { home: 1.1, away: 0.9 }, five, five, [null]), null);
+assert.equal(leagueOf({ header: { league: { slug: 'esp.copa_del_rey' } } }), 'esp.copa_del_rey');
+assert.equal(leagueOf({ header: { league: { id: '700' } } }), 'eng.1');
+assert.equal(leagueOf({}), '');
 console.log('early: all checks passed');

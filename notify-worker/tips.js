@@ -11,7 +11,7 @@
 //   scoring: btts (both teams to score), btts_no
 // No odds are used or shown anywhere.
 
-import { POPULAR, TIMED, DAY_CAP, goalTimes, pastIds, timedResult, pickTimed, meetingIds } from './early.js';
+import { POPULAR, TIMED, DAY_CAP, goalTimes, pastIds, timedResult, pickTimed, meetingIds, leagueOf } from './early.js';
 
 const DAY_MS = 86400000;
 const MIN_MS = 60000;
@@ -424,6 +424,7 @@ async function timelines(io, ids, budget) {
 
 // A strong normal tip stays. Otherwise a big match may get a minute tip instead.
 async function choose(io, m, summary, budget, lastChance) {
+  if (!m.league) m.league = leagueOf(summary);
   const normal = analyse(m, summary);
   if (!POPULAR.has(m.league) || (normal && normal.strength === 'strong')) return { c: normal };
   const hf = formGames(summary, m.home.id);

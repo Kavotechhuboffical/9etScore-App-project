@@ -1,6 +1,14 @@
 // Minute markets. Used only for big competitions, and only when the last 5 goal
 // timelines of BOTH teams are complete and clearly support the tip.
-export const POPULAR = new Set(['eng.1', 'esp.1', 'ita.1', 'ger.1', 'fra.1', 'uefa.champions', 'uefa.europa', 'uefa.wchampions', 'eng.league_cup', 'eng.fa']);
+export const POPULAR = new Set(['eng.1', 'esp.1', 'ita.1', 'ger.1', 'fra.1', 'uefa.champions', 'uefa.europa', 'uefa.wchampions', 'eng.league_cup', 'eng.fa', 'uefa.europa.conf', 'esp.copa_del_rey', 'ita.coppa_italia', 'ger.dfb_pokal', 'fra.coupe_de_france']);
+
+const NUMBERS = { 700: 'eng.1', 740: 'esp.1', 730: 'ita.1', 720: 'ger.1', 710: 'fra.1', 775: 'uefa.champions', 776: 'uefa.europa' };
+
+// The all-leagues list often names no competition, but the match summary does.
+export function leagueOf(summary) {
+  const l = ((summary || {}).header || {}).league || {};
+  return String(l.slug || NUMBERS[l.id] || '');
+}
 export const DAY_CAP = 2; // minute tips a day, so they never fill the whole list
 
 export const TIMED = {
