@@ -21,6 +21,7 @@ import 'screens/scores_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/tables_screen.dart';
 import 'screens/tips_screen.dart';
+import 'screens/tutorial_screen.dart';
 import 'services.dart';
 import 'theme.dart';
 import 'tips.dart';
@@ -169,8 +170,11 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
     Future<void>.delayed(const Duration(milliseconds: 1500), () {
       if (!mounted) return;
       setState(() => _splashDone = true);
-      // App open ad right after the splash screen.
-      unawaited(AdService.instance.showAppOpenOnLaunch());
+      // App open ad right after the splash screen, never over the first-run
+      // pages.
+      if (settings.onboarded) {
+        unawaited(AdService.instance.showAppOpenOnLaunch());
+      }
     });
   }
 
@@ -189,7 +193,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // App open ad when the person comes back to the app.
-    AdService.instance.onAppLifecycle(state);
+    if (settings.onboarded) AdService.instance.onAppLifecycle(state);
     if (state == AppLifecycleState.resumed) {
       unawaited(syncReminders());
       pushResync();
@@ -211,7 +215,9 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
       listenable: settings,
       builder: (context, _) => settings.onboarded
           ? const HomeShell()
-          : OnboardingScreen(onDone: () => setState(() {})),
+          : settings.tutorialSeen
+              ? OnboardingScreen(onDone: () => setState(() {}))
+              : TutorialScreen(onDone: settings.setTutorialSeen),
     );
   }
 }

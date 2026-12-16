@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'models.dart';
 import 'services.dart';
 
@@ -66,6 +68,35 @@ WidgetLines buildWidgetLines(
   return WidgetLines(title, [for (final m in chosen) _line(m, now)]);
 }
 
-/// Test build: the home-screen widget plugin is switched off, so this does nothing.
+DateTime? _lastSync;
+
+/// Saves the lines for the home-screen widget. The Android side reads them
+/// (tool/android_widget/) and redraws when the person leaves the app.
+/// Quiet: it never throws.
 Future<void> syncHomeWidget(
-    {Duration minGap = const Duration(minutes: 2)}) async {}
+    {Duration minGap = const Duration(minutes: 2)}) async {
+  final now = DateTime.now();
+  final last = _lastSync;
+  if (last != null && now.difference(last) < minGap) return;
+  _lastSync = now;
+  try {
+    final matches = <MatchItem>[];
+    for (var i = 0; i < 3; i++) {
+      matches.addAll(
+          await api.fixturesByDate(DateTime(now.year, now.month, now.day + i)));
+    }
+    final data =
+        buildWidgetLines(matches, favorites.teams.keys.toSet(), now);
+    final p = await SharedPreferences.getInstance();
+    await p.setString('hw_title', data.title);
+    for (var i = 0; i < 3; i++) {
+      await p.setString(
+          'hw_line${i + 1}', i < data.lines.length ? data.lines[i] : '');
+    }
+    await p.setString(
+        'hw_empty', data.lines.isEmpty ? 'No matches in the next days.' : '');
+  } catch (_) {
+    // No network: keep what was saved before and try again next time.
+    _lastSync = null;
+  }
+}

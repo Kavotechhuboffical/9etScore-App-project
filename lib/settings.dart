@@ -37,6 +37,9 @@ class SettingsStore extends ChangeNotifier {
   /// skipped. Starts true so nothing flashes before [load] has run.
   bool onboarded = true;
 
+  /// The animated how-to pages were finished or skipped.
+  bool tutorialSeen = false;
+
   /// A reminder shortly before a followed team kicks off.
   bool reminders = false;
 
@@ -89,6 +92,7 @@ class SettingsStore extends ChangeNotifier {
       _ => ThemeMode.system,
     };
     reminders = p.getBool(_kReminders) ?? false;
+    tutorialSeen = p.getBool('tutorial_seen') ?? false;
     timeFormat = p.getString(_kClock) ?? 'system';
     tipsEnabled = p.getBool(_kTips) ?? true;
     models.clockFormat = timeFormat;
@@ -143,6 +147,12 @@ class SettingsStore extends ChangeNotifier {
     onboarded = v;
     _changed();
     await _prefs?.setBool(_kOnboarded, v);
+  }
+
+  Future<void> setTutorialSeen() async {
+    tutorialSeen = true;
+    _changed();
+    await _prefs?.setBool('tutorial_seen', true);
   }
 
   Future<void> setReminders(bool v) async {
