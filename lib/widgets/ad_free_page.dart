@@ -1,8 +1,11 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../ads/ad_service.dart';
 import '../ads/ads_config.dart';
+import '../config.dart';
+import '../screens/web_page_screen.dart';
 import '../theme.dart';
 
 /// Full screen "Watch one short video, no ads for 30 minutes" page.
@@ -43,6 +46,27 @@ class _AdFreePage extends StatefulWidget {
 }
 
 class _AdFreePageState extends State<_AdFreePage> {
+  late final _terms = TapGestureRecognizer()
+    ..onTap = () => _openPage('Terms of Use', termsUrl);
+  late final _privacy = TapGestureRecognizer()
+    ..onTap = () => _openPage('Privacy Policy', privacyPolicyUrl);
+
+  TextSpan _link(String text, TapGestureRecognizer tap) => TextSpan(
+      text: text,
+      recognizer: tap,
+      style: TextStyle(
+          color: C.primary,
+          fontWeight: FontWeight.w700,
+          decoration: TextDecoration.underline));
+
+  // Opened as a dialog, so reading it never counts towards a full-screen ad.
+  void _openPage(String title, String url) {
+    showGeneralDialog<void>(
+      context: context,
+      pageBuilder: (_, __, ___) => WebPageScreen(title: title, url: url),
+    );
+  }
+
   final _pager = PageController(viewportFraction: 0.9);
   int _page = 0;
   bool _busy = false;
@@ -51,6 +75,8 @@ class _AdFreePageState extends State<_AdFreePage> {
 
   @override
   void dispose() {
+    _terms.dispose();
+    _privacy.dispose();
     _pager.dispose();
     super.dispose();
   }
@@ -225,7 +251,7 @@ class _AdFreePageState extends State<_AdFreePage> {
                             const SizedBox(height: 26),
                             Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 26),
-                              child: Text('Enjoy 9etScore,\nad-free',
+                              child: Text('Enjoy Ads free',
                                   style: TextStyle(
                                       fontSize: 38,
                                       height: 1.08,
@@ -294,8 +320,18 @@ class _AdFreePageState extends State<_AdFreePage> {
                             Padding(
                               padding:
                                   const EdgeInsets.symmetric(horizontal: 28),
-                              child: Text(
-                                'By continuing, you confirm that you are at least 18 years old and agree to the Terms of Use and Privacy Policy. Watch the video to the end to start. Restrictions apply.',
+                              child: Text.rich(
+                                TextSpan(children: [
+                                  const TextSpan(
+                                      text:
+                                          'By continuing, you confirm that you are at least 18 years old and agree to the '),
+                                  _link('Terms of Use', _terms),
+                                  const TextSpan(text: ' and '),
+                                  _link('Privacy Policy', _privacy),
+                                  const TextSpan(
+                                      text:
+                                          '. Watch the video to the end to start. Restrictions apply.'),
+                                ]),
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                     fontSize: 13,
