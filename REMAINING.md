@@ -1,5 +1,8 @@
 # 9etScore - progress and remaining work
 
+16 Dec 2026, WRITTEN, not built yet: animated tutorial (lib/screens/tutorial_screen.dart), ad-free page follows
+the theme (no gradients), no launch ad on first run, home-screen widget back on WITHOUT the home_widget plugin.
+
 Hand this file to Claude in a new chat together with this zip and say
 "continue from REMAINING.md, one step at a time".
 
