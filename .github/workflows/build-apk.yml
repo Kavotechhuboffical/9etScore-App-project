@@ -134,6 +134,10 @@ jobs:
       - name: Quick settings tile
         run: python3 tool/setup_tile.py
 
+      # Home-screen widget. Must run after the ad guard (both edit MainActivity).
+      - name: Home-screen widget
+        run: python3 tool/setup_widget.py
+
       - name: Wire in release signing
         run: python3 tool/setup_android.py
 
