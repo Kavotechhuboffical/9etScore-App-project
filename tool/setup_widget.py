@@ -36,6 +36,34 @@ def fail(msg):
     sys.exit(1)
 
 
+# Redraws the widget when the person leaves the app.
+ON_STOP = """    // getscore-widget-refresh
+    override fun onStop() {
+        super.onStop()
+        val manager = android.appwidget.AppWidgetManager.getInstance(this)
+        val ids = manager.getAppWidgetIds(
+            android.content.ComponentName(this, GetScoreWidgetProvider::class.java)
+        )
+        if (ids.isNotEmpty()) GetScoreWidgetProvider().onUpdate(this, manager, ids)
+    }
+"""
+
+
+def refresh_on_leave(activity):
+    """Adds onStop() to MainActivity (with or without the ad guard in it)."""
+    text = activity.read_text()
+    if "getscore-widget-refresh" in text:
+        return
+    head = re.search(r"class MainActivity\s*:\s*FlutterActivity\(\)[ \t]*(\{)?", text)
+    if not head:
+        fail("could not find the MainActivity class")
+    if head.group(1):
+        text = text[:head.end()] + "\n" + ON_STOP + text[head.end():]
+    else:
+        text = text[:head.end()].rstrip() + " {\n" + ON_STOP + "}\n" + text[head.end():]
+    activity.write_text(text)
+
+
 def main():
     if not MANIFEST.exists():
         fail("android/app/src/main/AndroidManifest.xml not found. Generate android/ first.")
@@ -64,6 +92,8 @@ def main():
         dest.mkdir(parents=True, exist_ok=True)
         for f in (SRC / "res" / sub).iterdir():
             shutil.copy(f, dest / f.name)
+
+    refresh_on_leave(activity)
 
     text = MANIFEST.read_text()
     if MARK in text:
