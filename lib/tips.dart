@@ -331,7 +331,22 @@ TipLive? liveTipFor(String market, MatchItem m) {
         '${_goalWord(total)} so far. $note');
   }
 
+  // Minute tips: the score alone cannot show WHEN a goal came, so say
+  // nothing (null) whenever we cannot be sure.
+  final now = liveMinute(m);
+  final firstHalf = m.isHalfTime || now <= 45;
   switch (market) {
+    case 'early_none':
+    case 'away_no_early':
+      final watched = market == 'early_none' ? total : a;
+      if (watched == 0) return make(TipLiveKind.onTrack, 'No early goal');
+      return now <= 10 ? make(TipLiveKind.lost, 'An early goal went in') : null;
+    case 'fh_under15':
+      if (total <= 1) return make(TipLiveKind.onTrack, '${_goalWord(total)} so far');
+      return firstHalf ? make(TipLiveKind.lost, '2 goals in the first half') : null;
+    case 'sh_goal':
+      if (firstHalf) return make(TipLiveKind.onTrack, 'Waiting for the second half');
+      return total == 0 ? make(TipLiveKind.onTrack, 'No goal yet') : null;
     case 'over15':
       return over(2);
     case 'over25':
