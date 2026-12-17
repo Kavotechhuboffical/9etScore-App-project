@@ -430,14 +430,17 @@ class _MatchScreenState extends State<MatchScreen>
                     left: (w - scoreW) / 2,
                     width: scoreW,
                     top: mix(14, 5),
-                    child: Center(
+                    // Shrinks to fit, so a long time like 5:00pm never breaks.
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.topCenter,
                       child: PopScore(
                         text: big,
                         home: started ? _m.homeScore : null,
                         away: started ? _m.awayScore : null,
                         animate: _m.isLive,
                         style: TextStyle(
-                          fontSize: mix(big.length > 6 ? 22 : 38, 20),
+                          fontSize: mix(started ? 38 : 28, 20),
                           fontWeight: FontWeight.w700,
                           height: 1.1,
                           color: C.ink,
