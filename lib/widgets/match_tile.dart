@@ -8,6 +8,7 @@ import '../screens/match_screen.dart';
 import '../screens/team_screen.dart';
 import '../services.dart';
 import '../theme.dart';
+import 'extras.dart';
 import 'goal_score.dart';
 
 /// Team crest. Saved on the phone (memory and disk), so it does not reload
@@ -367,10 +368,7 @@ void showFollowSheet(BuildContext context, MatchItem match) {
               ListTile(
                 leading: TeamLogo(t.logo),
                 title: Text(t.name),
-                trailing: Icon(
-                  favorites.isFavorite(t.id) ? Icons.star : Icons.star_border,
-                  color: favorites.isFavorite(t.id) ? C.gold : C.muted,
-                ),
+                trailing: BounceStar(on: favorites.isFavorite(t.id), off: C.muted),
                 onTap: () => favorites.toggle(t),
               ),
           ],

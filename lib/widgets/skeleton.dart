@@ -14,8 +14,8 @@ class Pulse extends StatefulWidget {
 class _PulseState extends State<Pulse> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 900),
-  )..repeat(reverse: true);
+    duration: const Duration(milliseconds: 1300),
+  )..repeat();
 
   @override
   void dispose() {
@@ -25,11 +25,24 @@ class _PulseState extends State<Pulse> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: Tween<double>(begin: 0.45, end: 1).animate(
-        CurvedAnimation(parent: _c, curve: Curves.easeInOut),
-      ),
+    if (MediaQuery.of(context).disableAnimations) return widget.child;
+    // A light band sweeps across the grey shapes.
+    final shine = Colors.white.withValues(alpha: C.dark ? 0.12 : 0.65);
+    return AnimatedBuilder(
+      animation: _c,
       child: widget.child,
+      builder: (context, child) => ShaderMask(
+        blendMode: BlendMode.srcATop,
+        shaderCallback: (r) {
+          final x = -2 + 4 * _c.value;
+          return LinearGradient(
+            begin: Alignment(x - 0.6, -0.3),
+            end: Alignment(x + 0.6, 0.3),
+            colors: [shine.withValues(alpha: 0), shine, shine.withValues(alpha: 0)],
+          ).createShader(r);
+        },
+        child: child,
+      ),
     );
   }
 }
