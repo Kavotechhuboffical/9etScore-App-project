@@ -5,6 +5,7 @@ import '../config.dart';
 import '../models.dart';
 import '../services.dart';
 import '../theme.dart';
+import '../widgets/tab_swipe.dart';
 import '../widgets/league_logo.dart';
 import '../widgets/match_tile.dart';
 import '../widgets/skeleton.dart';
@@ -224,7 +225,12 @@ class _TablesScreenState extends State<TablesScreen> {
             onHorizontalDragEnd: (d) {
               final v = d.primaryVelocity ?? 0;
               if (v.abs() < 250) return;
-              _setMode(v < 0);
+              // Past Table or Top scorers, the swipe changes the bottom tab.
+              if ((v < 0) == _scorers) {
+                swipeBottomTab?.call(v < 0 ? 1 : -1);
+              } else {
+                _setMode(v < 0);
+              }
             },
             child: _scorers && _code != null
                 ? TopScorers(_code!, key: ValueKey(_code))

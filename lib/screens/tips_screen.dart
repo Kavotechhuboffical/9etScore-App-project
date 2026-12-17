@@ -10,6 +10,7 @@ import '../widgets/date_sheet.dart';
 import '../widgets/haptic_refresh.dart';
 import '../widgets/match_tile.dart' show TeamLogo;
 import '../widgets/slide_titles.dart';
+import '../widgets/tab_swipe.dart';
 import '../widgets/tip_share_card.dart';
 import 'match_screen.dart';
 import 'team_screen.dart' show openTeam;
@@ -41,9 +42,9 @@ const _kMonths = [
 ];
 String _shortDate(DateTime d) => '${d.day} ${_kMonths[d.month - 1]}';
 
-void _openRecord(BuildContext context, bool bold) {
+void _openRecord(BuildContext context, int tab) {
   Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => TipRecordScreen(initialBold: bold)));
+      builder: (_) => TipRecordScreen(initialTab: tab)));
 }
 
 /// The round middle button of the bottom bar: teal fill, gold ring, navy target.
@@ -257,7 +258,7 @@ class _TipsScreenState extends State<TipsScreen> {
                 _RecordPill(
                   record: [d.safe, d.bold, d.big][_tab],
                   onTap: () {
-                    if (_tab != 2) _openRecord(context, _bold);
+                    _openRecord(context, _tab);
                   },
                 ),
             ],
@@ -379,8 +380,13 @@ class _TipsScreenState extends State<TipsScreen> {
             onHorizontalDragEnd: (d) {
               final v = d.primaryVelocity ?? 0;
               if (v.abs() < 250) return;
-              setState(() => _tab =
-                  (_tab + (v < 0 ? 1 : -1)).clamp(0, _hasBig ? 2 : 1).toInt());
+              final next = _tab + (v < 0 ? 1 : -1);
+              // Past the first or last title, the swipe changes the bottom tab.
+              if (next < 0 || next > (_hasBig ? 2 : 1)) {
+                swipeBottomTab?.call(v < 0 ? 1 : -1);
+              } else {
+                setState(() => _tab = next);
+              }
             },
             child: HapticRefresh(
               onRefresh: _reload,
@@ -1166,19 +1172,18 @@ class TipAnalysisScreen extends StatelessWidget {
 /// Every finished tip of one kind, with the win percent, the current winning
 /// streak and a dot for each of the last 20 tips. Losses are shown too.
 class TipRecordScreen extends StatefulWidget {
-  final bool initialBold;
-  const TipRecordScreen({super.key, this.initialBold = false});
+  final int initialTab;
+  const TipRecordScreen({super.key, this.initialTab = 0});
 
   @override
   State<TipRecordScreen> createState() => _TipRecordScreenState();
 }
 
 class _TipRecordScreenState extends State<TipRecordScreen> {
-  late bool _bold = widget.initialBold;
+  late int _tab = widget.initialTab; // 0 Safe, 1 Bold, 2 Big Teams
 
   @override
   Widget build(BuildContext context) {
-    final tier = _bold ? 'bold' : 'safe';
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: overlayStyle(dark: C.dark),
       child: Scaffold(
@@ -1214,7 +1219,7 @@ class _TipRecordScreenState extends State<TipRecordScreen> {
               Expanded(
                 child: ListenableBuilder(
                   listenable: tipsStore,
-                  builder: (context, _) => _body(tier),
+                  builder: (context, _) => _body(),
                 ),
               ),
             ],
@@ -1256,23 +1261,28 @@ class _TipRecordScreenState extends State<TipRecordScreen> {
     );
   }
 
-  Widget _tabs() => SlideTitles(
-        labels: const ['Safe', 'Bold'],
-        index: _bold ? 1 : 0,
-        onChanged: (i) => setState(() => _bold = i == 1),
+  Widget _tabs(bool hasBig) => SlideTitles(
+        labels: ['Safe', 'Bold', if (hasBig) 'Big Teams'],
+        index: _tab,
+        onChanged: (i) => setState(() => _tab = i),
         big: 20,
         small: 16,
       );
 
-  Widget _body(String tier) {
+  Widget _body() {
     final d = tipsStore.data;
     if (d == null) {
       return const _Message(
           title: 'No record to show yet',
           line: 'Go back to Tips and pull down to load it.');
     }
+    final hasBig = d.tips.any((t) => t.tier == 'big');
+    if (_tab == 2 && !hasBig) _tab = 0;
+    final tier = const ['safe', 'bold', 'big'][_tab];
     final st = tipStats(d.tips, tier);
-    final listed = d.tips.where((t) => t.tier == tier && !t.isPending).toList()
+    final listed = d.tips
+        .where((t) => t.tier == tier && !t.isPending && t.market != 'none')
+        .toList()
       ..sort((a, b) => b.kick.compareTo(a.kick));
 
     return HapticRefresh(
@@ -1281,7 +1291,7 @@ class _TipRecordScreenState extends State<TipRecordScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverPersistentHeader(
-              pinned: true, delegate: _RecordHeader(_tabs(), st)),
+              pinned: true, delegate: _RecordHeader(_tabs(hasBig), st)),
           SliverList(
             delegate: SliverChildListDelegate([
               if (listed.isNotEmpty) ...[
@@ -1305,7 +1315,7 @@ class _RecordHeader extends SliverPersistentHeaderDelegate {
   _RecordHeader(this.tabs, this.st);
 
   @override
-  double get minExtent => 56;
+  double get minExtent => 100;
 
   @override
   double get maxExtent => st.played < 10 ? 224 : 190;
@@ -1322,8 +1332,8 @@ class _RecordHeader extends SliverPersistentHeaderDelegate {
 
     Widget stat(int i, double w, String label, String value, Color color) {
       return Positioned(
-        left: mix(16 + i * (w - 32) / 3, w - 160 + i * 48),
-        top: mix(116, 9),
+        left: mix(16 + i * (w - 32) / 3, 16 + i * 80),
+        top: mix(116, 55),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1369,11 +1379,11 @@ class _RecordHeader extends SliverPersistentHeaderDelegate {
                 )
               else ...[
                 Positioned(
-                  left: mix(16, w - 212),
-                  top: mix(58, 15),
+                  left: mix(16, w - 68),
+                  top: mix(58, 13),
                   child: Text('${st.percent}%',
                       style: TextStyle(
-                          fontSize: mix(40, 19),
+                          fontSize: mix(40, 21),
                           fontWeight: FontWeight.w800,
                           height: 1.1,
                           color: C.ink)),
