@@ -263,17 +263,7 @@ class _TeamScreenState extends State<TeamScreen> {
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
       child: Column(
         children: [
-          Container(
-            width: 72,
-            height: 72,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: C.surface,
-              border: Border.all(color: C.border),
-            ),
-            child: _glide(widget.heroTag, TeamLogo(logo, size: 44)),
-          ),
+          _glide(widget.heroTag, TeamLogo(logo, size: 64)),
           const SizedBox(height: 10),
           _glide(
               widget.heroTag == null ? null : (widget.heroTag, 'name'),
