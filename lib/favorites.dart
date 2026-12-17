@@ -26,6 +26,9 @@ class FavoritesStore extends ChangeNotifier {
     }
   }
 
+  /// Set by the app to show a short message.
+  void Function(String name, bool following)? onFollow;
+
   Future<void> toggle(Team team) async {
     HapticFeedback.selectionClick();
     if (_teams.containsKey(team.id)) {
@@ -34,6 +37,7 @@ class FavoritesStore extends ChangeNotifier {
       _teams[team.id] = team.name;
     }
     notifyListeners();
+    onFollow?.call(team.name, _teams.containsKey(team.id));
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_key, jsonEncode(_teams));
   }

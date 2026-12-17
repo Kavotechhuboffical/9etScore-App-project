@@ -93,25 +93,27 @@ class C {
   C._();
 
   static bool dark = false;
+  static bool black = false;
+  static bool get _oled => dark && black;
   static _Palette get _p => dark ? _dark : _light;
 
-  static Color get bg => _p.bg;
-  static Color get surface => _p.surface;
-  static Color get nav => _p.nav;
+  static Color get bg => _oled ? const Color(0xFF000000) : _p.bg;
+  static Color get surface => _oled ? const Color(0xFF101215) : _p.surface;
+  static Color get nav => _oled ? const Color(0xFF000000) : _p.nav;
   static Color get ink => _p.ink;
   static Color get muted => _p.muted;
   static Color get primary => _p.primary;
   static Color get onPrimary => _p.onPrimary;
-  static Color get primarySoft => _p.primarySoft;
+  static Color get primarySoft => _oled ? const Color(0xFF0C2422) : _p.primarySoft;
   static Color get primaryTint => _p.primaryTint;
   static Color get primaryDeep => _p.primaryDeep;
   static Color get primaryDisabled => _p.primaryDisabled;
-  static Color get border => _p.border;
+  static Color get border => _oled ? const Color(0xFF24272C) : _p.border;
 
   /// Brand gold (favorite stars, highlights badge).
   static Color get gold => _p.gold;
-  static Color get thumb => _p.thumb;
-  static Color get adBg => _p.adBg;
+  static Color get thumb => _oled ? const Color(0xFF000000) : _p.thumb;
+  static Color get adBg => _oled ? const Color(0xFF0B0C0E) : _p.adBg;
   static Color get adBorder => _p.adBorder;
   static Color get switchOff => _p.switchOff;
 

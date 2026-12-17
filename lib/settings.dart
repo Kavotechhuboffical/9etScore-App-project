@@ -32,6 +32,7 @@ class SettingsStore extends ChangeNotifier {
 
   /// system, light or dark.
   ThemeMode themeMode = ThemeMode.system;
+  bool pureBlack = false;
 
   /// The first-run screens (competitions, teams, reminders) were completed or
   /// skipped. Starts true so nothing flashes before [load] has run.
@@ -86,9 +87,10 @@ class SettingsStore extends ChangeNotifier {
         fabPos = null;
       }
     }
+    pureBlack = p.getString(_kTheme) == 'black';
     themeMode = switch (p.getString(_kTheme)) {
       'light' => ThemeMode.light,
-      'dark' => ThemeMode.dark,
+      'dark' || 'black' => ThemeMode.dark,
       _ => ThemeMode.system,
     };
     reminders = p.getBool(_kReminders) ?? false;
@@ -124,10 +126,11 @@ class SettingsStore extends ChangeNotifier {
     await _prefs?.setStringList(_kPicks, picks.toList());
   }
 
-  Future<void> setThemeMode(ThemeMode m) async {
+  Future<void> setThemeMode(ThemeMode m, {bool black = false}) async {
     themeMode = m;
+    pureBlack = black;
     _changed();
-    await _prefs?.setString(_kTheme, m.name);
+    await _prefs?.setString(_kTheme, black ? 'black' : m.name);
   }
 
   Future<void> setTimeFormat(String v) async {

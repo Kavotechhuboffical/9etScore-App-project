@@ -29,6 +29,8 @@ import 'tips.dart';
 import 'widget_sync.dart';
 import 'widgets/ad_banner.dart';
 import 'widgets/goal_banner.dart';
+import 'widgets/extras.dart';
+import 'package:quick_actions/quick_actions.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -105,6 +107,7 @@ class _GetScoreAppState extends State<GetScoreApp> with WidgetsBindingObserver {
       listenable: settings,
       builder: (context, _) {
         final dark = _dark;
+        C.black = settings.pureBlack;
         final theme = buildTheme(dark: dark);
         return MaterialApp(
           title: '9etScore',
@@ -287,6 +290,8 @@ class _HomeShellState extends State<HomeShell> {
       await checkForUpdate(context);
       if (mounted) await maybeAskRating(context);
     });
+    favorites.onFollow = _followMessage;
+    _setShortcuts();
     // Tips load quietly now, so the tab and its list are ready.
     unawaited(tipsStore.load());
     // A tapped push may have asked for a tab before this screen existed.
@@ -302,11 +307,46 @@ class _HomeShellState extends State<HomeShell> {
     settings.removeListener(_rebuild);
     tipsStore.removeListener(_rebuild);
     tipsTabRequest.removeListener(_onTabRequest);
+    favorites.onFollow = null;
     super.dispose();
   }
 
   void _rebuild() {
     if (mounted) setState(() {});
+  }
+
+  void _followMessage(String name, bool following) {
+    final ctx = appNavigatorKey.currentContext;
+    if (ctx == null) return;
+    final bar = ScaffoldMessenger.of(ctx)..hideCurrentSnackBar();
+    if (!following) return;
+    bar.showSnackBar(SnackBar(
+      duration: const Duration(seconds: 3),
+      behavior: SnackBarBehavior.floating,
+      content: Text(settings.reminders
+          ? 'You are following $name. We will remind you before the match.'
+          : 'You are following $name.'),
+    ));
+  }
+
+  // Long press the app icon: Live now, Tips, Favorites.
+  void _setShortcuts() {
+    const actions = QuickActions();
+    actions.initialize((type) {
+      if (!mounted) return;
+      if (type == 'tips' && !_showTips) return;
+      appNavigatorKey.currentState?.popUntil((r) => r.isFirst);
+      setState(() {
+        _tab = type == 'live' ? 'scores' : type;
+        _barVisible = true;
+      });
+      if (type == 'live') liveRequest.value++;
+    });
+    actions.setShortcutItems([
+      const ShortcutItem(type: 'live', localizedTitle: 'Live now'),
+      if (_showTips) const ShortcutItem(type: 'tips', localizedTitle: 'Tips'),
+      const ShortcutItem(type: 'favorites', localizedTitle: 'Favorites'),
+    ]);
   }
 
   void _onTabRequest() {
@@ -427,7 +467,9 @@ class _HomeShellState extends State<HomeShell> {
                   final v = d.primaryVelocity ?? 0;
                   if (v.abs() >= 250) swipeBottomTab?.call(v < 0 ? 1 : -1);
                 },
-                child: IndexedStack(
+                child: FadeOnChange(
+                  value: tabs[index].id,
+                  child: IndexedStack(
                 index: index,
                 children: [
                   for (final t in tabs)
@@ -435,6 +477,7 @@ class _HomeShellState extends State<HomeShell> {
                         key: _tabKeys.putIfAbsent(t.id, () => GlobalKey()),
                         child: t.page),
                 ],
+              ),
               ),
               ),
             ),
