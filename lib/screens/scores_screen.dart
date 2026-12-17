@@ -380,8 +380,8 @@ class _ScoresScreenState extends State<ScoresScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 // Today: the calendar icon stays here, because the row below
-                // is full. On another day the icon slides down into that row,
-                // and the date of the open day shows here instead.
+                // is full. On another day the icon slides down into that row
+                // (with the date on it) and nothing is left here.
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 240),
                   switchInCurve: Curves.easeOutCubic,
@@ -405,32 +405,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
                     );
                   },
                   child: picked
-                      ? Semantics(
-                          key: const ValueKey('cal-date'),
-                          button: true,
-                          label: 'Pick a date',
-                          child: GestureDetector(
-                            onTap: _openCalendar,
-                            child: Container(
-                              height: 28,
-                              margin: const EdgeInsets.only(right: 6),
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 10),
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: C.primarySoft,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: C.primary),
-                              ),
-                              child: Text(_dayLabel(_day),
-                                  style: TextStyle(
-                                      fontSize: 12,
-                                      height: 1.1,
-                                      fontWeight: FontWeight.w700,
-                                      color: C.primary)),
-                            ),
-                          ),
-                        )
+                      ? const SizedBox.shrink(key: ValueKey('cal-none'))
                       : KeyedSubtree(
                           key: const ValueKey('cal-icon'),
                           child: _roundButton(
@@ -585,13 +560,12 @@ class _ScoresScreenState extends State<ScoresScreen> {
     );
   }
 
-  /// The calendar, as a small thin button like the others. It turns teal when
-  /// another day than today is open.
+  /// The calendar, as a small thin teal button with the date of the open day,
+  /// like "Wed 16 Dec". It only shows on days other than today.
   Widget _calendarButton() {
-    final picked = _day != _today();
     return Semantics(
       button: true,
-      label: 'Pick a date',
+      label: 'Pick a date. Open day is ${_dayLabel(_day)}',
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -599,14 +573,25 @@ class _ScoresScreenState extends State<ScoresScreen> {
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
-              color: picked ? C.primarySoft : Colors.transparent,
+              color: C.primarySoft,
               borderRadius: BorderRadius.circular(3),
-              border: Border.all(color: picked ? C.primary : C.border),
+              border: Border.all(color: C.primary),
             ),
-            child: Icon(Icons.calendar_today_outlined,
-                size: 14, color: picked ? C.primary : C.ink),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.calendar_today_outlined, size: 13, color: C.primary),
+                const SizedBox(width: 5),
+                Text(_dayLabel(_day),
+                    style: TextStyle(
+                        fontSize: 12,
+                        height: 1.2,
+                        fontWeight: FontWeight.w600,
+                        color: C.primary)),
+              ],
+            ),
           ),
         ),
       ),
