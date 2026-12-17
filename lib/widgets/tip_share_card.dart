@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import '../models.dart' show formatClock;
 import '../tips.dart';
 import 'match_tile.dart' show TeamLogo;
+import 'tip_motion.dart' show showPopDialog;
 
 // Same fixed brand look as the score card, so it reads the same on every phone.
 const _navy = Color(0xFF0D2D42);
@@ -30,7 +31,7 @@ String tipShareText(TipItem t) =>
 
 /// Opens a preview of the tip card with a Share button.
 void showTipShareCard(BuildContext context, TipItem tip) {
-  showDialog<void>(context: context, builder: (_) => _TipShareDialog(tip));
+  showPopDialog<void>(context, (_) => _TipShareDialog(tip));
 }
 
 class _TipShareDialog extends StatefulWidget {
@@ -94,7 +95,9 @@ class _TipShareDialogState extends State<_TipShareDialog> {
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
               child:
-                  const Text('Close', style: TextStyle(color: Colors.white)),
+                  const Text('Close',
+                      style: TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.w600)),
             ),
           ],
         ),

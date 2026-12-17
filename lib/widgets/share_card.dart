@@ -10,6 +10,7 @@ import '../models.dart';
 import '../services.dart';
 import 'goal_score.dart';
 import 'match_tile.dart';
+import 'tip_motion.dart' show showPopDialog;
 
 // The card has its own fixed brand look so it reads the same on every phone,
 // whatever theme the sender uses.
@@ -62,9 +63,9 @@ void showShareCard(
   List<String> homeScorers = const [],
   List<String> awayScorers = const [],
 }) {
-  showDialog<void>(
-    context: context,
-    builder: (_) => _ShareDialog(match, homeScorers, awayScorers),
+  showPopDialog<void>(
+    context,
+    (_) => _ShareDialog(match, homeScorers, awayScorers),
   );
 }
 
