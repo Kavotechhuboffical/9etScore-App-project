@@ -22,7 +22,7 @@ import 'screens/splash_screen.dart';
 import 'screens/tables_screen.dart';
 import 'screens/tips_screen.dart';
 import 'screens/tutorial_screen.dart';
-import 'widgets/screen_hint.dart';
+import 'widgets/tab_swipe.dart';
 import 'services.dart';
 import 'theme.dart';
 import 'tips.dart';
@@ -241,8 +241,6 @@ class _Tab {
 class _HomeShellState extends State<HomeShell> {
   // The open tab, by name (the Tips tab can come and go).
   String _tab = 'scores';
-  // The tab whose how-to box was last asked for.
-  String? _hintTab;
   // The tab bar (not the banner ad) slides away while the person scrolls
   // down a list and comes back as soon as they scroll back up.
   bool _barVisible = true;
@@ -357,31 +355,50 @@ class _HomeShellState extends State<HomeShell> {
     ];
     final found = tabs.indexWhere((t) => t.id == _tab);
     final index = found < 0 ? 0 : found;
-    final open = tabs[index].id;
-    if (open != _hintTab) {
-      _hintTab = open;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(maybeShowScreenHint(context, open));
-      });
-    }
     final dark = C.dark;
     // Highlights already has its own big banner, so no second small one.
     final showBanner = tabs[index].id != 'highlights';
+    void select(int i) {
+      // Opening another tab counts as a screen for the interstitial (every
+      // 6th). Highlights has its own big banner, so none when landing there.
+      final id = tabs[i].id;
+      if (i != index) {
+        AdService.instance.countScreen();
+        if (id != 'highlights') AdService.instance.maybeShowInterstitial();
+      }
+      setState(() {
+        _tab = id;
+        _barVisible = true;
+      });
+    }
+
+    swipeBottomTab = (step) {
+      final next = index + step;
+      if (next >= 0 && next < tabs.length) select(next);
+    };
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: overlayStyle(dark: dark),
-      child: Scaffold(
+      child: Stack(children: [
+      Scaffold(
         backgroundColor: C.bg,
         body: GoalBannerHost(
           child: SafeArea(
             bottom: false,
             child: NotificationListener<UserScrollNotification>(
               onNotification: _onScroll,
-              child: IndexedStack(
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onHorizontalDragEnd: (d) {
+                  final v = d.primaryVelocity ?? 0;
+                  if (v.abs() >= 250) swipeBottomTab?.call(v < 0 ? 1 : -1);
+                },
+                child: IndexedStack(
                 index: index,
                 children: [
                   for (final t in tabs)
                     KeyedSubtree(key: ValueKey(t.id), child: t.page),
                 ],
+              ),
               ),
             ),
           ),
@@ -414,22 +431,7 @@ class _HomeShellState extends State<HomeShell> {
                 heightFactor: _barVisible ? 1.0 : 0.0,
                 child: NavigationBar(
                   selectedIndex: index,
-                  onDestinationSelected: (i) {
-                    // Opening another tab counts as a screen for the
-                    // interstitial (every 6th). Highlights has its own big
-                    // banner, so no interstitial when landing there.
-                    final id = tabs[i].id;
-                    if (i != index) {
-                      AdService.instance.countScreen();
-                      if (id != 'highlights') {
-                        AdService.instance.maybeShowInterstitial();
-                      }
-                    }
-                    setState(() {
-                      _tab = id;
-                      _barVisible = true;
-                    });
-                  },
+                  onDestinationSelected: select,
                   destinations: [for (final t in tabs) t.destination],
                 ),
               ),
@@ -437,6 +439,8 @@ class _HomeShellState extends State<HomeShell> {
           ],
         ),
       ),
+      const SwipeGuide(),
+      ]),
     );
   }
 }
