@@ -1,5 +1,65 @@
 # 9etScore - progress and remaining work
 
+## LATEST: 17 Dec 2026 (animations and Scores day buttons). Read this first.
+
+Flutter is not installed in the Claude workspace, so none of this was compiled by Claude. The owner builds in GitHub.
+Owner rules still apply: simple words, no dashes in text written to him, one zip with ONLY the changed files,
+no Odds tab, nothing that opens the browser or another app, do not work on the home-screen widget.
+The owner is on a phone with a message limit. Keep answers short and ask before big steps.
+
+### Done and TESTED by the owner on his phone
+- Tips animations. New file lib/widgets/tip_motion.dart holds all of them:
+  - WonStamp: green Won pill pops in, one small confetti burst (overlay, CustomPainter). Plays when a tip turns Won
+    while on screen, and the first time a Won tip of TODAY is seen in the session. Two bursts never within 1.5 s.
+  - CountUp: numbers count up from 0 (Track record percent, Won, Lost, Win streak). Keys on the Positioned items in
+    _RecordHeader (tips_screen.dart) stop a replay while scrolling.
+  - SlideIn: first 7 tip rows rise and fade in one after another, once per tip per session.
+  - SoftPress: tip rows (Tips list and Track record) shrink a little while the finger is down (uses InkWell onHighlightChanged).
+  - showPopDialog: share card rises with a dark backdrop (0xE6000000). Used by tip_share_card.dart and share_card.dart.
+    This also fixed the hard to read "Close".
+  - All of them are skipped when the phone has "remove animations" on.
+
+### WRITTEN on 17 Dec, NOT built or tested yet
+1. Scores day buttons (lib/screens/scores_screen.dart, _filterRow, _dayButton, _calendarButton, _goDay).
+   Everything sits at the LEFT of one row, close to the status tags. Weekday names with a chevron.
+   - Today: All, Live, FT, HT, then "< Wed", "Fri >". The calendar icon STAYS in the header (top right) on Today,
+     because the row is full.
+   - Not today: the header calendar slides down (AnimatedSwitcher) and ONE teal button in the row shows the calendar
+     icon and the date, like "Wed 16 Dec". The header then only has Search and Settings (no date tag, no second calendar).
+   - Yesterday: All, FT, "< Tue", "Today >", calendar. Tomorrow (no status tags): "< Today", "Sat >", calendar.
+   - Two or more days away: "< Mon", "Today" (no arrow), "Wed >", calendar. Calendar is always LAST.
+     (The owner once wrote "calendar, Tue, Today" for yesterday. Claude kept calendar last everywhere. Ask if he wants it moved.)
+   - 30 days back and 30 days ahead only, the button greys out at the limit. Whole row is in a FittedBox
+     (scaleDown), so a narrow phone shrinks it a little. The TODAY row is the tightest, check it first.
+   - lib/widgets/day_slide.dart: DaySlide wraps the list, it slides in from the right (later day) or left (earlier day).
+2. Match Stats tab (lib/widgets/match_tabs.dart): bars grow from the middle and the colours settle into their share
+   (_bar, two TweenAnimationBuilders). Possession percent and the whole numbers in the rows count up (CountUp from
+   tip_motion.dart). Non whole values like "55.5" are shown as they are.
+3. Tap the open bottom tab again: it slides that tab's list to the top (lib/main.dart, _scrollTabToTop, one GlobalKey
+   per tab, finds the first vertical ScrollableState). Light haptic, bottom bar comes back if hidden.
+
+Spots most likely to fail the first build, check these first if it does:
+- main.dart: ScrollableState lookup through Element.visitChildren, GlobalKey on KeyedSubtree.
+- tip_motion.dart: OverlayEntry remove then dispose in _burstConfetti; num.clamp results used as double or int.
+- scores_screen.dart: FittedBox around a Row (Row must stay mainAxisSize.min), AnimatedSwitcher keys in the header.
+
+### Ideas the owner has NOT chosen yet (from a list of 10, he picked 3, 5 and 8 so far)
+1. Soft fade when changing bottom tabs (today IndexedStack cuts instantly).
+2. Nicer loading: shine on skeleton boxes, fade from skeleton to the real list.
+4. Follow star bounce on the team page, plus a short message "You are following X. We will remind you before the match."
+   Long press follow in Tables and Competitions should show the same message (today it only buzzes).
+6. Kick off countdown "Starts in 2h 15m" on the match page, ticks each minute.
+7. Offline bar "You are offline. These are saved scores." and an "Updated 2 min ago" line. No new package needed.
+9. Pure black theme as a 4th choice in Settings > Theme (lib/screens/theme_screen.dart, lib/theme.dart palette).
+10. Icon shortcuts (long press the app icon: Live now, Tips, Favorites). Needs the quick_actions package and a small
+    setup step in the workflow. Riskiest one.
+Claude's advice order: 1, 2, 4, 7 first (safe, visible), then 6, 9. Do 10 last.
+
+### Still open from before (see the older sections below)
+- Check the goal effect during a real live goal, one build with build_aab ticked, AdMob gambling block check,
+  Top scorers and Player page feeds with live data, crash reports and update popup and rating popup tests,
+  Google Play account and the Remove ads purchase.
+
 16 Dec 2026, WRITTEN, not built yet: animated tutorial (lib/screens/tutorial_screen.dart), ad-free page follows
 the theme (no gradients), no launch ad on first run, home-screen widget back on WITHOUT the home_widget plugin.
 
