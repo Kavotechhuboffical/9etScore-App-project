@@ -34,6 +34,9 @@ class SettingsStore extends ChangeNotifier {
   ThemeMode themeMode = ThemeMode.system;
   bool pureBlack = false;
 
+  /// Smaller match rows.
+  bool compact = false;
+
   /// The first-run screens (competitions, teams, reminders) were completed or
   /// skipped. Starts true so nothing flashes before [load] has run.
   bool onboarded = true;
@@ -87,6 +90,7 @@ class SettingsStore extends ChangeNotifier {
         fabPos = null;
       }
     }
+    compact = p.getBool('compact_rows') ?? false;
     pureBlack = p.getString(_kTheme) == 'black';
     themeMode = switch (p.getString(_kTheme)) {
       'light' => ThemeMode.light,
@@ -124,6 +128,12 @@ class SettingsStore extends ChangeNotifier {
       ..addAll(codes);
     _changed();
     await _prefs?.setStringList(_kPicks, picks.toList());
+  }
+
+  Future<void> setCompact(bool v) async {
+    compact = v;
+    _changed();
+    await _prefs?.setBool('compact_rows', v);
   }
 
   Future<void> setThemeMode(ThemeMode m, {bool black = false}) async {

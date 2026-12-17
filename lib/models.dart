@@ -25,6 +25,8 @@ class MatchItem {
   final String clock;
   final DateTime kickoff;
   final String leagueCode;
+  final int homeReds;
+  final int awayReds;
 
   const MatchItem({
     required this.id,
@@ -37,6 +39,8 @@ class MatchItem {
     required this.clock,
     required this.kickoff,
     required this.leagueCode,
+    this.homeReds = 0,
+    this.awayReds = 0,
   });
 
   /// Builds a match from one ESPN scoreboard event.
@@ -65,7 +69,23 @@ class MatchItem {
     final type = (status['type'] as Map<String, dynamic>?) ?? const {};
     final state = '${type['state'] ?? 'pre'}';
 
+    // Red cards listed by the feed for this match.
+    int reds(Team t) {
+      var n = 0;
+      for (final d in (comp['details'] as List?) ?? const []) {
+        if (d is Map &&
+            d['redCard'] == true &&
+            d['team'] is Map &&
+            '${d['team']['id']}' == t.id) {
+          n++;
+        }
+      }
+      return n;
+    }
+
     return MatchItem(
+      homeReds: reds(teamOf(h)),
+      awayReds: reds(teamOf(a)),
       id: '${e['id']}',
       home: teamOf(h),
       away: teamOf(a),

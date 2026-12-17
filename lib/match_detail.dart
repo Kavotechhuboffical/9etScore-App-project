@@ -210,6 +210,11 @@ class MatchDetail {
   final List<FormGame> homeForm;
   final List<FormGame> awayForm;
   final List<PastMeeting> meetings;
+  final String venue;
+  final String referee;
+
+  /// Total over both games of a two game tie, like "2 : 1".
+  final String aggregate;
 
   const MatchDetail({
     required this.match,
@@ -221,6 +226,9 @@ class MatchDetail {
     this.homeForm = const [],
     this.awayForm = const [],
     this.meetings = const [],
+    this.venue = '',
+    this.referee = '',
+    this.aggregate = '',
   });
 
   bool get hasLineups =>
@@ -439,6 +447,8 @@ class MatchDetail {
           clock: parsed.clock,
           kickoff: comp['date'] != null ? parsed.kickoff : fallback.kickoff,
           leagueCode: fallback.leagueCode,
+          homeReds: parsed.homeReds,
+          awayReds: parsed.awayReds,
         );
       }
     }
@@ -482,7 +492,29 @@ class MatchDetail {
       }
     }
 
+    var agg = '';
+    if (comps.isNotEmpty) {
+      String? h;
+      String? a;
+      for (final c in _l(_m(comps.first)['competitors'])) {
+        final v = _m(c)['aggregateScore'];
+        if (v == null) continue;
+        final n = num.tryParse('${v is Map ? v['value'] : v}');
+        if (n == null) continue;
+        if (_m(c)['homeAway'] == 'home') h = '${n.toInt()}';
+        if (_m(c)['homeAway'] == 'away') a = '${n.toInt()}';
+      }
+      if (h != null && a != null) agg = '$h : $a';
+    }
+    final info = _m(json['gameInfo']);
+    final officials = _l(info['officials']);
+
     return MatchDetail(
+      venue: '${_m(info['venue'])['fullName'] ?? ''}',
+      referee: officials.isEmpty
+          ? ''
+          : '${_m(officials.first)['displayName'] ?? _m(officials.first)['fullName'] ?? ''}',
+      aggregate: agg,
       match: match,
       events: events,
       homeLineup: home,
