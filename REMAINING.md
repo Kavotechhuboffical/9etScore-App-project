@@ -1,5 +1,11 @@
 # 9etScore - progress and remaining work
 
+## LATEST: 17 Dec 2026 (match page changes, before part 2). Read this first.
+Part 1 TESTED by the owner (total of both games not seen yet, no match to try).
+WRITTEN, not built yet: swipe between match tabs, Form split into home, away and Meetings,
+header shrinks with the finger. Seen on his phone, not fixed yet: "End Delay" rows fill Key events.
+Part 2 comes next.
+
 ## LATEST: 17 Dec 2026 (12 new ideas, part 1). Read this first.
 The seven ideas are TESTED by the owner. He then asked for all 12 new ideas.
 PART 1 written, not built yet: goal and card marks on the lineup, stadium and referee, total of both games,
