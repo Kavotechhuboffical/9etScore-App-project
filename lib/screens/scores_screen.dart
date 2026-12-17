@@ -3,12 +3,14 @@ import '../widgets/haptic_refresh.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../config.dart';
 import '../models.dart';
 import '../services.dart';
 import '../theme.dart';
 import '../widgets/date_sheet.dart';
+import '../widgets/day_slide.dart';
 import '../widgets/league_logo.dart';
 import 'competition_screen.dart';
 import 'settings_screen.dart';
@@ -62,6 +64,14 @@ DateTime _today() {
   return DateTime(n.year, n.month, n.day);
 }
 
+/// The day before or after [d] (safe across clock changes).
+DateTime _shiftDay(DateTime d, int n) => DateTime(d.year, d.month, d.day + n);
+
+/// How many days [d] is from today. Negative means the past.
+int _daysFromToday(DateTime d) => DateTime.utc(d.year, d.month, d.day)
+    .difference(DateTime.utc(_today().year, _today().month, _today().day))
+    .inDays;
+
 String _dayLabel(DateTime d) {
   final day = DateTime(d.year, d.month, d.day);
   if (day == _today()) return 'Today';
@@ -79,6 +89,7 @@ class ScoresScreen extends StatefulWidget {
 
 class _ScoresScreenState extends State<ScoresScreen> {
   late DateTime _day;
+  int _dir = 1; // 1 when the last day change went forward, -1 backward
   _Status _status = _Status.all;
   String? _league; // league code, null = all
 
@@ -186,6 +197,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
 
   void _pickDay(DateTime d) {
     if (d == _day) return;
+    _dir = d.isAfter(_day) ? 1 : -1;
     setState(() {
       _day = d;
       // Live and HT only make sense today; FT only today and on past days.
@@ -336,12 +348,16 @@ class _ScoresScreenState extends State<ScoresScreen> {
           if (_searching) _searchBar() else _filterRow(),
           if (!_searching) _leagueChips(),
           Expanded(
-            child: _searching
-                ? _searchBody()
-                : ListenableBuilder(
-                    listenable: favorites,
-                    builder: (context, _) => _matchesBody(),
-                  ),
+            child: DaySlide(
+              dayKey: _day,
+              direction: _dir,
+              child: _searching
+                  ? _searchBody()
+                  : ListenableBuilder(
+                      listenable: favorites,
+                      builder: (context, _) => _matchesBody(),
+                    ),
+            ),
           ),
         ],
       ),
@@ -452,12 +468,47 @@ class _ScoresScreenState extends State<ScoresScreen> {
     if (d != null && mounted) _pickDay(d);
   }
 
-  /// Status filters under the title. Today: All, Live, FT, HT. Past days:
-  /// All, FT. Future days have nothing to filter, so no row at all.
+  /// The row under the title. Today: All, Live, FT, HT on the left and the
+  /// day buttons on the right. Past days: All, FT and the day buttons. Future
+  /// days have nothing to filter, so the day buttons use the whole row.
   Widget _filterRow() {
     final today = _today();
-    if (_day.isAfter(today)) return const SizedBox(height: 4);
     final isToday = _day == today;
+    final future = _day.isAfter(today);
+    final away = _daysFromToday(_day);
+    final prev = _shiftDay(_day, -1);
+    final next = _shiftDay(_day, 1);
+    // The app only goes 30 days back and 30 days ahead.
+    final canBack = _daysFromToday(prev) >= -30;
+    final canFwd = _daysFromToday(next) <= 30;
+
+    String name(DateTime d) =>
+        d == today ? 'Today' : _weekdays[d.weekday - 1];
+
+    final back = _dayButton(name(prev),
+        back: true,
+        strong: prev == today,
+        label: prev == today ? 'Go to today' : 'Go to ${_dayLabel(prev)}',
+        onTap: canBack ? () => _goDay(prev) : null);
+    final fwd = _dayButton(name(next),
+        strong: next == today,
+        label: next == today ? 'Go to today' : 'Go to ${_dayLabel(next)}',
+        onTap: canFwd ? () => _goDay(next) : null);
+    // Two or more days away: a Today button in the middle, to get home fast.
+    final mid = away.abs() >= 2
+        ? _dayButton('Today',
+            strong: true, label: 'Go to today', onTap: () => _goDay(today))
+        : null;
+
+    if (future) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [back, if (mid != null) mid, fwd],
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
       child: Row(
@@ -473,7 +524,84 @@ class _ScoresScreenState extends State<ScoresScreen> {
             const SizedBox(width: 6),
             _pill('HT', _Status.ht),
           ],
+          // On a narrow phone the buttons shrink a little instead of
+          // running out of the screen.
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    back,
+                    const SizedBox(width: 6),
+                    if (mid != null) ...[mid, const SizedBox(width: 6)],
+                    fwd,
+                  ],
+                ),
+              ),
+            ),
+          ),
         ],
+      ),
+    );
+  }
+
+  void _goDay(DateTime d) {
+    HapticFeedback.selectionClick();
+    _pickDay(d);
+  }
+
+  /// A day button, the same thin shape as the status tags. [back] puts the
+  /// arrow on the left, otherwise it is on the right. [strong] is the teal
+  /// "Today" look. A button with no [onTap] is greyed out.
+  Widget _dayButton(String text,
+      {required VoidCallback? onTap,
+      required String label,
+      bool back = false,
+      bool strong = false}) {
+    final enabled = onTap != null;
+    final color = !enabled
+        ? C.muted.withValues(alpha: 0.4)
+        : (strong ? C.primary : C.ink);
+    final arrow = Icon(back ? Icons.chevron_left : Icons.chevron_right,
+        size: 15, color: color);
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Container(
+            padding: EdgeInsets.fromLTRB(back ? 3 : 8, 3, back ? 8 : 3, 3),
+            decoration: BoxDecoration(
+              color: strong && enabled ? C.primarySoft : Colors.transparent,
+              borderRadius: BorderRadius.circular(3),
+              border: Border.all(
+                  color: strong && enabled ? C.primary : C.border, width: 1),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (back) arrow,
+                Text(text,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.2,
+                      fontWeight: FontWeight.w600,
+                      color: color,
+                    )),
+                if (!back) arrow,
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
