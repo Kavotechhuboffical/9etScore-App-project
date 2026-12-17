@@ -1,5 +1,12 @@
 # 9etScore - progress and remaining work
 
+## LATEST: 17 Dec 2026 (12 new ideas, part 1). Read this first.
+The seven ideas are TESTED by the owner. He then asked for all 12 new ideas.
+PART 1 written, not built yet: goal and card marks on the lineup, stadium and referee, total of both games,
+red card mark on the score list, small match rows (switch on the Theme screen). Feed fields NOT verified live.
+PART 2 still to do: bell on one match (needs notify Worker), live table, form dots, squad list, player search,
+share the table, weekly recap.
+
 ## LATEST: 17 Dec 2026 (seven ideas built). Read this first.
 Animations, day buttons, Stats bars and tap-tab-to-top are TESTED by the owner.
 WRITTEN, not built or tested yet: soft tab fade, loading shine, follow star bounce and message, kickoff countdown on
