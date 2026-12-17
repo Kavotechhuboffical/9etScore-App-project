@@ -9,6 +9,7 @@ import '../theme.dart';
 import 'goal_score.dart';
 import 'match_tile.dart';
 import 'skeleton.dart';
+import 'tip_motion.dart' show CountUp;
 
 Color get _homeColor => C.primary;
 Color get _awayColor => C.gold;
@@ -800,7 +801,9 @@ class StatsTab extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
               children: [
-                Text('$hp%',
+                CountUp(
+                    value: hp,
+                    suffix: '%',
                     style: TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.w700,
@@ -810,7 +813,9 @@ class StatsTab extends StatelessWidget {
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: C.muted)),
-                Text('${100 - hp}%',
+                CountUp(
+                    value: 100 - hp,
+                    suffix: '%',
                     style: TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.w700,
@@ -818,7 +823,7 @@ class StatsTab extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            _bar(hp, 10),
+            _bar(context, hp, 10),
           ],
         ),
       ));
@@ -846,25 +851,32 @@ class StatsTab extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text(h ?? '0',
-                      style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: _homeColor)),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: _statNumber(
+                        h,
+                        TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: _homeColor)),
+                  ),
                 ),
                 Text(r[1], style: TextStyle(fontSize: 13, color: C.muted)),
                 Expanded(
-                  child: Text(a ?? '0',
-                      textAlign: TextAlign.right,
-                      style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: _awayColor)),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: _statNumber(
+                        a,
+                        TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: _awayColor)),
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 8),
-            _bar(hp, 6),
+            _bar(context, hp, 6),
           ],
         ),
       ));
@@ -886,21 +898,57 @@ class StatsTab extends StatelessWidget {
     );
   }
 
-  /// Two-colour bar, [homePct] percent for the home side.
-  Widget _bar(int homePct, double height) {
+  /// A whole number counts up from 0. Anything else (like "55.5") is shown
+  /// as it is.
+  Widget _statNumber(String? v, TextStyle style) {
+    final text = v ?? '0';
+    final n = int.tryParse(text.trim());
+    return n == null ? Text(text, style: style) : CountUp(value: n, style: style);
+  }
+
+  /// Two-colour bar, [homePct] percent for the home side. When it first
+  /// shows, it grows out from the middle while the two colours settle into
+  /// their real share. Later changes glide to the new share.
+  Widget _bar(BuildContext context, int homePct, double height) {
     final int h = homePct < 0 ? 0 : (homePct > 100 ? 100 : homePct);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(height / 2),
-      child: SizedBox(
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final time = reduce ? Duration.zero : const Duration(milliseconds: 700);
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: time,
+      curve: Curves.easeOutCubic,
+      builder: (context, grow, _) => SizedBox(
         height: height,
-        child: Row(
-          children: [
-            Expanded(flex: h == 0 ? 1 : h, child: Container(color: _homeColor)),
-            const SizedBox(width: 3),
-            Expanded(
-                flex: h == 100 ? 1 : 100 - h,
-                child: Container(color: _awayColor)),
-          ],
+        child: Align(
+          alignment: Alignment.center,
+          child: FractionallySizedBox(
+            widthFactor: 0.04 + 0.96 * grow,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 50, end: h.toDouble()),
+              duration: time,
+              curve: Curves.easeOutCubic,
+              builder: (context, v, _) {
+                final int home = v.round().clamp(0, 100);
+                return ClipRRect(
+                  borderRadius: BorderRadius.circular(height / 2),
+                  child: SizedBox(
+                    height: height,
+                    child: Row(
+                      children: [
+                        Expanded(
+                            flex: home == 0 ? 1 : home,
+                            child: Container(color: _homeColor)),
+                        const SizedBox(width: 3),
+                        Expanded(
+                            flex: home == 100 ? 1 : 100 - home,
+                            child: Container(color: _awayColor)),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
         ),
       ),
     );
