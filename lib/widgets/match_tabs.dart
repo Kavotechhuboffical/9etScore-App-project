@@ -1040,7 +1040,10 @@ const _formMonths = [
 class FormTab extends StatelessWidget {
   final MatchItem match;
   final MatchDetail detail;
-  const FormTab({super.key, required this.match, required this.detail});
+  /// With recent form: 0 home team, 1 away team, 2 meetings.
+  final int part;
+  const FormTab(
+      {super.key, required this.match, required this.detail, this.part = 0});
 
   @override
   Widget build(BuildContext context) {
@@ -1056,15 +1059,12 @@ class FormTab extends StatelessWidget {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(16),
       children: [
-        if (detail.hasForm) ...[
-          _teamCard(match.home, detail.homeForm),
-          const SizedBox(height: 16),
-          _teamCard(match.away, detail.awayForm),
-        ],
-        if (detail.hasMeetings) ...[
-          if (detail.hasForm) const SizedBox(height: 16),
+        if (detail.hasForm && part == 0)
+          _teamCard(match.home, detail.homeForm)
+        else if (detail.hasForm && part == 1)
+          _teamCard(match.away, detail.awayForm)
+        else if (detail.hasMeetings)
           _meetingsCard(),
-        ],
       ],
     );
   }
