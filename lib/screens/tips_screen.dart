@@ -127,7 +127,9 @@ class TipsScreen extends StatefulWidget {
 }
 
 class _TipsScreenState extends State<TipsScreen> {
-  bool _bold = false;
+  int _tab = 0; // 0 Safe, 1 Bold, 2 Big Teams
+  bool get _bold => _tab == 1;
+  bool _hasBig = false;
 
   /// A past day picked with the calendar (yyyy-mm-dd). Null means today.
   String? _pickedDay;
@@ -234,7 +236,10 @@ class _TipsScreenState extends State<TipsScreen> {
   @override
   Widget build(BuildContext context) {
     final d = tipsStore.data;
-    final tier = _bold ? 'bold' : 'safe';
+    _hasBig = d != null &&
+        d.tips.any((t) => t.tier == 'big' && t.day == (_pickedDay ?? d.today));
+    if (_tab == 2 && !_hasBig) _tab = 0;
+    final tier = const ['safe', 'bold', 'big'][_tab];
 
     // The header stays fixed. Only the list below it scrolls.
     final header = Column(
@@ -250,8 +255,10 @@ class _TipsScreenState extends State<TipsScreen> {
               const Spacer(),
               if (d != null)
                 _RecordPill(
-                  record: _bold ? d.bold : d.safe,
-                  onTap: () => _openRecord(context, _bold),
+                  record: [d.safe, d.bold, d.big][_tab],
+                  onTap: () {
+                    if (_tab != 2) _openRecord(context, _bold);
+                  },
                 ),
             ],
           ),
@@ -261,9 +268,9 @@ class _TipsScreenState extends State<TipsScreen> {
           child: Row(
             children: [
               SlideTitles(
-                labels: const ['Safe', 'Bold'],
-                index: _bold ? 1 : 0,
-                onChanged: (i) => setState(() => _bold = i == 1),
+                labels: ['Safe', 'Bold', if (_hasBig) 'Big Teams'],
+                index: _tab,
+                onChanged: (i) => setState(() => _tab = i),
                 big: 20,
                 small: 16,
               ),
@@ -333,7 +340,7 @@ class _TipsScreenState extends State<TipsScreen> {
         children.add(_Band(_dayLabel(day, d.today)));
         if (list.isEmpty && day != d.today) {
           children.add(_Message(
-              title: 'No ${_bold ? 'Bold' : 'Safe'} tips this day',
+              title: 'No ${const ['Safe', 'Bold', 'Big Teams'][_tab]} tips this day',
               line: 'Pick another day with the calendar.'));
         } else if (list.isEmpty) {
           children.add(_Message(
@@ -372,7 +379,8 @@ class _TipsScreenState extends State<TipsScreen> {
             onHorizontalDragEnd: (d) {
               final v = d.primaryVelocity ?? 0;
               if (v.abs() < 250) return;
-              setState(() => _bold = v < 0);
+              setState(() => _tab =
+                  (_tab + (v < 0 ? 1 : -1)).clamp(0, _hasBig ? 2 : 1).toInt());
             },
             child: HapticRefresh(
               onRefresh: _reload,
@@ -775,7 +783,7 @@ class _TipRow extends StatelessWidget {
                                       color: C.ink)),
                               TextSpan(
                                   text:
-                                      '  ${tip.isStrong ? 'Strong' : 'Good'}',
+                                      tip.market == 'none' ? '' : '  ${tip.isStrong ? 'Strong' : 'Good'}',
                                   style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
@@ -787,7 +795,9 @@ class _TipRow extends StatelessWidget {
                         const SizedBox(width: 8),
                         live != null
                             ? _LivePill(live)
-                            : _StatusPill(tip.status),
+                            : tip.market == 'none'
+                                ? const SizedBox.shrink()
+                                : _StatusPill(tip.status),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -1001,7 +1011,7 @@ class TipAnalysisScreen extends StatelessWidget {
                         color: C.ink)),
                 const SizedBox(height: 2),
                 Text(
-                    'Passed ${tip.passed} of ${tip.total} checks · ${tip.isStrong ? 'Strong' : 'Good'}',
+                    tip.market == 'none' ? 'No tip for this match' : 'Passed ${tip.passed} of ${tip.total} checks · ${tip.isStrong ? 'Strong' : 'Good'}',
                     style: TextStyle(fontSize: 13, color: C.muted)),
                 const SizedBox(height: 6),
                 _LockLine(tip),
@@ -1009,7 +1019,8 @@ class TipAnalysisScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          live != null ? _LivePill(live) : _StatusPill(tip.status),
+          if (tip.market != 'none')
+            live != null ? _LivePill(live) : _StatusPill(tip.status),
         ],
       ),
     );
@@ -1200,20 +1211,6 @@ class _TipRecordScreenState extends State<TipRecordScreen> {
                   ],
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-                child: Row(
-                  children: [
-                    SlideTitles(
-                      labels: const ['Safe', 'Bold'],
-                      index: _bold ? 1 : 0,
-                      onChanged: (i) => setState(() => _bold = i == 1),
-                      big: 20,
-                      small: 16,
-                    ),
-                  ],
-                ),
-              ),
               Expanded(
                 child: ListenableBuilder(
                   listenable: tipsStore,
@@ -1259,6 +1256,14 @@ class _TipRecordScreenState extends State<TipRecordScreen> {
     );
   }
 
+  Widget _tabs() => SlideTitles(
+        labels: const ['Safe', 'Bold'],
+        index: _bold ? 1 : 0,
+        onChanged: (i) => setState(() => _bold = i == 1),
+        big: 20,
+        small: 16,
+      );
+
   Widget _body(String tier) {
     final d = tipsStore.data;
     if (d == null) {
@@ -1269,138 +1274,144 @@ class _TipRecordScreenState extends State<TipRecordScreen> {
     final st = tipStats(d.tips, tier);
     final listed = d.tips.where((t) => t.tier == tier && !t.isPending).toList()
       ..sort((a, b) => b.kick.compareTo(a.kick));
-    final last = st.settled.take(20).toList().reversed.toList();
 
     return HapticRefresh(
       onRefresh: tipsStore.load,
-      child: ListView(
+      child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.zero,
-        children: [
-          _summary(st),
-          if (last.isNotEmpty) ...[
-            const _Band('Last 20 tips'),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final t in last)
-                    Container(
-                      width: 16,
-                      height: 16,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: t.status == 'won' ? _green : _red,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-              child: Text('Green is a win, red is a loss. Newest on the right.',
-                  style: TextStyle(fontSize: 12, color: C.muted)),
-            ),
-          ],
-          if (listed.isNotEmpty) ...[
-            const _Band('Every finished tip, last 30 days'),
-            for (final t in listed) _RecordRow(tip: t),
-          ],
-          const SizedBox(height: 28),
-        ],
-      ),
-    );
-  }
-
-  Widget _summary(TipStats st) {
-    if (st.played == 0) {
-      return Container(
-        width: double.infinity,
-        decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: C.border)),
-        ),
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
-        child: Column(
-          children: [
-            Text('No finished tips yet',
-                style: TextStyle(
-                    fontSize: 15, fontWeight: FontWeight.w700, color: C.ink)),
-            const SizedBox(height: 4),
-            Text('Results show here after the matches end.',
-                style: TextStyle(fontSize: 13, color: C.muted)),
-          ],
-        ),
-      );
-    }
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: C.border)),
-      ),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text('${st.percent}%',
-                  style: TextStyle(
-                      fontSize: 40,
-                      fontWeight: FontWeight.w800,
-                      height: 1.0,
-                      color: C.ink)),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Text(
-                      'won, ${st.won} of ${st.played} finished tips in the last 30 days',
-                      style: TextStyle(fontSize: 13, color: C.muted)),
-                ),
-              ),
-            ],
+        slivers: [
+          SliverPersistentHeader(
+              pinned: true, delegate: _RecordHeader(_tabs(), st)),
+          SliverList(
+            delegate: SliverChildListDelegate([
+              if (listed.isNotEmpty) ...[
+                const _Band('Every finished tip, last 30 days'),
+                for (final t in listed) _RecordRow(tip: t),
+              ],
+              const SizedBox(height: 28),
+            ]),
           ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              _Stat('Won', '${st.won}', _green),
-              _Stat('Lost', '${st.lost}', _red),
-              _Stat('Win streak', '${st.streak}', C.ink),
-            ],
-          ),
-          if (st.played < 10) ...[
-            const SizedBox(height: 14),
-            Text('Early days. With only a few tips the percent can change a lot.',
-                style: TextStyle(fontSize: 12, color: C.muted)),
-          ],
         ],
       ),
     );
   }
 }
 
-class _Stat extends StatelessWidget {
-  final String label;
-  final String value;
-  final Color color;
-  const _Stat(this.label, this.value, this.color);
+/// Tabs plus the numbers. While the list scrolls up, the percent and the three
+/// counts slide and shrink into the empty space beside Safe and Bold.
+class _RecordHeader extends SliverPersistentHeaderDelegate {
+  final Widget tabs;
+  final TipStats st;
+  _RecordHeader(this.tabs, this.st);
 
   @override
-  Widget build(BuildContext context) => Expanded(
+  double get minExtent => 56;
+
+  @override
+  double get maxExtent => st.played < 10 ? 224 : 190;
+
+  @override
+  bool shouldRebuild(_RecordHeader old) => true;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlaps) {
+    final t = (shrinkOffset / (maxExtent - minExtent)).clamp(0.0, 1.0);
+    final m = Curves.easeInOut.transform(t);
+    double mix(double a, double b) => a + (b - a) * m;
+    final fade = (1 - t * 2.5).clamp(0.0, 1.0);
+
+    Widget stat(int i, double w, String label, String value, Color color) {
+      return Positioned(
+        left: mix(16 + i * (w - 32) / 3, w - 160 + i * 48),
+        top: mix(116, 9),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(value,
                 style: TextStyle(
-                    fontSize: 22, fontWeight: FontWeight.w800, color: color)),
-            const SizedBox(height: 2),
-            Text(label, style: TextStyle(fontSize: 12, color: C.muted)),
+                    fontSize: mix(22, 16),
+                    height: 1.2,
+                    fontWeight: FontWeight.w800,
+                    color: color)),
+            Text(label,
+                style: TextStyle(fontSize: mix(12, 10), color: C.muted)),
           ],
         ),
       );
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: C.bg,
+        border: Border(bottom: BorderSide(color: C.border)),
+      ),
+      // Fixed text size here, so large phone fonts cannot make items overlap.
+      child: MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.noScaling),
+        child: LayoutBuilder(builder: (context, box) {
+          final w = box.maxWidth;
+          return Stack(
+            clipBehavior: Clip.hardEdge,
+            children: [
+              Positioned(left: 16, top: 8, child: tabs),
+              if (st.played == 0)
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  top: 80,
+                  child: Opacity(
+                    opacity: fade,
+                    child: Text(
+                        'No finished tips yet. Results show here after the matches end.',
+                        style: TextStyle(fontSize: 13, color: C.muted)),
+                  ),
+                )
+              else ...[
+                Positioned(
+                  left: mix(16, w - 212),
+                  top: mix(58, 15),
+                  child: Text('${st.percent}%',
+                      style: TextStyle(
+                          fontSize: mix(40, 19),
+                          fontWeight: FontWeight.w800,
+                          height: 1.1,
+                          color: C.ink)),
+                ),
+                if (fade > 0)
+                  Positioned(
+                    left: 122,
+                    right: 16,
+                    top: 66 - shrinkOffset,
+                    child: Opacity(
+                      opacity: fade,
+                      child: Text(
+                          'won, ${st.won} of ${st.played} finished tips in the last 30 days',
+                          style: TextStyle(fontSize: 13, color: C.muted)),
+                    ),
+                  ),
+                stat(0, w, 'Won', '${st.won}', _green),
+                stat(1, w, 'Lost', '${st.lost}', _red),
+                stat(2, w, 'Win streak', '${st.streak}', C.ink),
+                if (st.played < 10 && fade > 0)
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    top: 176 - shrinkOffset,
+                    child: Opacity(
+                      opacity: fade,
+                      child: Text(
+                          'Early days. With only a few tips the percent can change a lot.',
+                          style: TextStyle(fontSize: 12, color: C.muted)),
+                    ),
+                  ),
+              ],
+            ],
+          );
+        }),
+      ),
+    );
+  }
 }
 
 /// One finished tip in the track record. Tap for the analysis.
