@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../match_detail.dart';
 import '../widgets/ad_banner.dart';
 import '../models.dart';
+import '../push_sync.dart';
 import '../services.dart';
 import 'team_screen.dart';
 import '../theme.dart';
@@ -486,32 +487,35 @@ class _MatchScreenState extends State<MatchScreen>
           Expanded(
             child: Column(
               children: [
-                Text(api.leagueName(_m.leagueCode),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: C.ink)),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(api.leagueName(_m.leagueCode),
+                      maxLines: 1,
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: C.ink)),
+                ),
                 Text(_dateText,
                     style: TextStyle(fontSize: 12, color: C.muted)),
               ],
             ),
           ),
-          ListenableBuilder(
-            listenable: favorites,
-            builder: (context, _) {
-              final any = favorites.isFavorite(_m.home.id) ||
-                  favorites.isFavorite(_m.away.id);
-              return IconButton(
-                tooltip: 'Follow teams',
-                onPressed: () => showFollowSheet(context, _m),
-                icon: Icon(any ? Icons.star : Icons.star_border,
-                    color: any ? C.gold : C.ink),
-              );
-            },
-          ),
-          // Three dots after the star; the menu holds Share.
+          if (!_m.isFinished)
+            ValueListenableBuilder<Map<String, int>>(
+              valueListenable: matchBells,
+              builder: (context, bells, _) {
+                final on = bells.containsKey(_m.id);
+                return IconButton(
+                  tooltip: on ? 'Turn off match alerts' : 'Alert me for this match',
+                  onPressed: () => toggleMatchBell(_m.id),
+                  icon: Icon(
+                      on ? Icons.notifications : Icons.notifications_none,
+                      color: on ? C.gold : C.ink),
+                );
+              },
+            ),
+          // Three dots after the bell; the menu holds Share.
           PopupMenuButton<String>(
             tooltip: 'More',
             color: C.surface,

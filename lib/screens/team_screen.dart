@@ -12,6 +12,7 @@ import '../widgets/ad_banner.dart';
 import '../widgets/match_tile.dart';
 import '../widgets/skeleton.dart';
 import 'competition_screen.dart';
+import 'squad_screen.dart';
 
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _months = [
@@ -230,6 +231,16 @@ class _TeamScreenState extends State<TeamScreen> {
         padding: const EdgeInsets.only(bottom: 32),
         children: [
           _header(d),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                      builder: (_) => SquadScreen(_code, widget.team))),
+              icon: const Icon(Icons.groups_outlined),
+              label: const Text('Squad'),
+            ),
+          ),
           if (d.results.isNotEmpty) ...[
             _band('Recent results'),
             for (final m in d.results.take(6))

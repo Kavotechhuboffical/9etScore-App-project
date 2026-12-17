@@ -129,6 +129,9 @@ class TipsScreen extends StatefulWidget {
 }
 
 class _TipsScreenState extends State<TipsScreen> {
+  /// Lists already celebrated since the app opened ("day-tier").
+  final Set<String> _rained = {};
+
   int _tab = 0; // 0 Safe, 1 Bold, 2 Big Teams
   bool get _bold => _tab == 1;
   bool _hasBig = false;
@@ -328,6 +331,18 @@ class _TipsScreenState extends State<TipsScreen> {
       // One day at a time: today, or the day picked with the calendar. An
       // empty day always has a section, so it can say why.
       final shown = _pickedDay ?? d.today;
+      // Confetti only when this list of today is all Won, and only while the
+      // Tips tab is the one on screen.
+      final mine = byDay[d.today]?.where((t) => t.market != 'none') ?? const [];
+      if (shown == d.today &&
+          TickerMode.of(context) &&
+          mine.isNotEmpty &&
+          mine.every((t) => t.status == 'won') &&
+          _rained.add('${d.today}-$tier')) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) rainConfetti(context);
+        });
+      }
       final List<String> days;
       if (shown.isEmpty) {
         days = byDay.keys.toList()..sort((a, b) => b.compareTo(a));

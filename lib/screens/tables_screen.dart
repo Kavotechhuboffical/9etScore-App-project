@@ -1,4 +1,13 @@
 import '../widgets/haptic_refresh.dart';
+import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../live_table.dart';
 import 'package:flutter/material.dart';
 
 import '../config.dart';
@@ -29,16 +38,29 @@ class _TablesScreenState extends State<TablesScreen> {
   bool _loading = false;
   String? _error;
   int _req = 0;
+  final Map<String, List<MatchItem>> _matches = {};
+  final GlobalKey _shot = GlobalKey();
+  Timer? _timer;
 
   @override
   void initState() {
     super.initState();
     settings.addListener(_onSettings);
     _ensureSelection();
+    // Keeps a live table moving; does nothing when no match is on.
+    _timer = Timer.periodic(const Duration(seconds: 60), (_) {
+      final code = _code;
+      if (code != null &&
+          TickerMode.of(context) &&
+          (_matches[code]?.any((m) => m.isLive) ?? false)) {
+        _load(code, force: true);
+      }
+    });
   }
 
   @override
   void dispose() {
+    _timer?.cancel();
     settings.removeListener(_onSettings);
     super.dispose();
   }
@@ -92,7 +114,36 @@ class _TablesScreenState extends State<TablesScreen> {
 
   bool _started = false;
 
+  Future<void> _loadMatches(String code) async {
+    try {
+      final list = await api.leagueMatches(code, force: true);
+      if (mounted) setState(() => _matches[code] = list);
+    } catch (_) {
+      // Without scores the normal table stays.
+      if (mounted) setState(() => _matches.remove(code));
+    }
+  }
+
+  Future<void> _share(String code) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      final object = _shot.currentContext?.findRenderObject();
+      if (object is! RenderRepaintBoundary) throw StateError('no table');
+      final image = await object.toImage(pixelRatio: 3);
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/9etscore_table_$code.png');
+      await file.writeAsBytes(data!.buffer.asUint8List(), flush: true);
+      await Share.shareXFiles([XFile(file.path, mimeType: 'image/png')],
+          text: '${api.leagueName(code)} table on 9etScore');
+    } catch (_) {
+      messenger?.showSnackBar(
+          const SnackBar(content: Text('Could not share right now. Try again.')));
+    }
+  }
+
   Future<void> _load(String code, {bool force = false}) async {
+    unawaited(_loadMatches(code));
     final req = ++_req;
     var quiet = _data.containsKey(code);
     if (!quiet) {
@@ -200,6 +251,12 @@ class _TablesScreenState extends State<TablesScreen> {
                   ),
                 ),
               ),
+              if (!_scorers && (_data[_code]?.isNotEmpty ?? false))
+                IconButton(
+                  tooltip: 'Share table',
+                  onPressed: () => _share(_code!),
+                  icon: Icon(Icons.share_outlined, color: C.ink),
+                ),
               IconButton(
                 tooltip: 'Table guide',
                 onPressed: _showInfo,
@@ -303,6 +360,8 @@ class _TablesScreenState extends State<TablesScreen> {
         ),
       );
     }
+    final shown = liveTable(rows, _matches[code] ?? const []);
+    final live = !identical(shown, rows);
     return HapticRefresh(
       onRefresh: () => _load(code, force: true),
       child: ListenableBuilder(
@@ -311,12 +370,35 @@ class _TablesScreenState extends State<TablesScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           children: [
-            StandingsTable(
-              rows: rows,
-              highlight: favorites.teams.keys.toSet(),
-              showLegend: false,
-              onTap: (r) => openTeam(context, r.team, code),
-              onLongPress: (r) => favorites.toggle(r.team),
+            RepaintBoundary(
+              key: _shot,
+              child: Container(
+                color: C.bg,
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text(
+                          live
+                              ? '${api.leagueName(code)} · Live table'
+                              : api.leagueName(code),
+                          style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: live ? C.primary : C.muted)),
+                    ),
+                    StandingsTable(
+                      rows: shown,
+                      highlight: favorites.teams.keys.toSet(),
+                      showLegend: false,
+                      onTap: (r) => openTeam(context, r.team, code),
+                      onLongPress: (r) => favorites.toggle(r.team),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ],
         ),
