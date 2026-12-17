@@ -38,7 +38,7 @@ class MatchEvent {
 
   static EventKind? _kindOf(String type, bool scoring) {
     final t = type.toLowerCase();
-    if (t.contains('kickoff') || t.contains('kick off') || t.contains('start')) {
+    if (t.contains('kickoff') || t.contains('kick off') || t.contains('start') || t.contains('delay')) {
       return null;
     }
     if (t.contains('disallow') || t.contains('no goal')) return EventKind.other;

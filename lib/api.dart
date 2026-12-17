@@ -655,6 +655,35 @@ class ApiClient {
     }
   }
 
+  /// Players of one team. Empty when the feed has none.
+  Future<List<Map<String, dynamic>>> squad(String code, String teamId) async {
+    try {
+      final json = await _get('$espnSite/$code/teams/$teamId/roster',
+          ttl: const Duration(hours: 6));
+      final raw = (json?['athletes'] as List?) ?? const [];
+      final out = <Map<String, dynamic>>[];
+      // The feed sends either players, or groups that hold "items".
+      for (final a in raw.expand(
+          (e) => e is Map && e['items'] is List ? e['items'] as List : [e])) {
+        if (a is! Map || a['id'] == null) continue;
+        final pos = a['position'];
+        final name = pos is Map ? '${pos['name'] ?? ''}' : '';
+        final letter = name.isEmpty ? '' : name[0].toUpperCase();
+        out.add({
+          'id': '${a['id']}',
+          'name': '${a['displayName'] ?? a['fullName'] ?? ''}',
+          'jersey': '${a['jersey'] ?? ''}',
+          'position': name,
+          'group': 'GDMF'.contains(letter) ? letter : '',
+        });
+      }
+      return out;
+    } catch (e) {
+      if (_isNoData(e)) return [];
+      throw ApiException(busyMessage);
+    }
+  }
+
   /// Facts about one player. Empty when the feed has none.
   Future<Map<String, dynamic>> player(String code, String id) async {
     try {

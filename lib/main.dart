@@ -472,10 +472,14 @@ class _HomeShellState extends State<HomeShell> {
                   child: IndexedStack(
                 index: index,
                 children: [
-                  for (final t in tabs)
-                    KeyedSubtree(
-                        key: _tabKeys.putIfAbsent(t.id, () => GlobalKey()),
-                        child: t.page),
+                  for (final (i, t) in tabs.indexed)
+                    // Hidden tabs are told they are hidden.
+                    TickerMode(
+                      enabled: i == index,
+                      child: KeyedSubtree(
+                          key: _tabKeys.putIfAbsent(t.id, () => GlobalKey()),
+                          child: t.page),
+                    ),
                 ],
               ),
               ),

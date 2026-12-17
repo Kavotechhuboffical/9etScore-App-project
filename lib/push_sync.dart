@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -46,6 +47,26 @@ Set<String> computeTopics({
   return out;
 }
 
+/// Single matches with the bell on: match id -> when it was tapped (ms).
+/// Entries older than 30 days are dropped at start.
+final matchBells = ValueNotifier<Map<String, int>>({});
+const _kBells = 'match_bells';
+
+Future<void> toggleMatchBell(String id) async {
+  final next = Map<String, int>.of(matchBells.value);
+  if (next.remove(id) == null) {
+    next[id] = DateTime.now().millisecondsSinceEpoch;
+    unawaited(requestPushPermission());
+  }
+  matchBells.value = next;
+  _check();
+  try {
+    final p = await SharedPreferences.getInstance();
+    await p.setStringList(
+        _kBells, [for (final e in next.entries) '${e.key}|${e.value}']);
+  } catch (_) {}
+}
+
 const _kAsked = 'push_asked';
 const _kTest = 'push_test';
 
@@ -58,7 +79,7 @@ Set<String> _wanted() => computeTopics(
       teamIds: favorites.teams.keys,
       notifOn: settings.notifOn,
       test: _test,
-    );
+    )..addAll(matchBells.value.keys.map((id) => 'm_$id'));
 
 void _check({bool force = false}) {
   final wanted = _wanted();
@@ -86,6 +107,14 @@ Future<void> startPushSync() async {
     final p = await SharedPreferences.getInstance();
     _asked = p.getBool(_kAsked) ?? false;
     _test = p.getBool(_kTest) ?? false;
+    final old = DateTime.now()
+        .subtract(const Duration(days: 30))
+        .millisecondsSinceEpoch;
+    matchBells.value = {
+      for (final s in p.getStringList(_kBells) ?? const <String>[])
+        if ((int.tryParse(s.split('|').last) ?? 0) > old)
+          s.split('|').first: int.parse(s.split('|').last),
+    };
   } catch (_) {}
   favorites.addListener(_check);
   settings.addListener(_check);
