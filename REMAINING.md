@@ -1,5 +1,11 @@
 # 9etScore - progress and remaining work
 
+## LATEST: 17 Dec 2026 (seven ideas built). Read this first.
+Animations, day buttons, Stats bars and tap-tab-to-top are TESTED by the owner.
+WRITTEN, not built or tested yet: soft tab fade, loading shine, follow star bounce and message, kickoff countdown on
+the match page, saved scores bar on Scores, Black theme, app icon shortcuts (new package quick_actions).
+New file: lib/widgets/extras.dart. If the build fails on quick_actions, check its version in pubspec.yaml first.
+
 ## LATEST: 17 Dec 2026 (animations and Scores day buttons). Read this first.
 
 Flutter is not installed in the Claude workspace, so none of this was compiled by Claude. The owner builds in GitHub.
