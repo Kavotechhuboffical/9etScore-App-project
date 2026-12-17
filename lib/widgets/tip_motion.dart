@@ -15,13 +15,10 @@ final Set<String> _celebrated = <String>{};
 /// Tips that already slid in this session, so scrolling never replays it.
 final Set<String> _slid = <String>{};
 
-/// Stops two confetti bursts from landing on top of each other.
-DateTime _lastConfetti = DateTime.fromMillisecondsSinceEpoch(0);
-
 // ------------------------------------------------------------ 1. Won stamp
 
 /// Wraps the status of a tip. When the tip turns Won, the green pill pops in
-/// and a small burst of confetti flies once. A tip that was already Won when
+/// once. A tip that was already Won when
 /// the screen opened pops in the first time it is seen today, then stays still.
 class WonStamp extends StatefulWidget {
   final String tipId;
@@ -60,7 +57,7 @@ class _WonStampState extends State<WonStamp>
     super.initState();
     if (widget.won && widget.fresh && _celebrated.add(widget.tipId)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _play(confetti: true);
+        if (mounted) _play();
       });
     } else if (widget.won) {
       _celebrated.add(widget.tipId);
@@ -73,25 +70,16 @@ class _WonStampState extends State<WonStamp>
     // The tip just turned Won while the person is looking at it.
     if (!old.won && widget.won && widget.tipId == old.tipId) {
       _celebrated.add(widget.tipId);
-      _play(confetti: true);
+      _play();
     }
   }
 
-  void _play({required bool confetti}) {
+  void _play() {
     if (_reduceMotion(context)) {
       _c.value = 1;
       return;
     }
     _c.forward(from: 0);
-    if (!confetti) return;
-    final now = DateTime.now();
-    if (now.difference(_lastConfetti).inMilliseconds < 1500) return;
-    _lastConfetti = now;
-    final box = context.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return;
-    final origin = box.localToGlobal(box.size.center(Offset.zero));
-    HapticFeedback.lightImpact();
-    _burstConfetti(context, origin);
   }
 
   @override
@@ -113,41 +101,36 @@ class _WonStampState extends State<WonStamp>
   }
 }
 
-void _burstConfetti(BuildContext context, Offset origin) {
+/// Confetti falling like rain for a few seconds: every tip of a list won.
+void rainConfetti(BuildContext context) {
+  if (_reduceMotion(context)) return;
   final overlay = Overlay.maybeOf(context, rootOverlay: true);
   if (overlay == null) return;
   late final OverlayEntry entry;
   var removed = false;
   entry = OverlayEntry(
-    builder: (_) => _Confetti(
-      origin: origin,
-      onDone: () {
-        if (removed) return;
-        removed = true;
-        entry.remove();
-        entry.dispose();
-      },
-    ),
+    builder: (_) => _Confetti(onDone: () {
+      if (removed) return;
+      removed = true;
+      entry.remove();
+      entry.dispose();
+    }),
   );
+  HapticFeedback.lightImpact();
   overlay.insert(entry);
 }
 
 class _Bit {
-  final double angle;
-  final double speed;
-  final double size;
-  final double spin;
-  final double phase;
+  final double x, delay, size, spin, phase;
   final Color color;
   final bool round;
-  const _Bit(this.angle, this.speed, this.size, this.spin, this.phase,
-      this.color, this.round);
+  const _Bit(this.x, this.delay, this.size, this.spin, this.phase, this.color,
+      this.round);
 }
 
 class _Confetti extends StatefulWidget {
-  final Offset origin;
   final VoidCallback onDone;
-  const _Confetti({required this.origin, required this.onDone});
+  const _Confetti({required this.onDone});
 
   @override
   State<_Confetti> createState() => _ConfettiState();
@@ -160,28 +143,25 @@ class _ConfettiState extends State<_Confetti>
     Color(0xFFC89A3A),
     Color(0xFF1BB3A6),
     Color(0xFFF5D76E),
-    Color(0xFFFFFFFF),
   ];
 
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1500),
+    duration: const Duration(milliseconds: 3500),
   );
   late final List<_Bit> _bits = () {
     final r = math.Random();
-    return List<_Bit>.generate(30, (i) {
-      // Mostly upward, a little sideways.
-      final angle = -math.pi * (0.08 + 0.84 * r.nextDouble());
-      return _Bit(
-        angle,
-        90 + 150 * r.nextDouble(),
-        5 + 4 * r.nextDouble(),
-        (r.nextDouble() - 0.5) * 14,
-        r.nextDouble() * math.pi * 2,
-        _colors[r.nextInt(_colors.length)],
-        r.nextBool(),
-      );
-    });
+    return List<_Bit>.generate(
+        110,
+        (i) => _Bit(
+              r.nextDouble(),
+              r.nextDouble() * 0.45,
+              5 + 5 * r.nextDouble(),
+              (r.nextDouble() - 0.5) * 30,
+              r.nextDouble() * math.pi * 2,
+              _colors[r.nextInt(_colors.length)],
+              r.nextBool(),
+            ));
   }();
 
   @override
@@ -203,9 +183,7 @@ class _ConfettiState extends State<_Confetti>
   Widget build(BuildContext context) {
     return Positioned.fill(
       child: IgnorePointer(
-        child: CustomPaint(
-          painter: _ConfettiPainter(_c, widget.origin, _bits),
-        ),
+        child: CustomPaint(painter: _ConfettiPainter(_c, _bits)),
       ),
     );
   }
@@ -213,23 +191,21 @@ class _ConfettiState extends State<_Confetti>
 
 class _ConfettiPainter extends CustomPainter {
   final Animation<double> t;
-  final Offset origin;
   final List<_Bit> bits;
-  _ConfettiPainter(this.t, this.origin, this.bits) : super(repaint: t);
+  _ConfettiPainter(this.t, this.bits) : super(repaint: t);
 
   @override
   void paint(Canvas canvas, Size size) {
-    final p = t.value;
-    final out = 1 - math.pow(1 - p, 3).toDouble(); // quick start, soft stop
-    final alpha = p < 0.7 ? 1.0 : ((1 - p) / 0.3).clamp(0.0, 1.0);
     final paint = Paint();
     for (final b in bits) {
-      final x = origin.dx + math.cos(b.angle) * b.speed * out;
-      final y = origin.dy + math.sin(b.angle) * b.speed * out + 240 * p * p;
-      paint.color = b.color.withValues(alpha: alpha);
+      final p = (t.value - b.delay) / 0.55;
+      if (p <= 0 || p >= 1) continue;
+      paint.color = b.color;
       canvas.save();
-      canvas.translate(x, y);
-      canvas.rotate(b.phase + b.spin * p);
+      canvas.translate(
+          b.x * size.width + 12 * math.sin(b.phase + p * 8),
+          -12 + p * (size.height + 24));
+      canvas.rotate(b.phase + p * b.spin);
       if (b.round) {
         canvas.drawCircle(Offset.zero, b.size / 2, paint);
       } else {
