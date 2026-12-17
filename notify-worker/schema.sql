@@ -68,3 +68,30 @@ CREATE TABLE IF NOT EXISTS goal_times (
   event_id TEXT PRIMARY KEY,
   data TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS big_tips (
+  id TEXT PRIMARY KEY,
+  day TEXT NOT NULL,
+  kick INTEGER NOT NULL,
+  league TEXT NOT NULL DEFAULT '',
+  league_name TEXT NOT NULL DEFAULT '',
+  home_id TEXT NOT NULL,
+  home_name TEXT NOT NULL,
+  home_logo TEXT NOT NULL DEFAULT '',
+  away_id TEXT NOT NULL,
+  away_name TEXT NOT NULL,
+  away_logo TEXT NOT NULL DEFAULT '',
+  market TEXT NOT NULL,
+  tier TEXT NOT NULL,
+  label TEXT NOT NULL,
+  strength TEXT NOT NULL,
+  passed INTEGER NOT NULL,
+  total INTEGER NOT NULL,
+  reasons TEXT NOT NULL,
+  goals TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  hg INTEGER,
+  ag INTEGER,
+  created INTEGER NOT NULL,
+  settled INTEGER
+);

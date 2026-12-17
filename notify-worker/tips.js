@@ -13,6 +13,8 @@
 
 import { POPULAR, TIMED, DAY_CAP, goalTimes, pastIds, timedResult, pickTimed, meetingIds, leagueOf } from './early.js';
 
+import { isBig, pickBig, chooseBig, BIG_MARKETS } from './big.js';
+
 const DAY_MS = 86400000;
 const MIN_MS = 60000;
 
@@ -426,10 +428,12 @@ async function timelines(io, ids, budget) {
 async function choose(io, m, summary, budget, lastChance) {
   if (!m.league) m.league = leagueOf(summary);
   const normal = analyse(m, summary);
-  if (!POPULAR.has(m.league) || (normal && normal.strength === 'strong')) return { c: normal };
+  const big = isBig(m);
+  if (!big && (!POPULAR.has(m.league) || (normal && normal.strength === 'strong'))) return { c: normal };
   const hf = formGames(summary, m.home.id);
   const af = formGames(summary, m.away.id);
-  if (hf.length < 5 || af.length < 5) return { c: normal };
+  const ms = meetingsOf(summary, m.home.id, m.away.id);
+  if (hf.length < 5 || af.length < 5) return { c: normal, b: big ? pickBig(m, null, hf, af, ms, null) : null };
   const h = pastIds(summary, m.home.id);
   const a = pastIds(summary, m.away.id);
   const { got, complete } = await timelines(io, [...new Set([...h, ...a, ...meetingIds(summary, m.kick)])], budget);
@@ -437,8 +441,10 @@ async function choose(io, m, summary, budget, lastChance) {
   const own = (ids, team) => ids.map((id) => got.get(id) && Object.assign([...got.get(id)], { team: String(team) }));
   const est = estimate(hf, af, meetingsOf(summary, m.home.id, m.away.id));
   const timed = pickTimed(m, est, own(h, m.home.id), own(a, m.away.id), meetingIds(summary, m.kick).map((id) => got.get(id)));
-  if (!timed) return { c: normal };
-  return { c: { ...timed, goals: { home: hf.map((x) => x.gf + x.ga), away: af.map((x) => x.gf + x.ga) } } };
+  const goals = { home: hf.map((x) => x.gf + x.ga), away: af.map((x) => x.gf + x.ga) };
+  const b = big ? { ...pickBig(m, est, hf, af, ms, timed), goals } : null;
+  const useTimed = timed && POPULAR.has(m.league) && !(normal && normal.strength === 'strong');
+  return { c: useTimed ? { ...timed, goals } : normal, b };
 }
 
 // For the debug view: why a match did or did not become a tip.
@@ -492,6 +498,7 @@ export function chooseDaily(rows) {
 
 // 'won' or 'lost' for a finished match.
 export function settleResult(market, hg, ag) {
+  if (BIG_MARKETS[market]) return BIG_MARKETS[market](hg, ag) ? 'won' : 'lost';
   const spec = MARKETS[market];
   if (!spec) return 'void';
   return spec.win(hg, ag) ? 'won' : 'lost';
@@ -625,8 +632,8 @@ export async function tipsTick(io) {
     out.settled.push({ id: t.id, status, hg, ag });
     if (io.dry) continue;
     // Only the pass that really changed the row sends the push, so nobody gets it twice.
-    const changed = await io.store.settle(t.id, status, hg, ag, now);
-    if (changed === false || !tell || !io.send) continue;
+    const changed = await io.store.settle(t.id, status, hg, ag, now, t.big);
+    if (changed === false || !tell || !io.send || t.big) continue; // Big Teams sends no alerts
     const alert = tipResultAlert(t, status, hg, ag);
     try {
       out.resultSent.push({ id: t.id, title: alert.title, ...(await io.send(alert)) });
@@ -643,7 +650,7 @@ export async function tipsTick(io) {
     const hi = start + DAY_MS;
     const eligible = matches.filter((m) => m.state === 'pre' && m.kick >= lo && m.kick < hi);
     const done = io.dry ? new Set() : await io.store.scanned(day);
-    const todo = eligible.filter((m) => !done.has(m.id)).sort((a, b) => POPULAR.has(b.league) - POPULAR.has(a.league));
+    const todo = eligible.filter((m) => !done.has(m.id)).sort((a, b) => isBig(b) - isBig(a) || POPULAR.has(b.league) - POPULAR.has(a.league));
 
     const rows = [];
     for (const m of todo) {
@@ -651,7 +658,7 @@ export async function tipsTick(io) {
       budget.left--;
       const s = await io.summary(m);
       if (!s) continue; // try again next pass
-      const { c, wait } = await choose(io, m, s, budget, now - started >= PUBLISH_AFTER_MS - 5 * MIN_MS);
+      const { c, b, wait } = await choose(io, m, s, budget, now - started >= PUBLISH_AFTER_MS - 5 * MIN_MS);
       if (wait) continue;
       if (io.debug && out.debug.length < 8) {
         const info = explain(m, s);
@@ -665,7 +672,7 @@ export async function tipsTick(io) {
         }
         out.debug.push(info);
       }
-      rows.push({ match_id: m.id, day, kick: m.kick, data: c ? JSON.stringify({ m: metaOf(m, leagueNames), c }) : '' });
+      rows.push({ match_id: m.id, day, kick: m.kick, data: c || b ? JSON.stringify({ m: metaOf(m, leagueNames), c, b }) : '' });
     }
     out.scanned = rows.length;
     if (!io.dry) await io.store.saveScan(rows);
@@ -675,10 +682,13 @@ export async function tipsTick(io) {
     const saved = (await io.store.candidates(day)).map((r) => ({ ...r, ...JSON.parse(r.data) }));
     const fresh = rows.filter((r) => r.data).map((r) => ({ ...r, ...JSON.parse(r.data) }));
     const pool = io.dry ? [...saved, ...fresh.filter((f) => !saved.some((s) => s.match_id === f.match_id))] : saved;
-    const chosen = chooseDaily(pool.filter((r) => r.kick >= now + MIN_LEAD_MS));
+    const open2 = pool.filter((r) => r.kick >= now + MIN_LEAD_MS);
+    const chosen = chooseDaily(open2.filter((r) => r.c));
+    const bigOnes = chooseBig(open2);
 
     if (io.dry) {
       out.preview = chosen.map((r) => ({ match: `${r.m.home.name} v ${r.m.away.name}`, tier: r.c.tier, tip: r.c.label, chance: r.c.chance, strength: r.c.strength, passed: `${r.c.passed} of ${r.c.total}` }));
+      out.big = bigOnes.map((r) => `${r.m.home.name} v ${r.m.away.name}: ${r.b.label}`);
       out.wouldPublish = ready;
     } else if (ready) {
       const tips = chosen.map((r) => ({
@@ -704,6 +714,15 @@ export async function tipsTick(io) {
         created: now,
       }));
       await io.store.insertTips(tips);
+      if (io.store.insertBig) {
+        await io.store.insertBig(bigOnes.map((r) => ({
+          id: r.match_id, day, kick: r.kick, league: r.m.league, league_name: r.m.leagueName,
+          home_id: r.m.home.id, home_name: r.m.home.name, home_logo: r.m.home.logo || '',
+          away_id: r.m.away.id, away_name: r.m.away.name, away_logo: r.m.away.logo || '',
+          market: r.b.market, tier: 'big', label: r.b.label, strength: r.b.strength, passed: r.b.passed, total: r.b.total,
+          reasons: JSON.stringify(r.b.reasons), goals: JSON.stringify(r.b.goals || { home: [], away: [] }), created: now,
+        })));
+      }
       await io.store.markPublished(day, now);
       await io.store.cleanup(now - 3 * DAY_MS);
       out.published = tips;
@@ -755,7 +774,7 @@ export function d1Store(db) {
       await batch(rows.map((r) => db.prepare('INSERT OR REPLACE INTO goal_times (event_id, data) VALUES (?1, ?2)').bind(r.id, JSON.stringify(r.goals))));
     },
     async openTips() {
-      const { results } = await db.prepare("SELECT id, kick, market, label, league, home_id, home_name, home_logo, away_id, away_name FROM tips WHERE status = 'pending'").all();
+      const { results } = await db.prepare("SELECT id, kick, market, label, league, home_id, home_name, home_logo, away_id, away_name, 0 AS big FROM tips WHERE status = 'pending' UNION ALL SELECT id, kick, market, label, league, home_id, home_name, home_logo, away_id, away_name, 1 AS big FROM big_tips WHERE status = 'pending'").all();
       return results || [];
     },
     async getDay(day) {
@@ -789,8 +808,17 @@ export function d1Store(db) {
         ).bind(t.id, t.day, t.kick, t.league, t.league_name, t.home_id, t.home_name, t.home_logo, t.away_id, t.away_name, t.away_logo,
           t.market, t.tier, t.label, t.strength, t.passed, t.total, t.reasons, t.goals, t.created)));
     },
-    async settle(id, status, hg, ag, now) {
-      const r = await db.prepare("UPDATE tips SET status = ?2, hg = ?3, ag = ?4, settled = ?5 WHERE id = ?1 AND status = 'pending'")
+    async insertBig(tips) {
+      await batch(tips.map((t) =>
+        db.prepare(
+          `INSERT OR IGNORE INTO big_tips (id, day, kick, league, league_name, home_id, home_name, home_logo, away_id, away_name, away_logo,
+            market, tier, label, strength, passed, total, reasons, goals, status, created)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, 'pending', ?20)`,
+        ).bind(t.id, t.day, t.kick, t.league, t.league_name, t.home_id, t.home_name, t.home_logo, t.away_id, t.away_name, t.away_logo,
+          t.market, t.tier, t.label, t.strength, t.passed, t.total, t.reasons, t.goals, t.created)));
+    },
+    async settle(id, status, hg, ag, now, big) {
+      const r = await db.prepare(`UPDATE ${big ? 'big_tips' : 'tips'} SET status = ?2, hg = ?3, ag = ?4, settled = ?5 WHERE id = ?1 AND status = 'pending'`)
         .bind(id, status, hg, ag, now).run();
       return !(r && r.meta && r.meta.changes === 0);
     },
@@ -799,7 +827,8 @@ export function d1Store(db) {
     },
     async recent(since) {
       const { results } = await db.prepare('SELECT * FROM tips WHERE kick >= ?1 ORDER BY kick DESC LIMIT 300').bind(since).all();
-      return results || [];
+      const more = await db.prepare('SELECT * FROM big_tips WHERE kick >= ?1 ORDER BY kick DESC LIMIT 200').bind(since).all();
+      return [...(results || []), ...(more.results || [])];
     },
   };
 }
@@ -810,7 +839,7 @@ export async function tipsJson(store, now) {
   const rows = await store.recent(now - 30 * DAY_MS);
   const day = dayKey(windowStart(now));
   const dayRow = await store.getDay(day);
-  const record = { safe: { won: 0, lost: 0 }, bold: { won: 0, lost: 0 } };
+  const record = { safe: { won: 0, lost: 0 }, bold: { won: 0, lost: 0 }, big: { won: 0, lost: 0 } };
   const parse = (s) => {
     try { return JSON.parse(s); } catch (_) { return null; }
   };
@@ -838,5 +867,5 @@ export async function tipsJson(store, now) {
       goals: recentRow ? parse(r.goals) : null,
     };
   });
-  return { generated: now, today: { day, published: !!(dayRow && dayRow.published) }, record, tips };
+  return { generated: now, today: { day, published: !!(dayRow && dayRow.published) }, record, tips: tips.filter((t) => t.tier !== 'big'), big: tips.filter((t) => t.tier === 'big') };
 }

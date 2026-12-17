@@ -1,0 +1,11 @@
+import assert from 'node:assert';
+import { isBig, pickBig, chooseBig, BIG_MARKETS } from './big.js';
+const m = { league: 'esp.copa_del_rey', home: { name: 'Real Ávila' }, away: { name: 'Real Madrid' } };
+assert.ok(isBig(m));
+const good = Array(5).fill({ gf: 3, ga: 0 });
+const bad = Array(5).fill({ gf: 0, ga: 2 });
+const b = pickBig(m, { home: 0.4, away: 2.8 }, bad, good, [], null);
+assert.ok(BIG_MARKETS[b.market](0, 3));
+assert.equal(pickBig(m, null, [], [], [], null).market, 'none');
+assert.equal(chooseBig(Array(8).fill({ kick: 1, b })).length, 5);
+console.log('big: all checks passed', b.label);
