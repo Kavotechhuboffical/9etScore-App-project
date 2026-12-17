@@ -245,6 +245,34 @@ class _HomeShellState extends State<HomeShell> {
   // down a list and comes back as soon as they scroll back up.
   bool _barVisible = true;
 
+  // One key per tab, so tapping the open tab again can find its list.
+  final Map<String, GlobalKey> _tabKeys = {};
+
+  /// Slides the open tab's list back to the top.
+  void _scrollTabToTop(String id) {
+    final ctx = _tabKeys[id]?.currentContext;
+    if (ctx is! Element) return;
+    ScrollableState? found;
+    void visit(Element e) {
+      if (found != null) return;
+      if (e is StatefulElement && e.state is ScrollableState) {
+        final st = e.state as ScrollableState;
+        if (st.position.axis == Axis.vertical) {
+          found = st;
+          return;
+        }
+      }
+      e.visitChildren(visit);
+    }
+
+    ctx.visitChildren(visit);
+    final st = found;
+    if (st == null || st.position.pixels <= 0) return;
+    st.position.animateTo(0,
+        duration: const Duration(milliseconds: 450),
+        curve: Curves.easeOutCubic);
+  }
+
   bool get _showTips => settings.tipsEnabled && tipsStore.enabled;
 
   @override
@@ -362,6 +390,13 @@ class _HomeShellState extends State<HomeShell> {
       // Opening another tab counts as a screen for the interstitial (every
       // 6th). Highlights has its own big banner, so none when landing there.
       final id = tabs[i].id;
+      if (i == index) {
+        // Tapping the open tab again goes back to the top of its list.
+        HapticFeedback.selectionClick();
+        if (!_barVisible) setState(() => _barVisible = true);
+        _scrollTabToTop(id);
+        return;
+      }
       if (i != index) {
         AdService.instance.countScreen();
         if (id != 'highlights') AdService.instance.maybeShowInterstitial();
@@ -396,7 +431,9 @@ class _HomeShellState extends State<HomeShell> {
                 index: index,
                 children: [
                   for (final t in tabs)
-                    KeyedSubtree(key: ValueKey(t.id), child: t.page),
+                    KeyedSubtree(
+                        key: _tabKeys.putIfAbsent(t.id, () => GlobalKey()),
+                        child: t.page),
                 ],
               ),
               ),
