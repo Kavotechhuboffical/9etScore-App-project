@@ -11,6 +11,7 @@ import '../widgets/haptic_refresh.dart';
 import '../widgets/match_tile.dart' show TeamLogo;
 import '../widgets/slide_titles.dart';
 import '../widgets/tab_swipe.dart';
+import '../widgets/tip_motion.dart';
 import '../widgets/tip_share_card.dart';
 import 'match_screen.dart';
 import 'team_screen.dart' show openTeam;
@@ -353,10 +354,21 @@ class _TipsScreenState extends State<TipsScreen> {
                   : 'Check back soon. New tips are made after 12:00am.'));
         } else {
           final star = day == d.today ? featured : null;
-          if (star != null) children.add(_FeaturedTip(tip: star));
+          var slot = 0;
+          if (star != null) {
+            children.add(SlideIn(
+                key: ValueKey('in-${star.id}'),
+                id: star.id,
+                index: slot++,
+                child: _FeaturedTip(tip: star)));
+          }
           for (final t in list) {
             if (star != null && t.id == star.id) continue;
-            children.add(_TipRow(tip: t));
+            children.add(SlideIn(
+                key: ValueKey('in-${t.id}'),
+                id: t.id,
+                index: slot++,
+                child: _TipRow(tip: t)));
           }
         }
       }
@@ -725,7 +737,7 @@ class _TipRow extends StatelessWidget {
       listenable: Listenable.merge([favorites, tipLive]),
       builder: (context, _) {
         final live = tip.isPending ? tipLive.of(tip.id) : null;
-        return InkWell(
+        return SoftPress(
         onTap: () => _openAnalysis(context, tip),
         child: Container(
           decoration: BoxDecoration(
@@ -799,11 +811,17 @@ class _TipRow extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        live != null
-                            ? _LivePill(live)
-                            : tip.market == 'none'
-                                ? const SizedBox.shrink()
-                                : _StatusPill(tip.status),
+                        WonStamp(
+                          key: ValueKey('won-${tip.id}'),
+                          tipId: tip.id,
+                          won: tip.status == 'won',
+                          fresh: tipsStore.data?.today == tip.day,
+                          child: live != null
+                              ? _LivePill(live)
+                              : tip.market == 'none'
+                                  ? const SizedBox.shrink()
+                                  : _StatusPill(tip.status),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -1026,7 +1044,13 @@ class TipAnalysisScreen extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           if (tip.market != 'none')
-            live != null ? _LivePill(live) : _StatusPill(tip.status),
+            WonStamp(
+              key: ValueKey('won-${tip.id}'),
+              tipId: tip.id,
+              won: tip.status == 'won',
+              fresh: tipsStore.data?.today == tip.day,
+              child: live != null ? _LivePill(live) : _StatusPill(tip.status),
+            ),
         ],
       ),
     );
@@ -1330,14 +1354,16 @@ class _RecordHeader extends SliverPersistentHeaderDelegate {
     double mix(double a, double b) => a + (b - a) * m;
     final fade = (1 - t * 2.5).clamp(0.0, 1.0);
 
-    Widget stat(int i, double w, String label, String value, Color color) {
+    Widget stat(int i, double w, String label, int value, Color color) {
       return Positioned(
+        key: ValueKey('rec-$label'),
         left: mix(16 + i * (w - 32) / 3, 16 + i * 80),
         top: mix(116, 55),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(value,
+            CountUp(
+                value: value,
                 style: TextStyle(
                     fontSize: mix(22, 16),
                     height: 1.2,
@@ -1379,9 +1405,12 @@ class _RecordHeader extends SliverPersistentHeaderDelegate {
                 )
               else ...[
                 Positioned(
+                  key: const ValueKey('rec-percent'),
                   left: mix(16, w - 68),
                   top: mix(58, 13),
-                  child: Text('${st.percent}%',
+                  child: CountUp(
+                      value: st.percent ?? 0,
+                      suffix: '%',
                       style: TextStyle(
                           fontSize: mix(40, 21),
                           fontWeight: FontWeight.w800,
@@ -1400,9 +1429,9 @@ class _RecordHeader extends SliverPersistentHeaderDelegate {
                           style: TextStyle(fontSize: 13, color: C.muted)),
                     ),
                   ),
-                stat(0, w, 'Won', '${st.won}', _green),
-                stat(1, w, 'Lost', '${st.lost}', _red),
-                stat(2, w, 'Win streak', '${st.streak}', C.ink),
+                stat(0, w, 'Won', st.won, _green),
+                stat(1, w, 'Lost', st.lost, _red),
+                stat(2, w, 'Win streak', st.streak, C.ink),
                 if (st.played < 10 && fade > 0)
                   Positioned(
                     left: 16,
@@ -1431,7 +1460,7 @@ class _RecordRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    return SoftPress(
       onTap: () => _openAnalysis(context, tip),
       child: Container(
         decoration: BoxDecoration(
