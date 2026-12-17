@@ -139,7 +139,7 @@ class TipItem {
       home: TipTeam.fromJson(j['home']),
       away: TipTeam.fromJson(j['away']),
       market: _str(j['market']),
-      tier: _str(j['tier']) == 'bold' ? 'bold' : 'safe',
+      tier: const ['bold', 'big'].contains(_str(j['tier'])) ? _str(j['tier']) : 'safe',
       label: _str(j['label']),
       strength: _str(j['strength']),
       passed: _int(j['passed']) ?? 0,
@@ -163,6 +163,7 @@ class TipsData {
   final bool enabled;
   final TipRecord safe;
   final TipRecord bold;
+  final TipRecord big;
   final List<TipItem> tips;
 
   const TipsData({
@@ -171,6 +172,7 @@ class TipsData {
     required this.enabled,
     required this.safe,
     required this.bold,
+    this.big = const TipRecord(0, 0),
     required this.tips,
   });
 
@@ -183,7 +185,7 @@ class TipsData {
     }
 
     final tips = <TipItem>[];
-    for (final t in _list(j['tips'])) {
+    for (final t in [..._list(j['tips']), ..._list(j['big'])]) {
       if (t is Map) {
         try {
           tips.add(TipItem.fromJson(Map<String, dynamic>.from(t)));
@@ -198,6 +200,7 @@ class TipsData {
       enabled: j['enabled'] != false,
       safe: record('safe'),
       bold: record('bold'),
+      big: record('big'),
       tips: tips,
     );
   }
