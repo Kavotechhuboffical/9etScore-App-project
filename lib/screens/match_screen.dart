@@ -36,7 +36,8 @@ class MatchScreen extends StatefulWidget {
   State<MatchScreen> createState() => _MatchScreenState();
 }
 
-class _MatchScreenState extends State<MatchScreen> {
+class _MatchScreenState extends State<MatchScreen>
+    with SingleTickerProviderStateMixin {
   static const _notReady =
       'Match details are not available right now. Pull down or tap Try again in a moment.';
 
@@ -59,7 +60,13 @@ class _MatchScreenState extends State<MatchScreen> {
   List<StandingRow>? _rows;
   String? _tableError;
   bool _tableStarted = false;
-  bool _compact = false;
+  /// 0 is the big header, 1 is the small one. It follows the finger.
+  late final AnimationController _shrink =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 250));
+
+  /// Which part of the Form tab is open, and which way the last move went.
+  int _part = 0;
+  int _dir = 1;
   final Object _heroScope = Object();
 
   @override
@@ -77,6 +84,7 @@ class _MatchScreenState extends State<MatchScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _shrink.dispose();
     super.dispose();
   }
 
@@ -208,17 +216,28 @@ class _MatchScreenState extends State<MatchScreen> {
           child: Column(
             children: [
               _topBar(),
-              AnimatedSize(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOut,
-                alignment: Alignment.topCenter,
-                child: _compact ? _compactHeader() : _scoreHeader(),
-              ),
+              _header(),
               _tabBar(),
               Expanded(
                 child: NotificationListener<ScrollNotification>(
                   onNotification: _onScroll,
-                  child: _body(),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onHorizontalDragEnd: _onSwipe,
+                    child: ClipRect(
+                      // The new page glides in from the side you swiped to.
+                      child: TweenAnimationBuilder<double>(
+                        key: ValueKey('$_tab $_part'),
+                        tween: Tween(begin: 1, end: 0),
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        builder: (context, v, child) => FractionalTranslation(
+                            translation: Offset(v * 0.25 * _dir, 0),
+                            child: child),
+                        child: _page(),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -228,64 +247,225 @@ class _MatchScreenState extends State<MatchScreen> {
     );
   }
 
-  /// Header shrinks once the page is scrolled, but the score stays visible.
+  /// The header shrinks little by little as the page is scrolled up, and
+  /// grows again on the way down.
   bool _onScroll(ScrollNotification n) {
     if (n.metrics.axis != Axis.vertical || n.depth != 0) return false;
     if (n is ScrollUpdateNotification) {
-      final o = n.metrics.pixels;
-      // Only collapse when there is plenty to scroll, so shrinking the
-      // header can never make the page jump back and forth.
-      if (!_compact && o > 48 && n.metrics.maxScrollExtent > 200) {
-        setState(() => _compact = true);
-      } else if (_compact && o < 8) {
-        setState(() => _compact = false);
+      // Short pages keep the big header, so the page can never jump.
+      final room = n.metrics.maxScrollExtent + _shrink.value * 80;
+      if (room > 260 || _shrink.value > 0) {
+        _shrink.value = (n.metrics.pixels / 160).clamp(0.0, 1.0).toDouble();
       }
     }
     return false;
   }
 
-  Widget _compactHeader() {
-    final started = !_m.notStarted;
-    final big =
-        started ? '${_m.homeScore ?? 0} - ${_m.awayScore ?? 0}' : _m.statusLabel;
-    TextStyle name() => TextStyle(
-        fontSize: 14, fontWeight: FontWeight.w600, color: C.ink);
+  void _select(String name, {int? part}) {
+    final from = _tabs.indexOf(_tab);
+    final to = _tabs.indexOf(name);
+    final next = part ?? (name == 'Form' && to < from ? _parts.length - 1 : 0);
+    if (name == _tab && next == _part) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _dir = to > from || (to == from && next > _part) ? 1 : -1;
+      _tab = name;
+      _part = next;
+      if (name == 'Table' && !_tableStarted) {
+        _tableStarted = true;
+        _loadTable();
+      }
+    });
+    _shrink.animateTo(0, curve: Curves.easeOut);
+  }
+
+  /// Swipe left for the next page, right for the one before. Inside Form it
+  /// goes through the three parts first.
+  void _onSwipe(DragEndDetails d) {
+    final v = d.primaryVelocity ?? 0;
+    if (v.abs() < 250) return;
+    final step = v < 0 ? 1 : -1;
+    if (_tab == 'Form') {
+      final part = _part + step;
+      if (part >= 0 && part < _parts.length) {
+        _select('Form', part: part);
+        return;
+      }
+    }
+    final i = _tabs.indexOf(_tab) + step;
+    if (i >= 0 && i < _tabs.length) _select(_tabs[i]);
+  }
+
+  /// The parts of the Form tab: home team, away team, meetings.
+  List<String> get _parts {
+    final d = _detail;
+    if (d == null) return const [];
+    return [
+      if (d.hasForm) ...[_m.home.name, _m.away.name],
+      if (d.hasMeetings) 'Meetings',
+    ];
+  }
+
+  Widget _partBar() {
+    final parts = _parts;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: Row(
         children: [
-          TeamLogo(_m.home.logo, size: 28),
-          const SizedBox(width: 8),
-          Expanded(
-              child: Text(_m.home.name,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: name())),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: PopScore(
-              text: big,
-              home: started ? _m.homeScore : null,
-              away: started ? _m.awayScore : null,
-              animate: _m.isLive,
-              style: TextStyle(
-                  fontSize: 20, fontWeight: FontWeight.w800, color: C.ink),
-              status: Text(_statusText,
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 1,
-                    color: _m.isLive && !_m.isHalfTime ? C.danger : C.muted,
-                  )),
+          for (var i = 0; i < parts.length; i++)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _select('Form', part: i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  height: 36,
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: _part == i ? C.primary : C.surface,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                        color: _part == i ? C.primary : C.border),
+                  ),
+                  child: Text(parts[i],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: _part == i ? C.onPrimary : C.muted)),
+                ),
+              ),
             ),
-          ),
-          Expanded(
-              child: Text(_m.away.name,
-                  textAlign: TextAlign.end,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: name())),
-          const SizedBox(width: 8),
-          TeamLogo(_m.away.logo, size: 28),
         ],
+      ),
+    );
+  }
+
+  Widget _page() {
+    if (_tab != 'Form' || _parts.isEmpty) return _body();
+    return Column(children: [_partBar(), Expanded(child: _body())]);
+  }
+
+  /// One header that slides from the big shape to the small one.
+  Widget _header() {
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.15,
+      child: LayoutBuilder(
+        builder: (context, box) => AnimatedBuilder(
+          animation: _shrink,
+          builder: (context, _) {
+            final t = _shrink.value;
+            final w = box.maxWidth;
+            double mix(double a, double b, [double? at]) =>
+                a + (b - a) * (at ?? t);
+            final early = 1 - (1 - t) * (1 - t);
+            final slow = t * t;
+            final started = !_m.notStarted;
+            final big = started
+                ? '${_m.homeScore ?? 0} - ${_m.awayScore ?? 0}'
+                : _m.statusLabel;
+            final scoreW = mix(124, 100);
+            final bigCol = (w - 40 - 124) / 2;
+            final smallName = (w - 40 - 100) / 2 - 34;
+            final logo = mix(52, 28);
+            final logoX = mix(20 + bigCol / 2, 34);
+            final nameW = mix(bigCol, smallName, early);
+            final nameX = mix(20, 54, early);
+
+            List<Widget> side(Team team, bool home) => [
+                  Positioned(
+                    left: home ? logoX - logo / 2 : null,
+                    right: home ? null : logoX - logo / 2,
+                    top: mix(10, 9),
+                    width: logo,
+                    height: logo,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => openTeam(context, team, _m.leagueCode,
+                          heroTag: (_heroScope, team.id)),
+                      child: Hero(
+                          tag: (_heroScope, team.id),
+                          child: TeamLogo(team.logo, size: logo)),
+                    ),
+                  ),
+                  Positioned(
+                    left: home ? nameX : null,
+                    right: home ? null : nameX,
+                    top: mix(70, 14, slow),
+                    width: nameW,
+                    child: Hero(
+                      tag: ((_heroScope, team.id), 'name'),
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: Align(
+                          alignment: Alignment(
+                              mix(0, home ? -1 : 1, early), 0),
+                          child: Text(team.name,
+                              textAlign: t < 0.5
+                                  ? TextAlign.center
+                                  : (home ? TextAlign.start : TextAlign.end),
+                              maxLines: t < 0.5 ? 2 : 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: C.ink)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ];
+
+            return SizedBox(
+              width: w,
+              height: mix(132, 52),
+              child: Stack(
+                children: [
+                  ...side(_m.home, true),
+                  ...side(_m.away, false),
+                  Positioned(
+                    left: (w - scoreW) / 2,
+                    width: scoreW,
+                    top: mix(14, 5),
+                    child: Center(
+                      child: PopScore(
+                        text: big,
+                        home: started ? _m.homeScore : null,
+                        away: started ? _m.awayScore : null,
+                        animate: _m.isLive,
+                        style: TextStyle(
+                          fontSize: mix(big.length > 6 ? 22 : 38, 20),
+                          fontWeight: FontWeight.w700,
+                          height: 1.1,
+                          color: C.ink,
+                        ),
+                        status: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(_statusText,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontSize: mix(12, 10),
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: mix(1.2, 1),
+                                    color: _m.isLive && !_m.isHalfTime
+                                        ? C.danger
+                                        : C.muted,
+                                  )),
+                              if (_m.state == 'pre' && t < 0.3)
+                                KickoffCountdown(_m.kickoff),
+                            ]),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -395,83 +575,6 @@ class _MatchScreenState extends State<MatchScreen> {
     );
   }
 
-  Widget _scoreHeader() {
-    final started = !_m.notStarted;
-    final big = started ? '${_m.homeScore ?? 0} - ${_m.awayScore ?? 0}' : _m.statusLabel;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: _teamColumn(_m.home),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
-            child: PopScore(
-              text: big,
-              home: started ? _m.homeScore : null,
-              away: started ? _m.awayScore : null,
-              animate: _m.isLive,
-              style: TextStyle(
-                fontSize: big.length > 6 ? 22 : 38,
-                fontWeight: FontWeight.w700,
-                height: 1.1,
-                color: C.ink,
-              ),
-              status: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text(_statusText,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 1.2,
-                    color: _m.isLive && !_m.isHalfTime ? C.danger : C.muted,
-                  )),
-                if (_m.state == 'pre') KickoffCountdown(_m.kickoff),
-              ]),
-            ),
-          ),
-          Expanded(
-            child: _teamColumn(_m.away),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _teamColumn(Team t) {
-    return Column(
-      children: [
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => openTeam(context, t, _m.leagueCode,
-              heroTag: (_heroScope, t.id)),
-          child: SizedBox(
-            width: 56,
-            height: 56,
-            child: Center(
-              child: Hero(
-                  tag: (_heroScope, t.id), child: TeamLogo(t.logo, size: 52)),
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Hero(
-          tag: ((_heroScope, t.id), 'name'),
-          child: Material(
-            type: MaterialType.transparency,
-            child: Text(t.name,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: 14, fontWeight: FontWeight.w600, color: C.ink)),
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _tabBar() {
     return Container(
       decoration: BoxDecoration(
@@ -483,14 +586,7 @@ class _MatchScreenState extends State<MatchScreen> {
             Expanded(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: () => setState(() {
-                  _tab = name;
-                  _compact = false;
-                  if (name == 'Table' && !_tableStarted) {
-                    _tableStarted = true;
-                    _loadTable();
-                  }
-                }),
+                onTap: () => _select(name),
                 child: Container(
                   height: 44,
                   alignment: Alignment.center,
@@ -545,7 +641,7 @@ class _MatchScreenState extends State<MatchScreen> {
       case 'Form':
         // Form can vanish after a refresh: fall back to the summary.
         tab = d.hasFormTab
-            ? FormTab(match: _m, detail: d)
+            ? FormTab(match: _m, detail: d, part: _part)
             : SummaryTab(match: _m, detail: d);
       case 'Stats':
         tab = StatsTab(match: _m, detail: d);
