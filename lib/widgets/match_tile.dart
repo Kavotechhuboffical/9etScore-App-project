@@ -206,7 +206,8 @@ class _MatchTileState extends State<MatchTile> with TickerProviderStateMixin {
                   border: Border(bottom: BorderSide(color: C.border)),
                 ),
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    EdgeInsets.symmetric(
+                    horizontal: 16, vertical: settings.compact ? 4 : 10),
                 child: child,
               );
             },
@@ -286,7 +287,7 @@ class _MatchTileState extends State<MatchTile> with TickerProviderStateMixin {
       team.name,
       overflow: TextOverflow.ellipsis,
       style: TextStyle(
-        fontSize: 15,
+        fontSize: settings.compact ? 13.5 : 15,
         fontWeight: fav ? FontWeight.w700 : FontWeight.w500,
         color: C.ink,
       ),
@@ -315,6 +316,16 @@ class _MatchTileState extends State<MatchTile> with TickerProviderStateMixin {
                       type: MaterialType.transparency, child: nameText))
               : nameText,
         ),
+        for (var i = 0;
+            i < (identical(team, match.home) ? match.homeReds : match.awayReds);
+            i++)
+          Container(
+            width: 8,
+            height: 11,
+            margin: const EdgeInsets.only(right: 4),
+            decoration: BoxDecoration(
+                color: C.danger, borderRadius: BorderRadius.circular(1.5)),
+          ),
         if (fav)
           Padding(
             padding: const EdgeInsets.only(right: 8),

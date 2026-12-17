@@ -49,7 +49,13 @@ class SummaryTab extends StatelessWidget {
     if (match.notStarted) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        children: [_emptyNote('The match has not started yet.\nGoals, cards and key moments will show here.')],
+        children: [
+          _emptyNote(
+              'The match has not started yet.\nGoals, cards and key moments will show here.'),
+          Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: _info()),
+        ],
       );
     }
     final pulse = computePulse(detail);
@@ -58,6 +64,7 @@ class SummaryTab extends StatelessWidget {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(16),
       children: [
+        _info(),
         _card(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -116,6 +123,40 @@ class SummaryTab extends StatelessWidget {
         else
           for (final e in events) _eventRow(e),
       ],
+    );
+  }
+
+  Widget _info() {
+    final rows = <(IconData, String, String)>[
+      if (detail.aggregate.isNotEmpty)
+        (Icons.functions, 'Total of both games', detail.aggregate),
+      if (detail.venue.isNotEmpty)
+        (Icons.stadium_outlined, 'Stadium', detail.venue),
+      if (detail.referee.isNotEmpty)
+        (Icons.sports, 'Referee', detail.referee),
+    ];
+    if (rows.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: _card(
+        child: Column(children: [
+          for (final r in rows)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(children: [
+                Icon(r.$1, size: 16, color: C.primary),
+                const SizedBox(width: 8),
+                Text(r.$2, style: TextStyle(fontSize: 12, color: C.muted)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(r.$3,
+                      textAlign: TextAlign.right,
+                      style: TextStyle(fontSize: 13, color: C.ink)),
+                ),
+              ]),
+            ),
+        ]),
+      ),
     );
   }
 
@@ -360,6 +401,7 @@ class LineupsTab extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         _Pitch(
+          events: detail.events,
           height: _pitchHeight(box),
           onHome: (pl) => _open(context, pl, match.home),
           onAway: (pl) => _open(context, pl, match.away),
@@ -451,17 +493,22 @@ class LineupsTab extends StatelessWidget {
 }
 
 class _Pitch extends StatelessWidget {
+  final List<MatchEvent> events;
   final double height;
   final List<PitchSpot> home;
   final List<PitchSpot> away;
   final void Function(LineupPlayer) onHome;
   final void Function(LineupPlayer) onAway;
   const _Pitch(
-      {required this.height,
+      {required this.events,
+      required this.height,
       required this.home,
       required this.away,
       required this.onHome,
       required this.onAway});
+
+  bool _has(LineupPlayer p, EventKind k) =>
+      events.any((e) => e.kind == k && !e.ownGoal && e.player == p.name);
 
   @override
   Widget build(BuildContext context) {
@@ -488,18 +535,44 @@ class _Pitch extends StatelessWidget {
                   child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(
-                      width: 26,
-                      height: 26,
-                      alignment: Alignment.center,
-                      decoration:
-                          BoxDecoration(color: fill, shape: BoxShape.circle),
-                      child: Text(s.player.jersey,
-                          style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: C.onPrimary)),
-                    ),
+                    Stack(clipBehavior: Clip.none, children: [
+                      Container(
+                        width: 26,
+                        height: 26,
+                        alignment: Alignment.center,
+                        decoration:
+                            BoxDecoration(color: fill, shape: BoxShape.circle),
+                        child: Text(s.player.jersey,
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: C.onPrimary)),
+                      ),
+                      if (_has(s.player, EventKind.goal))
+                        const Positioned(
+                          right: -8,
+                          top: -4,
+                          child: CircleAvatar(
+                            radius: 7,
+                            backgroundColor: Colors.white,
+                            child: Icon(Icons.sports_soccer,
+                                size: 13, color: Colors.black),
+                          ),
+                        ),
+                      if (_has(s.player, EventKind.red) ||
+                          _has(s.player, EventKind.yellow))
+                        Positioned(
+                          left: -6,
+                          top: -3,
+                          child: Container(
+                            width: 8,
+                            height: 11,
+                            color: _has(s.player, EventKind.red)
+                                ? const Color(0xFFE11D48)
+                                : const Color(0xFFFACC15),
+                          ),
+                        ),
+                    ]),
                     const SizedBox(height: 2),
                     Text(s.player.shortName,
                         maxLines: 1,
