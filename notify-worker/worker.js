@@ -138,6 +138,8 @@ export function lineupsOf(summary) {
 
 function makeAlert(type, m, title, body, image) {
   const teams = [m.home.id, m.away.id].filter(Boolean).map((id) => `'t_${id}' in topics`);
+  // The bell on one match: phones that tapped it are in topic m_<matchId>.
+  if (type !== 'tips') teams.push(`'m_${m.id}' in topics`);
   return {
     type,
     matchId: m.id,

@@ -63,7 +63,7 @@ assert.deepEqual(types(a), ['goal']);
 assert.equal(a[0].title, "GOAL! 8'");
 assert.match(a[0].body, /Rubén Vargas \(assist Lucas Stassin\), Sevilla 1-0 Málaga/);
 assert.equal(a[0].image, 'https://x/sev.png');
-assert.equal(a[0].condition, "('t_1' in topics || 't_2' in topics) && 'a_goal' in topics");
+assert.equal(a[0].condition, `('t_1' in topics || 't_2' in topics || 'm_${a[0].matchId}' in topics) && 'a_goal' in topics`);
 assert.deepEqual(types(await tick(10)), []); // not announced again
 
 // Own goal by Málaga counts for Sevilla.
