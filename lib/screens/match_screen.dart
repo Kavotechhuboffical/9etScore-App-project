@@ -10,6 +10,7 @@ import '../models.dart';
 import '../services.dart';
 import 'team_screen.dart';
 import '../theme.dart';
+import '../widgets/extras.dart';
 import '../widgets/goal_score.dart';
 import '../widgets/match_tabs.dart';
 import '../widgets/match_tile.dart';
@@ -418,13 +419,16 @@ class _MatchScreenState extends State<MatchScreen> {
                 height: 1.1,
                 color: C.ink,
               ),
-              status: Text(_statusText,
+              status: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(_statusText,
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     letterSpacing: 1.2,
                     color: _m.isLive && !_m.isHalfTime ? C.danger : C.muted,
                   )),
+                if (_m.state == 'pre') KickoffCountdown(_m.kickoff),
+              ]),
             ),
           ),
           Expanded(

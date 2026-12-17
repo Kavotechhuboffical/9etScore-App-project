@@ -62,6 +62,9 @@ class ThemeScreen extends StatelessWidget {
                       const SizedBox(height: 16),
                       for (final o in _options)
                         _card(o.$1, o.$2, o.$3, o.$4),
+                      _card(ThemeMode.dark, Icons.contrast, 'Black',
+                          'Pure black, saves battery on some phones',
+                          black: true),
                     ],
                   ),
                 ),
@@ -73,8 +76,9 @@ class ThemeScreen extends StatelessWidget {
     );
   }
 
-  Widget _card(ThemeMode mode, IconData icon, String title, String note) {
-    final on = settings.themeMode == mode;
+  Widget _card(ThemeMode mode, IconData icon, String title, String note,
+      {bool black = false}) {
+    final on = settings.themeMode == mode && settings.pureBlack == black;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
@@ -84,7 +88,7 @@ class ThemeScreen extends StatelessWidget {
           borderRadius: BorderRadius.circular(14),
           onTap: () {
             HapticFeedback.selectionClick();
-            settings.setThemeMode(mode);
+            settings.setThemeMode(mode, black: black);
           },
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),

@@ -9,6 +9,7 @@ import '../config.dart';
 import '../models.dart';
 import '../services.dart';
 import '../theme.dart';
+import '../widgets/extras.dart';
 import '../widgets/date_sheet.dart';
 import '../widgets/day_slide.dart';
 import '../widgets/league_logo.dart';
@@ -94,6 +95,9 @@ class _ScoresScreenState extends State<ScoresScreen> {
   String? _league; // league code, null = all
 
   List<MatchItem> _matches = [];
+  // The last refresh failed, so the list on screen is a saved one.
+  bool _old = false;
+  DateTime? _updatedAt;
   bool _loading = true;
   String? _error;
   int _req = 0;
@@ -114,6 +118,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
   @override
   void initState() {
     super.initState();
+    liveRequest.addListener(_showLive);
     _day = _today();
     settings.addListener(_onSettings);
     _load();
@@ -127,6 +132,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
 
   @override
   void dispose() {
+    liveRequest.removeListener(_showLive);
     _timer?.cancel();
     settings.removeListener(_onSettings);
     _query.dispose();
@@ -168,6 +174,8 @@ class _ScoresScreenState extends State<ScoresScreen> {
       if (!mounted || req != _req) return;
       setState(() {
         _matches = list;
+        _old = false;
+        _updatedAt = DateTime.now();
         _loading = false;
         _error = null;
         _autoRetries = 0;
@@ -191,12 +199,27 @@ class _ScoresScreenState extends State<ScoresScreen> {
       setState(() {
         _loading = false;
         if (_matches.isEmpty) _error = busyMessage;
+        _old = _matches.isNotEmpty;
       });
     }
   }
 
+  String get _oldText {
+    final at = _updatedAt;
+    if (at == null) return 'These are saved scores. Pull down to refresh.';
+    final m = DateTime.now().difference(at).inMinutes;
+    return 'These are saved scores. Updated ${m < 1 ? 'just now' : '$m min ago'}.';
+  }
+
+  void _showLive() {
+    _pickDay(_today());
+    setState(() => _status = _Status.live);
+  }
+
   void _pickDay(DateTime d) {
     if (d == _day) return;
+    _old = false;
+    _updatedAt = null;
     _dir = d.isAfter(_day) ? 1 : -1;
     setState(() {
       _day = d;
@@ -347,7 +370,15 @@ class _ScoresScreenState extends State<ScoresScreen> {
           _header(),
           if (_searching) _searchBar() else _filterRow(),
           if (!_searching) _leagueChips(),
-          Expanded(
+          if (_old)
+              Container(
+                width: double.infinity,
+                color: C.primarySoft,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                child: Text(_oldText,
+                    style: TextStyle(fontSize: 12, color: C.ink)),
+              ),
+            Expanded(
             child: DaySlide(
               dayKey: _day,
               direction: _dir,
@@ -1211,10 +1242,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
                     ? 'Unfollow ${hit.team.name}'
                     : 'Follow ${hit.team.name}',
                 onPressed: () => favorites.toggle(hit.team),
-                icon: Icon(
-                  fav ? Icons.star : Icons.star_border,
-                  color: fav ? C.gold : C.muted,
-                ),
+                icon: BounceStar(on: fav, off: C.muted),
               ),
             ],
           ),

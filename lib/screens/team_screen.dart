@@ -7,6 +7,7 @@ import '../models.dart';
 import '../services.dart';
 import '../team_data.dart';
 import '../theme.dart';
+import '../widgets/extras.dart';
 import '../widgets/ad_banner.dart';
 import '../widgets/match_tile.dart';
 import '../widgets/skeleton.dart';
@@ -184,8 +185,7 @@ class _TeamScreenState extends State<TeamScreen> {
               return IconButton(
                 tooltip: fav ? 'Unfollow' : 'Follow',
                 onPressed: () => favorites.toggle(widget.team),
-                icon: Icon(fav ? Icons.star : Icons.star_border,
-                    color: fav ? C.gold : C.ink),
+                icon: BounceStar(on: fav, off: C.ink),
               );
             },
           ),
