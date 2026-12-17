@@ -379,47 +379,65 @@ class _ScoresScreenState extends State<ScoresScreen> {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Calendar
-                Semantics(
-                  button: true,
-                  label: 'Pick a date',
-                  child: GestureDetector(
-                    onTap: _openCalendar,
-                    child: Container(
-                      height: picked ? 32 : 44,
-                      width: picked ? null : 44,
-                      padding: picked
-                          ? const EdgeInsets.symmetric(horizontal: 10)
-                          : EdgeInsets.zero,
-                      // Plain icon normally; a small tinted tag only when
-                      // another day is picked, so the date can be read.
-                      decoration: picked
-                          ? BoxDecoration(
-                              color: C.primarySoft,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: C.primary),
-                            )
-                          : null,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.calendar_today_outlined,
-                              size: picked ? 15 : 22,
-                              color: picked ? C.primary : C.ink),
-                          if (picked) ...[
-                            const SizedBox(width: 5),
-                            Text(_dayLabel(_day),
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    height: 1.1,
-                                    fontWeight: FontWeight.w700,
-                                    color: C.primary)),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
+                // Today: the calendar icon stays here, because the row below
+                // is full. On another day the icon slides down into that row,
+                // and the date of the open day shows here instead.
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 240),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, anim) {
+                    final icon = child.key == const ValueKey('cal-icon');
+                    return FadeTransition(
+                      opacity: anim,
+                      child: icon
+                          // Leaving: moves down toward the row below.
+                          ? SlideTransition(
+                              position: Tween<Offset>(
+                                      begin: const Offset(0, 0.9),
+                                      end: Offset.zero)
+                                  .animate(anim),
+                              child: child)
+                          : ScaleTransition(
+                              scale: Tween<double>(begin: 0.85, end: 1)
+                                  .animate(anim),
+                              child: child),
+                    );
+                  },
+                  child: picked
+                      ? Semantics(
+                          key: const ValueKey('cal-date'),
+                          button: true,
+                          label: 'Pick a date',
+                          child: GestureDetector(
+                            onTap: _openCalendar,
+                            child: Container(
+                              height: 28,
+                              margin: const EdgeInsets.only(right: 6),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 10),
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: C.primarySoft,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: C.primary),
+                              ),
+                              child: Text(_dayLabel(_day),
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      height: 1.1,
+                                      fontWeight: FontWeight.w700,
+                                      color: C.primary)),
+                            ),
+                          ),
+                        )
+                      : KeyedSubtree(
+                          key: const ValueKey('cal-icon'),
+                          child: _roundButton(
+                              'Pick a date',
+                              Icons.calendar_today_outlined,
+                              _openCalendar),
+                        ),
                 ),
                 const SizedBox(width: 2),
                 // Search
@@ -468,9 +486,10 @@ class _ScoresScreenState extends State<ScoresScreen> {
     if (d != null && mounted) _pickDay(d);
   }
 
-  /// The row under the title. Today: All, Live, FT, HT on the left and the
-  /// day buttons on the right. Past days: All, FT and the day buttons. Future
-  /// days have nothing to filter, so the day buttons use the whole row.
+  /// The row under the title, all packed to the left. First the status tags
+  /// (today: All, Live, FT, HT. Past days: All, FT. Future days: none), then
+  /// the day buttons, then the calendar button last. On Today the calendar
+  /// stays in the header (the row is full); it drops down here on other days.
   Widget _filterRow() {
     final today = _today();
     final isToday = _day == today;
@@ -495,56 +514,101 @@ class _ScoresScreenState extends State<ScoresScreen> {
         label: next == today ? 'Go to today' : 'Go to ${_dayLabel(next)}',
         onTap: canFwd ? () => _goDay(next) : null);
     // Two or more days away: a Today button in the middle, to get home fast.
+    // It has no arrow, because it jumps back to today from either side.
     final mid = away.abs() >= 2
         ? _dayButton('Today',
-            strong: true, label: 'Go to today', onTap: () => _goDay(today))
+            strong: true,
+            chevron: false,
+            label: 'Go to today',
+            onTap: () => _goDay(today))
         : null;
 
-    if (future) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [back, if (mid != null) mid, fwd],
-        ),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-      child: Row(
-        children: [
-          _pill('All', _Status.all),
-          if (isToday) ...[
-            const SizedBox(width: 6),
-            _pill('Live', _Status.live, dot: true),
-          ],
+    final items = <Widget>[
+      if (!future) ...[
+        _pill('All', _Status.all),
+        if (isToday) ...[
           const SizedBox(width: 6),
-          _pill('FT', _Status.ft),
-          if (isToday) ...[
-            const SizedBox(width: 6),
-            _pill('HT', _Status.ht),
-          ],
-          // On a narrow phone the buttons shrink a little instead of
-          // running out of the screen.
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerRight,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    back,
-                    const SizedBox(width: 6),
-                    if (mid != null) ...[mid, const SizedBox(width: 6)],
-                    fwd,
-                  ],
-                ),
-              ),
+          _pill('Live', _Status.live, dot: true),
+        ],
+        const SizedBox(width: 6),
+        _pill('FT', _Status.ft),
+        if (isToday) ...[
+          const SizedBox(width: 6),
+          _pill('HT', _Status.ht),
+        ],
+        const SizedBox(width: 10),
+      ],
+      back,
+      const SizedBox(width: 6),
+      if (mid != null) ...[mid, const SizedBox(width: 6)],
+      fwd,
+      // Not today: the calendar button slides down into the row.
+      AnimatedSize(
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.centerLeft,
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 240),
+          switchInCurve: Curves.easeOutCubic,
+          transitionBuilder: (child, anim) => FadeTransition(
+            opacity: anim,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                      begin: const Offset(0, -0.9), end: Offset.zero)
+                  .animate(anim),
+              child: child,
             ),
           ),
-        ],
+          child: isToday
+              ? const SizedBox.shrink(key: ValueKey('row-cal-off'))
+              : Row(
+                  key: const ValueKey('row-cal-on'),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [const SizedBox(width: 6), _calendarButton()],
+                ),
+        ),
+      ),
+    ];
+
+    // Everything sits at the left. On a narrow phone the whole row shrinks a
+    // little instead of running out of the screen.
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Row(mainAxisSize: MainAxisSize.min, children: items),
+        ),
+      ),
+    );
+  }
+
+  /// The calendar, as a small thin button like the others. It turns teal when
+  /// another day than today is open.
+  Widget _calendarButton() {
+    final picked = _day != _today();
+    return Semantics(
+      button: true,
+      label: 'Pick a date',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _openCalendar,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: picked ? C.primarySoft : Colors.transparent,
+              borderRadius: BorderRadius.circular(3),
+              border: Border.all(color: picked ? C.primary : C.border),
+            ),
+            child: Icon(Icons.calendar_today_outlined,
+                size: 14, color: picked ? C.primary : C.ink),
+          ),
+        ),
       ),
     );
   }
@@ -561,6 +625,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
       {required VoidCallback? onTap,
       required String label,
       bool back = false,
+      bool chevron = true,
       bool strong = false}) {
     final enabled = onTap != null;
     final color = !enabled
@@ -579,7 +644,9 @@ class _ScoresScreenState extends State<ScoresScreen> {
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Container(
-            padding: EdgeInsets.fromLTRB(back ? 3 : 8, 3, back ? 8 : 3, 3),
+            padding: !chevron
+                ? const EdgeInsets.symmetric(horizontal: 8, vertical: 3)
+                : EdgeInsets.fromLTRB(back ? 3 : 8, 3, back ? 8 : 3, 3),
             decoration: BoxDecoration(
               color: strong && enabled ? C.primarySoft : Colors.transparent,
               borderRadius: BorderRadius.circular(3),
@@ -589,7 +656,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (back) arrow,
+                if (back && chevron) arrow,
                 Text(text,
                     style: TextStyle(
                       fontSize: 12,
@@ -597,7 +664,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
                       fontWeight: FontWeight.w600,
                       color: color,
                     )),
-                if (!back) arrow,
+                if (!back && chevron) arrow,
               ],
             ),
           ),
