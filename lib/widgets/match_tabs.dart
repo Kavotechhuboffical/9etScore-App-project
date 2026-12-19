@@ -27,6 +27,10 @@ Widget _card({required Widget child, EdgeInsets? padding}) {
   );
 }
 
+/// Same spacing as [_card], with no box: it sits on the page, under the tabs.
+Widget _flat({required Widget child, EdgeInsets? padding}) => Padding(
+    padding: padding ?? const EdgeInsets.all(16), child: child);
+
 Widget _emptyNote(String text) {
   return Padding(
     padding: const EdgeInsets.fromLTRB(32, 80, 32, 0),
@@ -64,11 +68,17 @@ class SummaryTab extends StatelessWidget {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(16),
       children: [
-        _info(),
         _card(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (_infoRows() != null) ...[
+                _infoRows()!,
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Divider(height: 1, thickness: 1, color: C.border),
+                ),
+              ],
               Row(
                 children: [
                   Text('Match pulse',
@@ -127,6 +137,12 @@ class SummaryTab extends StatelessWidget {
   }
 
   Widget _info() {
+    final r = _infoRows();
+    if (r == null) return const SizedBox.shrink();
+    return Padding(padding: const EdgeInsets.only(bottom: 6), child: _card(child: r));
+  }
+
+  Widget? _infoRows() {
     final rows = <(IconData, String, String)>[
       if (detail.aggregate.isNotEmpty)
         (Icons.functions, 'Total of both games', detail.aggregate),
@@ -135,11 +151,8 @@ class SummaryTab extends StatelessWidget {
       if (detail.referee.isNotEmpty)
         (Icons.sports, 'Referee', detail.referee),
     ];
-    if (rows.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: _card(
-        child: Column(children: [
+    if (rows.isEmpty) return null;
+    return Column(children: [
           for (final r in rows)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
@@ -155,9 +168,7 @@ class SummaryTab extends StatelessWidget {
                 ),
               ]),
             ),
-        ]),
-      ),
-    );
+        ]);
   }
 
   Widget _legend(Color c, String name) {
@@ -1057,7 +1068,7 @@ class FormTab extends StatelessWidget {
     }
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.zero,
       children: [
         if (detail.hasForm && part == 0)
           _teamCard(match.home, detail.homeForm)
@@ -1111,7 +1122,7 @@ class FormTab extends StatelessWidget {
           ],
         );
 
-    return _card(
+    return _flat(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1214,7 +1225,7 @@ class FormTab extends StatelessWidget {
     final wins = games.where((g) => g.result == 'W').length;
     final draws = games.where((g) => g.result == 'D').length;
     final losses = games.where((g) => g.result == 'L').length;
-    return _card(
+    return _flat(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
