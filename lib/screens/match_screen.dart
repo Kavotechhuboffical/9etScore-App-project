@@ -13,6 +13,7 @@ import 'team_screen.dart';
 import '../theme.dart';
 import '../widgets/extras.dart';
 import '../widgets/goal_score.dart';
+import '../widgets/live_pulse.dart';
 import '../widgets/match_tabs.dart';
 import '../widgets/match_tile.dart';
 import '../tips.dart' show tipsStore;
@@ -309,39 +310,35 @@ class _MatchScreenState extends State<MatchScreen>
 
   Widget _partBar() {
     final parts = _parts;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: Row(
-        children: [
-          for (var i = 0; i < parts.length; i++)
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => _select('Form', part: i),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  height: 36,
-                  margin: const EdgeInsets.symmetric(horizontal: 3),
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: _part == i ? C.primary : C.surface,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
+    return Row(
+      children: [
+        for (var i = 0; i < parts.length; i++)
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _select('Form', part: i),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.fromLTRB(6, 12, 6, 10),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                        width: _part == i ? 2 : 1,
                         color: _part == i ? C.primary : C.border),
                   ),
-                  child: Text(parts[i],
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: _part == i ? C.onPrimary : C.muted)),
                 ),
+                child: Text(parts[i],
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: _part == i ? FontWeight.w700 : FontWeight.w500,
+                        color: _part == i ? C.primary : C.muted)),
               ),
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 
@@ -449,16 +446,19 @@ class _MatchScreenState extends State<MatchScreen>
                         status: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(_statusText,
-                                  maxLines: 1,
-                                  style: TextStyle(
-                                    fontSize: mix(12, 10),
-                                    fontWeight: FontWeight.w600,
-                                    letterSpacing: mix(1.2, 1),
-                                    color: _m.isLive && !_m.isHalfTime
-                                        ? C.danger
-                                        : C.muted,
-                                  )),
+                              LivePulse(
+                                active: _m.isLive && !_m.isHalfTime,
+                                child: Text(_statusText,
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      fontSize: mix(12, 10),
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: mix(1.2, 1),
+                                      color: _m.isLive && !_m.isHalfTime
+                                          ? C.danger
+                                          : C.muted,
+                                    )),
+                              ),
                               if (_m.state == 'pre' && t < 0.3)
                                 KickoffCountdown(_m.kickoff),
                             ]),

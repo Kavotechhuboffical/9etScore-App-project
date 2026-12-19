@@ -747,11 +747,13 @@ class _TipRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final finished = tip.isSettled;
+    // A match with no tip is closed as void: it still shows FT and its score.
+    final finished = tip.isSettled ||
+        (tip.market == 'none' && !tip.isPending && tip.hasScore);
     return ListenableBuilder(
       listenable: Listenable.merge([favorites, tipLive]),
       builder: (context, _) {
-        final live = tip.isPending ? tipLive.of(tip.id) : null;
+        final live = tip.isPending ? tipLive.of(tip) : null;
         return SoftPress(
         onTap: () => _openAnalysis(context, tip),
         child: Container(
@@ -831,16 +833,18 @@ class _TipRow extends StatelessWidget {
                           tipId: tip.id,
                           won: tip.status == 'won',
                           fresh: tipsStore.data?.today == tip.day,
-                          child: live != null
-                              ? _LivePill(live)
-                              : tip.market == 'none'
-                                  ? const SizedBox.shrink()
+                          child: tip.market == 'none'
+                              ? const SizedBox.shrink()
+                              : live != null
+                                  ? _LivePill(live)
                                   : _StatusPill(tip.status),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
-                    if (live != null)
+                    if (tip.market != 'none') const SizedBox(height: 6),
+                    if (tip.market == 'none')
+                      const SizedBox.shrink()
+                    else if (live != null)
                       Text(live.note,
                           style: TextStyle(
                               fontSize: 12,
@@ -942,7 +946,7 @@ class TipAnalysisScreen extends StatelessWidget {
                 child: ListenableBuilder(
                   listenable: tipLive,
                   builder: (context, _) {
-                    final live = tip.isPending ? tipLive.of(tip.id) : null;
+                    final live = tip.isPending ? tipLive.of(tip) : null;
                     final banner = _banner(live);
                     return ListView(
                   padding: EdgeInsets.zero,
