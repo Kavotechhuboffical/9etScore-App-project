@@ -310,34 +310,55 @@ class _MatchScreenState extends State<MatchScreen>
 
   Widget _partBar() {
     final parts = _parts;
-    return Row(
+    final n = parts.length;
+    final at = n < 2 ? 0.0 : -1 + 2 * _part / (n - 1);
+    return Stack(
       children: [
-        for (var i = 0; i < parts.length; i++)
-          Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => _select('Form', part: i),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.fromLTRB(6, 12, 6, 10),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(
-                        width: _part == i ? 2 : 1,
-                        color: _part == i ? C.primary : C.border),
-                  ),
-                ),
-                child: Text(parts[i],
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: _part == i ? FontWeight.w700 : FontWeight.w500,
-                        color: _part == i ? C.primary : C.muted)),
-              ),
+        Positioned.fill(
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: Container(height: 1, color: C.border),
+          ),
+        ),
+        // The line under the chosen name slides from one name to the next.
+        Positioned.fill(
+          child: AnimatedAlign(
+            duration: const Duration(milliseconds: 320),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment(at, 1),
+            child: FractionallySizedBox(
+              widthFactor: 1 / n,
+              child: Container(height: 2, color: C.primary),
             ),
           ),
+        ),
+        Row(
+          children: [
+            for (var i = 0; i < n; i++)
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _select('Form', part: i),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(6, 12, 6, 12),
+                    child: Center(
+                      child: AnimatedDefaultTextStyle(
+                        duration: const Duration(milliseconds: 220),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight:
+                                _part == i ? FontWeight.w700 : FontWeight.w500,
+                            color: _part == i ? C.primary : C.muted),
+                        child: Text(parts[i]),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ],
     );
   }
