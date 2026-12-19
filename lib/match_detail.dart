@@ -186,7 +186,19 @@ class PastMeeting {
   /// 1 = the home side of THIS fixture won it, 0 = draw, -1 = the away side
   /// of this fixture won it, null = not known.
   final int? outcome;
+
+  /// The old match, so it can be opened. Empty when the feed gave none.
+  final String id;
+  final String homeId;
+  final String awayId;
+  final String? homeLogo;
+  final String? awayLogo;
   const PastMeeting({
+    this.id = '',
+    this.homeId = '',
+    this.awayId = '',
+    this.homeLogo,
+    this.awayLogo,
     required this.date,
     required this.homeName,
     required this.awayName,
@@ -326,7 +338,18 @@ class MatchDetail {
             }
           }
         }
+        String? logoOf(String id, Map<String, dynamic> own) =>
+            id == fallback.home.id
+                ? fallback.home.logo
+                : id == fallback.away.id
+                    ? fallback.away.logo
+                    : (own['logo'] is String ? own['logo'] as String : null);
         out.add(PastMeeting(
+          id: '${e['id'] ?? ''}',
+          homeId: homeId,
+          awayId: awayId,
+          homeLogo: logoOf(homeId, teamAway ? opp : entryTeam),
+          awayLogo: logoOf(awayId, teamAway ? entryTeam : opp),
           date: DateTime.tryParse('${e['gameDate'] ?? ''}')?.toLocal(),
           homeName: homeName,
           awayName: awayName,
@@ -377,6 +400,11 @@ class MatchDetail {
         // In that game our home side may have played away.
         final flipped = '${h['homeAway'] ?? ''}' == 'away';
         out.add(PastMeeting(
+          id: '${e['id'] ?? ''}',
+          homeId: flipped ? fallback.away.id : fallback.home.id,
+          awayId: flipped ? fallback.home.id : fallback.away.id,
+          homeLogo: flipped ? fallback.away.logo : fallback.home.logo,
+          awayLogo: flipped ? fallback.home.logo : fallback.away.logo,
           date: DateTime.tryParse('${e['date'] ?? ''}')?.toLocal(),
           homeName: flipped ? fallback.away.name : fallback.home.name,
           awayName: flipped ? fallback.home.name : fallback.away.name,
