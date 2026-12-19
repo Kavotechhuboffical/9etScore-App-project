@@ -311,7 +311,6 @@ class _MatchScreenState extends State<MatchScreen>
   Widget _partBar() {
     final parts = _parts;
     final n = parts.length;
-    final at = n < 2 ? 0.0 : -1 + 2 * _part / (n - 1);
     return Stack(
       children: [
         Positioned.fill(
@@ -320,17 +319,13 @@ class _MatchScreenState extends State<MatchScreen>
             child: Container(height: 1, color: C.border),
           ),
         ),
-        // The line under the chosen name slides from one name to the next.
-        Positioned.fill(
-          child: AnimatedAlign(
-            duration: const Duration(milliseconds: 320),
-            curve: Curves.easeOutCubic,
-            alignment: Alignment(at, 1),
-            child: FractionallySizedBox(
-              widthFactor: 1 / n,
-              child: Container(height: 2, color: C.primary),
-            ),
-          ),
+        // The line under the chosen name stretches toward the next one.
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: 2,
+          child: _StretchLine(index: _part, count: n, color: C.primary),
         ),
         Row(
           children: [
@@ -679,6 +674,56 @@ class _MatchScreenState extends State<MatchScreen>
     return HapticRefresh(
       onRefresh: () => _load(force: true),
       child: tab,
+    );
+  }
+}
+
+
+/// The line under the chosen name. The edge that leads moves quickly and the
+/// edge behind follows slowly, so the line stretches and then shrinks.
+class _StretchLine extends StatefulWidget {
+  final int index;
+  final int count;
+  final Color color;
+  const _StretchLine(
+      {required this.index, required this.count, required this.color});
+
+  @override
+  State<_StretchLine> createState() => _StretchLineState();
+}
+
+class _StretchLineState extends State<_StretchLine> {
+  bool _toRight = true;
+
+  @override
+  void didUpdateWidget(_StretchLine old) {
+    super.didUpdateWidget(old);
+    if (old.index != widget.index) _toRight = widget.index > old.index;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = widget.count;
+    final left = widget.index / n;
+    final right = (n - 1 - widget.index) / n;
+    const fast = Duration(milliseconds: 180);
+    const slow = Duration(milliseconds: 340);
+    return LayoutBuilder(
+      builder: (context, box) => TweenAnimationBuilder<double>(
+        tween: Tween<double>(end: left),
+        duration: _toRight ? slow : fast,
+        curve: _toRight ? Curves.easeInOut : Curves.easeOut,
+        builder: (context, l, _) => TweenAnimationBuilder<double>(
+          tween: Tween<double>(end: right),
+          duration: _toRight ? fast : slow,
+          curve: _toRight ? Curves.easeOut : Curves.easeInOut,
+          builder: (context, r, _) => Padding(
+            padding: EdgeInsets.only(
+                left: l * box.maxWidth, right: r * box.maxWidth),
+            child: ColoredBox(color: widget.color),
+          ),
+        ),
+      ),
     );
   }
 }
