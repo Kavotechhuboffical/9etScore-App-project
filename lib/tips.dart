@@ -320,6 +320,17 @@ TipLive? liveTipFor(String market, MatchItem m) {
   if (m.isFinished) {
     return TipLive(TipLiveKind.fullTime, h, a, 'FT', 'Result coming soon');
   }
+  // A match with no tip: only the score and the minute, no status.
+  if (market == 'none') return TipLive(TipLiveKind.onTrack, h, a, minute, '');
+  // Big Teams markets follow the same rules as the matching Safe ones.
+  market = switch (market) {
+    'b_win_h' => 'home_win',
+    'b_win_a' => 'away_win',
+    'b_dc_h' => 'dc_home',
+    'b_dc_a' => 'dc_away',
+    'b_either' => 'dc_12',
+    _ => market,
+  };
   final left = math.max(0, 90 - liveMinute(m));
   TipLive make(TipLiveKind k, String note) => TipLive(k, h, a, minute, note);
 
@@ -412,6 +423,20 @@ TipLive? liveTipFor(String market, MatchItem m) {
             'Level right now. Needs a goal to win');
       }
       return make(TipLiveKind.danger, 'Behind by ${winOther - winSide}');
+    case 'b_score_h':
+    case 'b_score_a':
+      final scorer = market == 'b_score_h' ? h : a;
+      if (scorer >= 1) return make(TipLiveKind.onTrack, 'Has scored. This tip will win');
+      return make(left < 25 ? TipLiveKind.danger : TipLiveKind.onTrack,
+          'Still to score');
+    case 'b_under45':
+      if (total >= 5) {
+        return make(TipLiveKind.lost, '${_goalWord(total)}, over the limit');
+      }
+      if (total == 4) {
+        return make(TipLiveKind.danger, '4 goals so far. One more and it is lost');
+      }
+      return make(TipLiveKind.onTrack, '${_goalWord(total)} so far');
     case 'dc_12':
       if (h != a) {
         return make(TipLiveKind.onTrack, 'One team is ahead');
@@ -430,7 +455,11 @@ class TipLiveStore extends ChangeNotifier {
   bool _busy = false;
   DateTime _lastReload = DateTime.fromMillisecondsSinceEpoch(0);
 
-  TipLive? of(String tipId) => _live[tipId];
+  /// One match can carry a tip in two lists (Safe and Big Teams), so the
+  /// list is part of the key.
+  static String _key(TipItem t) => '${t.tier}:${t.id}';
+
+  TipLive? of(TipItem t) => _live[_key(t)];
 
   /// Tips that could be on right now: from 10 minutes before kick-off to 4
   /// hours after it (extra time and delays included).
@@ -492,7 +521,7 @@ class TipLiveStore extends ChangeNotifier {
         if (m == null) continue;
         final l = liveTipFor(t.market, m);
         if (l == null) continue;
-        next[t.id] = l;
+        next[_key(t)] = l;
         if (l.kind == TipLiveKind.fullTime) finishedWaiting = true;
       }
       _live
