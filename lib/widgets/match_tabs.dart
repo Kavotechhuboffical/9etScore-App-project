@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../match_detail.dart';
 import '../models.dart';
+import '../screens/match_screen.dart';
 import '../screens/player_screen.dart';
 import '../screens/team_screen.dart';
 import '../theme.dart';
@@ -1075,13 +1076,13 @@ class FormTab extends StatelessWidget {
         else if (detail.hasForm && part == 1)
           _teamCard(match.away, detail.awayForm)
         else if (detail.hasMeetings)
-          _meetingsCard(),
+          _meetingsCard(context),
       ],
     );
   }
 
   /// "Last meetings": who won how many, then each earlier game.
-  Widget _meetingsCard() {
+  Widget _meetingsCard(BuildContext context) {
     final hw = detail.homeWins;
     final dr = detail.draws;
     final aw = detail.awayWins;
@@ -1146,48 +1147,76 @@ class FormTab extends StatelessWidget {
             bar(),
             const SizedBox(height: 6),
           ],
-          for (final m in detail.meetings) _meetingRow(m),
+          for (final m in detail.meetings) _meetingRow(context, m),
         ],
       ),
     );
   }
 
-  Widget _meetingRow(PastMeeting m) {
+  void _openMeeting(BuildContext context, PastMeeting m) {
+    final played = MatchItem(
+      id: m.id,
+      home: Team(m.homeId, m.homeName, m.homeLogo),
+      away: Team(m.awayId, m.awayName, m.awayLogo),
+      homeScore: m.homeScore?.toString(),
+      awayScore: m.awayScore?.toString(),
+      state: 'post',
+      detail: 'FT',
+      clock: '',
+      kickoff: m.date ?? DateTime.now(),
+      leagueCode: match.leagueCode,
+    );
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => MatchScreen(played)));
+  }
+
+  Widget _meetingRow(BuildContext context, PastMeeting m) {
     final d = m.date;
     final when = d == null
         ? ''
         : '${d.day} ${_formMonths[d.month - 1]}\n${d.year}';
-    return Container(
-      constraints: const BoxConstraints(minHeight: 52),
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: C.border)),
-      ),
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 50,
-            child: Text(when,
-                style: TextStyle(fontSize: 12, color: C.muted, height: 1.3)),
-          ),
-          Expanded(
-            child: Text(m.homeName,
-                textAlign: TextAlign.right,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 14, color: C.ink)),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: ScoreNumbers(m.scoreText, size: 15),
-          ),
-          Expanded(
-            child: Text(m.awayName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 14, color: C.ink)),
-          ),
-        ],
+    final open = m.id.isNotEmpty;
+    return InkWell(
+      onTap: open ? () => _openMeeting(context, m) : null,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 52),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: C.border)),
+        ),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 50,
+              child: Text(when,
+                  style: TextStyle(fontSize: 12, color: C.muted, height: 1.3)),
+            ),
+            Expanded(
+              child: Text(m.homeName,
+                  textAlign: TextAlign.right,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 14, color: C.ink)),
+            ),
+            // The same spot in every row, so the scores line up.
+            SizedBox(
+              width: 72,
+              child: Center(child: ScoreNumbers(m.scoreText, size: 15)),
+            ),
+            Expanded(
+              child: Text(m.awayName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 14, color: C.ink)),
+            ),
+            SizedBox(
+              width: 20,
+              child: open
+                  ? Icon(Icons.chevron_right, size: 18, color: C.muted)
+                  : null,
+            ),
+          ],
+        ),
       ),
     );
   }
