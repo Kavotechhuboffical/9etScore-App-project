@@ -4,6 +4,7 @@ import '../services.dart';
 import '../theme.dart';
 import '../widgets/goal_score.dart';
 import '../widgets/match_tile.dart' show TeamLogo;
+import '../widgets/player_photo.dart';
 
 void openPlayer(
   BuildContext context, {
@@ -77,47 +78,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
     return 'https://a.espncdn.com/i/headshots/soccer/players/full/${widget.id}.png';
   }
 
-  /// The player's photo (or initials) in a circle, with the club badge on its corner.
+  /// The player's photo (or avatar) in a circle, with the club badge on its corner.
   Widget _avatar() {
-    final parts = widget.name.trim().split(RegExp(r'\s+'));
-    var initials = parts.first.characters.take(1).toString();
-    if (parts.length > 1) {
-      initials += parts.last.characters.take(1).toString();
-    }
-    final letters = Text(initials.toUpperCase(),
-        textScaler: TextScaler.noScaling,
-        style: TextStyle(
-            fontSize: 30, fontWeight: FontWeight.w800, color: C.primary));
-    final photo = _photoUrl();
     return SizedBox(
-      width: 96,
-      height: 92,
+      width: 120,
+      height: 116,
       child: Stack(
         children: [
-          Container(
-            width: 88,
-            height: 88,
-            alignment: Alignment.center,
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: C.primarySoft,
-              border: Border.all(color: C.primary, width: 2),
-            ),
-            // The photo when there is one. The initials stay while it loads
-            // and when the feed has no photo for this player.
-            child: photo == null
-                ? letters
-                : Image.network(
-                    photo,
-                    width: 88,
-                    height: 88,
-                    fit: BoxFit.cover,
-                    alignment: Alignment.topCenter,
-                    errorBuilder: (_, __, ___) => letters,
-                    loadingBuilder: (_, child, progress) =>
-                        progress == null ? child : letters,
-                  ),
+          Positioned(
+            left: 4,
+            top: 0,
+            child: PlayerPhoto(widget.id,
+                size: 112, url: _photoUrl(), ring: C.primary),
           ),
           if (widget.logo != null && widget.logo!.isNotEmpty)
             Positioned(
@@ -127,7 +99,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 padding: const EdgeInsets.all(4),
                 decoration: const BoxDecoration(
                     shape: BoxShape.circle, color: Colors.white),
-                child: TeamLogo(widget.logo, size: 26),
+                child: TeamLogo(widget.logo, size: 28),
               ),
             ),
         ],
@@ -157,22 +129,27 @@ class _PlayerScreenState extends State<PlayerScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
         children: [
-          Align(alignment: Alignment.centerLeft, child: _avatar()),
+          Center(child: _avatar()),
           const SizedBox(height: 16),
           Text(widget.name,
+              textAlign: TextAlign.center,
               style: TextStyle(
                   fontSize: 26, fontWeight: FontWeight.w800, color: C.ink)),
           const SizedBox(height: 4),
-          Text(widget.team, style: TextStyle(fontSize: 15, color: C.muted)),
+          Text(widget.team,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 15, color: C.muted)),
           if (widget.goals != null) ...[
             const SizedBox(height: 24),
             Text('${widget.goals}',
+                textAlign: TextAlign.center,
                 style: TextStyle(
                     fontFamily: scoreFont,
                     fontSize: 56,
                     fontWeight: FontWeight.w700,
                     color: C.primary)),
             Text('League goals this season',
+                textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 13, color: C.muted)),
           ],
           const SizedBox(height: 20),

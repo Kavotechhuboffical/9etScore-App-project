@@ -8,12 +8,15 @@ import 'package:flutter/services.dart';
 import '../config.dart';
 import '../models.dart';
 import '../services.dart';
+import '../api.dart' show PlayerHit;
 import '../theme.dart';
 import '../widgets/extras.dart';
 import '../widgets/date_sheet.dart';
 import '../widgets/day_slide.dart';
 import '../widgets/league_logo.dart';
+import '../widgets/player_photo.dart';
 import 'competition_screen.dart';
+import 'player_screen.dart';
 import 'settings_screen.dart';
 import 'team_screen.dart';
 import '../widgets/match_tile.dart';
@@ -45,6 +48,9 @@ const Map<String, String> _leagueAliases = {
 };
 
 enum _Status { all, live, ft }
+
+/// The tabs under the search box.
+enum _SearchTab { all, teams, players, leagues }
 
 /// A team found by search, with the competition it was seen in.
 class _TeamHit {
@@ -106,6 +112,9 @@ class _ScoresScreenState extends State<ScoresScreen> {
 
   // Search
   bool _searching = false;
+  _SearchTab _searchTab = _SearchTab.all;
+  String _playersFor = '';
+  Future<List<PlayerHit>>? _playersFuture;
   final TextEditingController _query = TextEditingController();
   final FocusNode _focus = FocusNode();
   List<MatchItem> _pool = [];
@@ -280,6 +289,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
   void _openSearch() {
     setState(() {
       _searching = true;
+      _searchTab = _SearchTab.all;
       _query.clear();
     });
     _loadPool();
@@ -364,8 +374,10 @@ class _ScoresScreenState extends State<ScoresScreen> {
       child: Column(
         children: [
           _header(),
-          if (_searching)
-            _searchBar()
+          if (_searching) ...[
+            _searchBar(),
+            _searchTabs(),
+          ]
           else
             _DateStrip(
               selected: _day,
@@ -716,6 +728,46 @@ class _ScoresScreenState extends State<ScoresScreen> {
 
   // ---------------------------------------------------------------- search
 
+  Widget _searchTabs() {
+    const labels = {
+      _SearchTab.all: 'All',
+      _SearchTab.teams: 'Teams',
+      _SearchTab.players: 'Players',
+      _SearchTab.leagues: 'Leagues',
+    };
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+      child: Row(
+        children: [
+          for (final e in labels.entries)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: GestureDetector(
+                onTap: () => setState(() => _searchTab = e.key),
+                child: Container(
+                  height: 34,
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  decoration: BoxDecoration(
+                    color: _searchTab == e.key ? C.primary : C.surface,
+                    borderRadius: BorderRadius.circular(17),
+                    border: Border.all(
+                        color: _searchTab == e.key ? C.primary : C.border),
+                  ),
+                  child: Text(e.value,
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color:
+                              _searchTab == e.key ? Colors.white : C.ink)),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _searchBar() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 8, 8),
@@ -744,7 +796,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
                       decoration: InputDecoration(
                         isDense: true,
                         border: InputBorder.none,
-                        hintText: 'Search teams or leagues',
+                        hintText: 'Search teams, players, leagues',
                         hintStyle: TextStyle(color: C.muted, fontSize: 15),
                       ),
                       onChanged: (_) => setState(() {}),
@@ -781,28 +833,123 @@ class _ScoresScreenState extends State<ScoresScreen> {
 
   Widget _searchBody() {
     final q = _query.text.trim();
+    if (_searchTab == _SearchTab.players) return _playerResults(q);
     return q.isEmpty ? _searchStart() : _searchResults(q);
   }
 
-  Widget _searchStart() {
-    final today = _todayPool.where((m) => settings.allows(m.leagueCode));
-    final teams = <String, Team>{};
-    for (final m in today) {
-      teams.putIfAbsent(m.home.id, () => m.home);
-      teams.putIfAbsent(m.away.id, () => m.away);
+  /// Waits for typing to pause before asking for players.
+  Future<List<PlayerHit>> _findPlayers(String q) async {
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    if (q != _playersFor) return const [];
+    return api.searchPlayers(q);
+  }
+
+  Widget _playerNote(String text) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(text,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: C.muted, fontWeight: FontWeight.w600)),
+        ),
+      );
+
+  Widget _playerResults(String q) {
+    if (q.length < 2) return _playerNote('Type a name to find a player');
+    if (q != _playersFor) {
+      _playersFor = q;
+      _playersFuture = _findPlayers(q);
     }
-    final teamList = teams.values.take(12).toList();
-    final comps = _orderedCodes([
-      ...leagues.map((l) => l.code),
-      ..._pool
-          .where((m) => settings.allows(m.leagueCode))
-          .map((m) => m.leagueCode),
-    ]).where(settings.allows).toList();
+    return FutureBuilder<List<PlayerHit>>(
+      key: ValueKey(q),
+      future: _playersFuture,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const SingleChildScrollView(
+            physics: NeverScrollableScrollPhysics(),
+            child: SearchRowsSkeleton(rows: 6),
+          );
+        }
+        if (snap.hasError) {
+          return ErrorView(busyMessage,
+              onRetry: () => setState(() => _playersFor = ''));
+        }
+        final hits = snap.data ?? const <PlayerHit>[];
+        if (hits.isEmpty) return _playerNote('Nothing found for "$q"');
+        return ListView(
+          padding: const EdgeInsets.only(top: 8, bottom: 8),
+          children: [for (final p in hits) _playerRow(p)],
+        );
+      },
+    );
+  }
+
+  Widget _playerRow(PlayerHit p) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          _focus.unfocus();
+          openPlayer(context,
+              code: p.code, id: p.id, name: p.name, team: p.team);
+        },
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: C.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: C.border),
+          ),
+          child: Row(
+            children: [
+              PlayerPhoto(p.id, size: 40),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(p.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 15, color: C.ink)),
+                    if (p.team.isNotEmpty)
+                      Text(p.team,
+                          style: TextStyle(fontSize: 12, color: C.muted)),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right, size: 22, color: C.muted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Every competition the search can show.
+  List<String> _searchLeagues() => _orderedCodes([
+        ...leagues.map((l) => l.code),
+        ..._pool
+            .where((m) => settings.allows(m.leagueCode))
+            .map((m) => m.leagueCode),
+      ]).where(settings.allows).toList();
+
+  Widget _searchStart() {
+    final tab = _searchTab;
+    final teams = <String, _TeamHit>{};
+    for (final m in _todayPool.where((m) => settings.allows(m.leagueCode))) {
+      for (final t in [m.home, m.away]) {
+        teams.putIfAbsent(t.id,
+            () => _TeamHit(t, api.leagueName(m.leagueCode), m.leagueCode));
+      }
+    }
+    final teamList =
+        teams.values.take(tab == _SearchTab.all ? 8 : 60).toList();
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 8),
       children: [
-        if (settings.recents.isNotEmpty) ...[
+        if (tab == _SearchTab.all && settings.recents.isNotEmpty) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Row(
@@ -844,93 +991,64 @@ class _ScoresScreenState extends State<ScoresScreen> {
               ),
             ),
         ],
-        _sectionTitle('Playing today'),
-        if (_poolLoading && teamList.isEmpty)
-          const SearchRowsSkeleton()
-        else if (teamList.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text('No teams playing today',
-                style: TextStyle(color: C.muted, fontSize: 14)),
-          )
-        else
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final t in teamList)
-                  GestureDetector(
-                    onTap: () => _setQuery(t.name),
-                    child: Container(
-                      height: 38,
-                      padding: const EdgeInsets.only(left: 8, right: 14),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(19),
-                        border: Border.all(color: C.border),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          TeamLogo(t.logo, size: 22),
-                          const SizedBox(width: 8),
-                          Text(t.name,
-                              style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: C.ink)),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+        if (tab != _SearchTab.leagues) ...[
+          _sectionTitle('Playing today'),
+          if (_poolLoading && teamList.isEmpty)
+            const SearchRowsSkeleton()
+          else if (teamList.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(
+                  _poolFailed ? busyMessage : 'No teams playing today',
+                  style: TextStyle(color: C.muted, fontSize: 14)),
+            )
+          else
+            for (final hit in teamList) _teamResult(hit, ''),
+        ],
+        if (tab != _SearchTab.teams) ...[
+          _sectionTitle('Competitions'),
+          for (final c in _searchLeagues()) _leagueResult(c),
+        ],
+      ],
+    );
+  }
+
+  Widget _leagueResult(String c) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          _searchTab = _SearchTab.all;
+          _setQuery(api.leagueName(c));
+          setState(() {});
+        },
+        child: Container(
+          height: 52,
+          padding: const EdgeInsets.only(left: 12, right: 8),
+          decoration: BoxDecoration(
+            color: C.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: C.border),
           ),
-        _sectionTitle('Competitions'),
-        // One full-width row per competition: logo and name on the left,
-        // chevron on the right. Long names are cut with "..." inside the box.
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(
+          child: Row(
             children: [
-              for (final c in comps)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => _setQuery(api.leagueName(c)),
-                    child: Container(
-                      height: 44,
-                      width: double.infinity,
-                      padding: const EdgeInsets.only(left: 12, right: 8),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: C.border),
-                      ),
-                      child: Row(
-                        children: [
-                          LeagueLogo(c, size: 22),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(api.leagueName(c),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: C.ink)),
-                          ),
-                          Icon(Icons.chevron_right, size: 22, color: C.muted),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+              LeagueLogo(c, size: 26),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(api.leagueName(c),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: C.ink)),
+              ),
+              Icon(Icons.chevron_right, size: 22, color: C.muted),
             ],
           ),
         ),
-      ],
+      ),
     );
   }
 
@@ -961,23 +1079,30 @@ class _ScoresScreenState extends State<ScoresScreen> {
       }
     }
 
-    final matchHits = pool.where((m) {
-      return m.home.name.toLowerCase().contains(needle) ||
-          m.away.name.toLowerCase().contains(needle) ||
-          _leagueMatches(m.leagueCode, needle);
-    }).toList();
+    final tab = _searchTab;
+    final leagueHits = tab == _SearchTab.teams
+        ? <String>[]
+        : _searchLeagues().where((c) => _leagueMatches(c, needle)).toList();
+    final matchHits = tab != _SearchTab.all
+        ? <MatchItem>[]
+        : pool.where((m) {
+            return m.home.name.toLowerCase().contains(needle) ||
+                m.away.name.toLowerCase().contains(needle) ||
+                _leagueMatches(m.leagueCode, needle);
+          }).toList();
+    if (tab == _SearchTab.leagues) teamHits.clear();
 
-    if (_poolLoading && teamHits.isEmpty && matchHits.isEmpty) {
+    if (_poolLoading && teamHits.isEmpty && matchHits.isEmpty && leagueHits.isEmpty) {
       return const SingleChildScrollView(
         physics: NeverScrollableScrollPhysics(),
         child: SearchRowsSkeleton(rows: 6),
       );
     }
-    if (_poolFailed && teamHits.isEmpty && matchHits.isEmpty) {
+    if (_poolFailed && teamHits.isEmpty && matchHits.isEmpty && leagueHits.isEmpty) {
       // The matches could not be loaded at all: say so, never "nothing found".
       return ErrorView(busyMessage, onRetry: _loadPool);
     }
-    if (teamHits.isEmpty && matchHits.isEmpty) {
+    if (teamHits.isEmpty && matchHits.isEmpty && leagueHits.isEmpty) {
       return Center(
         child: Text('Nothing found for "$q"',
             style: TextStyle(color: C.muted, fontWeight: FontWeight.w600)),
@@ -990,6 +1115,10 @@ class _ScoresScreenState extends State<ScoresScreen> {
         if (teamHits.isNotEmpty) ...[
           _sectionTitle('Teams'),
           for (final hit in teamHits.values) _teamResult(hit, q),
+        ],
+        if (leagueHits.isNotEmpty) ...[
+          _sectionTitle('Competitions'),
+          for (final c in leagueHits) _leagueResult(c),
         ],
         if (matchHits.isNotEmpty) ...[
           _sectionTitle('Matches'),
@@ -1006,11 +1135,18 @@ class _ScoresScreenState extends State<ScoresScreen> {
 
   Widget _teamResult(_TeamHit hit, String q) {
     return ListenableBuilder(
+      key: ValueKey(hit.team.id),
       listenable: favorites,
       builder: (context, _) {
         final fav = favorites.isFavorite(hit.team.id);
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        return Container(
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+          decoration: BoxDecoration(
+            color: C.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: C.border),
+          ),
           child: Row(
             children: [
               Expanded(
