@@ -1,5 +1,16 @@
 # 9etScore - progress and remaining work
 
+## LATEST: 22 Dec 2026 (player page and avatars). Read this first.
+WRITTEN, not built or tested yet: player page header centered, new lib/widgets/player_photo.dart shows the photo or a
+drawn avatar on the player page, player search, lineup pitch (number now before the name) and substitutes.
+Check the pitch on his phone for overlapping players.
+
+## LATEST: 22 Dec 2026 (new search). Read this first.
+WRITTEN, not built or tested yet: tabs All, Teams, Leagues under the search box. Playing today is now a list with a
+follow star on each team. Football only, owner said no basketball for now.
+Players tab WRITTEN (api.searchPlayers), built from a real ESPN search answer. Not tested.
+Live count: the all scoreboard only carries what ESPN puts in it (5 of 5 matched). por.2 and egy.1 gave error 400.
+
 ## LATEST: 17 Dec 2026 (match page changes, before part 2). Read this first.
 Part 1 TESTED by the owner (total of both games not seen yet, no match to try).
 WRITTEN, not built yet: swipe between match tabs, Form split into home, away and Meetings,
