@@ -45,6 +45,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/icon/icon.png
+    - assets/icon/whistle.png
   fonts:
     # Score numbers only. The build downloads this file.
     - family: ChakraPetch
