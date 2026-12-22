@@ -12,6 +12,16 @@ import 'highlights.dart';
 import 'models.dart';
 import 'team_data.dart';
 
+/// One player found by search.
+class PlayerHit {
+  final String id;
+  final String name;
+  /// Club or country, empty when the feed gives none.
+  final String team;
+  final String code;
+  const PlayerHit(this.id, this.name, this.team, this.code);
+}
+
 class ApiException implements Exception {
   final String message;
 
@@ -685,6 +695,34 @@ class ApiClient {
   }
 
   /// Facts about one player. Empty when the feed has none.
+  /// Football players whose name matches [query]. The feed mixes every sport
+  /// together, so only football is kept.
+  Future<List<PlayerHit>> searchPlayers(String query) async {
+    final url = 'https://site.web.api.espn.com/apis/search/v2'
+        '?query=${Uri.encodeQueryComponent(query)}&limit=30&type=player';
+    final Map<String, dynamic>? json;
+    try {
+      json = await _get(url, ttl: const Duration(minutes: 10));
+    } catch (e) {
+      if (_isNoData(e)) return const [];
+      throw ApiException(busyMessage);
+    }
+    final hits = <PlayerHit>[];
+    for (final group in (json?['results'] as List?) ?? const []) {
+      if (group is! Map || group['type'] != 'player') continue;
+      for (final c in (group['contents'] as List?) ?? const []) {
+        if (c is! Map || c['sport'] != 'soccer') continue;
+        // The player number is the end of "s:600~a:173896".
+        final id = RegExp(r'~a:(\d+)').firstMatch('${c['uid']}')?.group(1);
+        final name = '${c['displayName'] ?? ''}';
+        if (id == null || name.isEmpty) continue;
+        hits.add(PlayerHit(id, name, '${c['subtitle'] ?? ''}',
+            '${c['defaultLeagueSlug'] ?? 'eng.1'}'));
+      }
+    }
+    return hits;
+  }
+
   Future<Map<String, dynamic>> player(String code, String id) async {
     try {
       return await _get('$espnCore/$code/athletes/$id',
