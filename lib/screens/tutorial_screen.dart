@@ -17,7 +17,7 @@ const _pages = [
     'Follow from any match',
     'Press and hold a match to follow either team.'
   ),
-  ('See any day', 'Tap the date at the top to see matches from another day.'),
+  ('See any day', 'Tap a date, or the calendar, to see matches from another day.'),
   (
     'Scores on your home screen',
     'Press and hold your home screen, tap Widgets, then choose 9etScore.'
@@ -256,26 +256,41 @@ class _TutorialScreenState extends State<TutorialScreen>
     ]);
   }
 
-  /// Tap the date, pick a day, the matches change.
+  /// Tap the calendar, pick a day, the date row and the matches change.
   Widget _day(double t) {
     final calendar = _at(t, [(0, 0), (.22, 0), (.28, 1), (.62, 1), (.7, 0)]);
     final changed = t > .65 && t < .96;
+    final days = changed
+        ? const ['Tomorrow', 'Thu 24', 'Fri 25']
+        : const ['Yesterday', 'Today', 'Tomorrow'];
+    Widget date(String name, bool on) => Expanded(
+          child: Center(
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(2, 6, 2, 5),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                      color: on ? C.primary : Colors.transparent, width: 2.5),
+                ),
+              ),
+              child: _label(name, color: on ? C.ink : C.muted),
+            ),
+          ),
+        );
     return Stack(children: [
       Positioned(
         top: 8,
-        left: 95,
-        width: 152,
+        left: 0,
+        right: 0,
         height: 44,
-        child: Container(
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: C.primarySoft,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: C.primary, width: 1.5),
+        child: Row(children: [
+          for (var i = 0; i < days.length; i++) date(days[i], i == 1),
+          SizedBox(
+            width: 48,
+            child: Icon(Icons.calendar_today_outlined,
+                size: 22, color: C.ink),
           ),
-          child: _label(changed ? 'Mon 14 Dec' : 'Tue 15 Dec',
-              color: C.primary),
-        ),
+        ]),
       ),
       _card(
           250,
@@ -290,19 +305,19 @@ class _TutorialScreenState extends State<TutorialScreen>
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  for (var d = 13; d < 20; d++)
+                  for (var d = 20; d < 27; d++)
                     Container(
                       width: 36,
                       height: 36,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: d == 14 && t > .53
+                        color: d == 24 && t > .53
                             ? C.primary
                             : Colors.transparent,
                       ),
                       child: _label('$d',
-                          color: d == 14 && t > .53 ? C.onPrimary : C.ink),
+                          color: d == 24 && t > .53 ? C.onPrimary : C.ink),
                     ),
                 ],
               ),
@@ -311,7 +326,7 @@ class _TutorialScreenState extends State<TutorialScreen>
         ),
       ),
       _finger(
-        _at(t, [(0, 250), (.15, 160), (.3, 160), (.5, 50), (.7, 50), (1, 250)]),
+        _at(t, [(0, 250), (.15, 296), (.3, 296), (.5, 196), (.7, 196), (1, 250)]),
         _at(t, [(0, 320), (.15, 30), (.3, 30), (.5, 110), (.7, 110), (1, 320)]),
       ),
     ]);

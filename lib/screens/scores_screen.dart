@@ -440,7 +440,8 @@ class _ScoresScreenState extends State<ScoresScreen> {
         _pill('All', _Status.all),
         if (_day == today) ...[
           const SizedBox(width: 5),
-          _pill('Live', _Status.live, dot: true),
+          _pill('Live', _Status.live,
+              dot: true, count: _visible.where((m) => m.isLive).length),
         ],
         const SizedBox(width: 5),
         _pill('FT', _Status.ft),
@@ -489,7 +490,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
 
   /// Thin rectangular status tag, tight around its text (small corners, no
   /// capsule). The tap area is larger than the tag so it stays easy to hit.
-  Widget _pill(String label, _Status s, {bool dot = false}) {
+  Widget _pill(String label, _Status s, {bool dot = false, int count = 0}) {
     final on = _status == s;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -517,7 +518,8 @@ class _ScoresScreenState extends State<ScoresScreen> {
                 ),
                 const SizedBox(width: 4),
               ],
-              Text(label,
+              // The number of live matches, only when there are any.
+              Text(count > 0 ? '$label $count' : label,
                   style: TextStyle(
                     fontSize: 12,
                     height: 1.2,
@@ -544,7 +546,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         children: [
-          _leagueChip('All', selected == null, () => setState(() => _league = null)),
+          _leagueChip('All leagues', selected == null, () => setState(() => _league = null)),
           for (final c in codes)
             _leagueChip(_chipName(c), selected == c,
                 () => setState(() => _league = c),
