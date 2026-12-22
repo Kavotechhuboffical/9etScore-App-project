@@ -26,9 +26,9 @@ it to me.
 
 ## Using the app
 
-- **Scores**: tap the calendar icon (top right) to pick a day, 30 days back or
-  ahead, and filter by league. Under the title are the status filters: All, Live,
-  FT and HT on today; All and FT on past days; none on future days. Matches of teams you
+- **Scores**: swipe the date row or tap its calendar icon to pick a day, 30 days
+  back or ahead, and filter by league. Beside the title are the status filters:
+  All, Live and FT on today; All and FT on past days; none on future days. Matches of teams you
   follow are pinned at the top under "My teams" (on the All chip). Pull to
   refresh. Today's view refreshes every minute.
 - **Match page**: Summary, Lineups, Form, Table, Stats. Form (recent form plus
