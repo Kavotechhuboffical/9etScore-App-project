@@ -9,6 +9,7 @@ import '../screens/team_screen.dart';
 import '../theme.dart';
 import 'goal_score.dart';
 import 'match_tile.dart';
+import 'player_photo.dart';
 import 'skeleton.dart';
 import 'tip_motion.dart' show CountUp;
 
@@ -490,6 +491,8 @@ class LineupsTab extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                           color: C.muted)),
                 ),
+                PlayerPhoto(p.id, size: 24),
+                const SizedBox(width: 6),
                 Expanded(
                   child: Text(p.name,
                       overflow: TextOverflow.ellipsis,
@@ -532,10 +535,10 @@ class _Pitch extends StatelessWidget {
           builder: (context, box) {
             final w = box.maxWidth;
             final h = box.maxHeight;
-            // A spot is about 40 tall: 26 circle, 2 gap, 12 name.
+            // A spot is about 44 tall: 30 photo, 2 gap, 12 name.
             Widget spot(PitchSpot s, Color fill, void Function() onTap) {
-              var top = s.y / 100 * h - 13;
-              if (top > h - 42) top = h - 42;
+              var top = s.y / 100 * h - 15;
+              if (top > h - 46) top = h - 46;
               if (top < 2) top = 2;
               return Positioned(
                 left: s.x / 100 * w - 32,
@@ -548,18 +551,7 @@ class _Pitch extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Stack(clipBehavior: Clip.none, children: [
-                      Container(
-                        width: 26,
-                        height: 26,
-                        alignment: Alignment.center,
-                        decoration:
-                            BoxDecoration(color: fill, shape: BoxShape.circle),
-                        child: Text(s.player.jersey,
-                            style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: C.onPrimary)),
-                      ),
+                      PlayerPhoto(s.player.id, size: 30, ring: fill),
                       if (_has(s.player, EventKind.goal))
                         const Positioned(
                           right: -8,
@@ -586,7 +578,7 @@ class _Pitch extends StatelessWidget {
                         ),
                     ]),
                     const SizedBox(height: 2),
-                    Text(s.player.shortName,
+                    Text('${s.player.jersey} ${s.player.shortName}'.trim(),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.center,
