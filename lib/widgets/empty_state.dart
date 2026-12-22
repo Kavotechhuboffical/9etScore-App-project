@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 
-/// Friendly empty screen: the app icon, a title and one line. [icon] is kept
+/// Friendly empty screen: the whistle, a title and one line. [icon] is kept
 /// for callers but no longer drawn.
 class EmptyState extends StatelessWidget {
   final IconData icon;
@@ -17,12 +17,9 @@ class EmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // The app's own icon, plain (no rings or dots around it).
-          ClipRRect(
-            borderRadius: BorderRadius.circular(24),
-            child: Image.asset('assets/icon/icon.png',
-                width: 96, height: 96, fit: BoxFit.cover),
-          ),
+          // Only the whistle from the app icon, on a transparent background.
+          Image.asset('assets/icon/whistle.png',
+              width: 96, fit: BoxFit.contain),
           const SizedBox(height: 16),
           Text(title,
               textAlign: TextAlign.center,
