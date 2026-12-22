@@ -398,7 +398,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
     );
   }
 
-  /// Small title, then the status tags, then search and settings.
+  /// Small title on the left; status tags, search and settings on the right.
   Widget _header() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
@@ -413,10 +413,10 @@ class _ScoresScreenState extends State<ScoresScreen> {
             child: _searching
                 ? const SizedBox(height: 44)
                 : Align(
-                    alignment: Alignment.centerLeft,
+                    alignment: Alignment.centerRight,
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
+                      alignment: Alignment.centerRight,
                       child: _statusTags(),
                     ),
                   ),
@@ -1071,7 +1071,8 @@ class _ScoresScreenState extends State<ScoresScreen> {
 }
 
 /// The scrolling row of days (30 back to 30 ahead) with the calendar button
-/// fixed at the right. The open day is underlined and kept in the middle.
+/// fixed at the right. Four days fit the row, and the open day is underlined
+/// in the second place (by default: Yesterday, Today, Tomorrow, the day after).
 class _DateStrip extends StatefulWidget {
   final DateTime selected;
   final ValueChanged<DateTime> onDay;
@@ -1089,16 +1090,17 @@ class _DateStrip extends StatefulWidget {
 
 class _DateStripState extends State<_DateStrip> {
   static const int _range = 30;
-  static const double _itemWidth = 86;
+  static const int _shown = 4;
 
   ScrollController? _scroll;
   double _width = 0;
 
+  double get _itemWidth => _width / _shown;
+
+  /// Scrolls so that the day before [d] is first in the row.
   double _offsetFor(DateTime d) {
-    final index = _daysFromToday(d) + _range;
-    final max = (_range * 2 + 1) * _itemWidth - _width;
-    final centred = index * _itemWidth + _itemWidth / 2 - _width / 2;
-    return centred.clamp(0.0, max < 0 ? 0.0 : max).toDouble();
+    final first = _daysFromToday(d) + _range - 1;
+    return first.clamp(0, _range * 2 + 1 - _shown) * _itemWidth;
   }
 
   @override
@@ -1129,7 +1131,9 @@ class _DateStripState extends State<_DateStrip> {
       case 1:
         return 'Tomorrow';
       default:
-        return _dayLabel(d);
+        // "Thu 24"; the month is added only for another month.
+        final short = '${_weekdays[d.weekday - 1]} ${d.day}';
+        return d.month == _today().month ? short : _dayLabel(d);
     }
   }
 
