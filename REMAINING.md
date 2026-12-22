@@ -1,5 +1,9 @@
 # 9etScore - progress and remaining work
 
+## LATEST: 22 Dec 2026 (lineup positions and overlap). Read this first.
+Avatar build worked on his phone. FIXED, not built yet: lineup lines now come from player positions (ESPN place
+numbers are not in line order), pitch is at least 660 tall (owner agreed to scroll). Next: look at TheSportsDB photos.
+
 ## LATEST: 22 Dec 2026 (player page and avatars). Read this first.
 WRITTEN, not built or tested yet: player page header centered, new lib/widgets/player_photo.dart shows the photo or a
 drawn avatar on the player page, player search, lineup pitch (number now before the name) and substitutes.
