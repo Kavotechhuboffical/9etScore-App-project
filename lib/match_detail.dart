@@ -571,6 +571,31 @@ class MatchDetail {
 }
 
 /// Where each starter stands on the pitch. [top] = this team plays the top half.
+/// How far up the pitch a position like "G", "CD-L", "DM" or "AM-R" plays.
+double _depth(String pos) {
+  final a = pos.toUpperCase().split('-').first;
+  if (a == 'G' || a == 'GK') return 0;
+  if (a == 'CD' || a == 'CB' || a == 'D' || a == 'SW') return 1;
+  // Wide defenders move up first when there is only a back three.
+  if (a.endsWith('WB')) return 1.6;
+  if (a.endsWith('B')) return 1.1;
+  if (a == 'DM') return 2;
+  if (a == 'AM') return 4;
+  if (a.endsWith('M')) return 3;
+  return 5;
+}
+
+/// Left (negative) to right (positive) from the team's own point of view.
+int _side(String pos) {
+  final parts = pos.toUpperCase().split('-');
+  if (parts.length > 1) {
+    return parts[1] == 'L' ? -1 : (parts[1] == 'R' ? 1 : 0);
+  }
+  if (parts.first.startsWith('L')) return -2;
+  if (parts.first.startsWith('R')) return 2;
+  return 0;
+}
+
 List<PitchSpot> layoutLineup(Lineup l, {required bool top}) {
   final s = [...l.starters];
   if (s.isEmpty) return [];
@@ -585,7 +610,22 @@ List<PitchSpot> layoutLineup(Lineup l, {required bool top}) {
   final total = counts.fold<int>(0, (a, b) => a + b);
 
   final lines = <List<LineupPlayer>>[];
-  if (ordered && counts.isNotEmpty && total == s.length - 1) {
+  // The feed's place numbers do not run line by line, so the lines are built
+  // from each player's position and then cut to the formation.
+  final known = s.every((p) => p.pos.isNotEmpty);
+  if (known && counts.isNotEmpty && total == s.length - 1) {
+    final byDepth = [...s]..sort((a, b) => _depth(a.pos).compareTo(_depth(b.pos)));
+    lines.add([byDepth.first]);
+    var i = 1;
+    for (final c in counts) {
+      // Home attacks down the screen, so its right side is on the left.
+      lines.add(byDepth.sublist(i, i + c)
+        ..sort((a, b) => top
+            ? _side(b.pos).compareTo(_side(a.pos))
+            : _side(a.pos).compareTo(_side(b.pos))));
+      i += c;
+    }
+  } else if (ordered && counts.isNotEmpty && total == s.length - 1) {
     lines.add([s.first]);
     var i = 1;
     for (final c in counts) {
