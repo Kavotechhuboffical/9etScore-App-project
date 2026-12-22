@@ -44,7 +44,7 @@ const Map<String, String> _leagueAliases = {
   'fifa.world': 'fifa world cup',
 };
 
-enum _Status { all, live, ft, ht }
+enum _Status { all, live, ft }
 
 /// A team found by search, with the competition it was seen in.
 class _TeamHit {
@@ -223,8 +223,8 @@ class _ScoresScreenState extends State<ScoresScreen> {
     _dir = d.isAfter(_day) ? 1 : -1;
     setState(() {
       _day = d;
-      // Live and HT only make sense today; FT only today and on past days.
-      if (d != _today() && (_status == _Status.live || _status == _Status.ht)) {
+      // Live only makes sense today; FT only today and on past days.
+      if (d != _today() && _status == _Status.live) {
         _status = _Status.all;
       }
       if (d.isAfter(_today()) && _status == _Status.ft) {
@@ -314,8 +314,6 @@ class _ScoresScreenState extends State<ScoresScreen> {
         return m.isLive;
       case _Status.ft:
         return m.isFinished;
-      case _Status.ht:
-        return m.isHalfTime;
     }
   }
 
@@ -351,8 +349,6 @@ class _ScoresScreenState extends State<ScoresScreen> {
         return 'No live matches right now';
       case _Status.ft:
         return 'No finished matches yet';
-      case _Status.ht:
-        return 'No matches at half time right now';
     }
   }
 
@@ -368,7 +364,14 @@ class _ScoresScreenState extends State<ScoresScreen> {
       child: Column(
         children: [
           _header(),
-          if (_searching) _searchBar() else _filterRow(),
+          if (_searching)
+            _searchBar()
+          else
+            _DateStrip(
+              selected: _day,
+              onDay: _goDay,
+              onCalendar: _openCalendar,
+            ),
           if (!_searching) _leagueChips(),
           if (_old)
               Container(
@@ -395,66 +398,53 @@ class _ScoresScreenState extends State<ScoresScreen> {
     );
   }
 
+  /// Small title, then the status tags, then search and settings.
   Widget _header() {
-    final today = _today();
-    final picked = _day != today;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text('9etScore',
               style: TextStyle(
-                  fontSize: 22, fontWeight: FontWeight.w800, color: C.ink)),
-          if (!_searching)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Today: the calendar icon stays here, because the row below
-                // is full. On another day the icon slides down into that row
-                // (with the date on it) and nothing is left here.
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 240),
-                  switchInCurve: Curves.easeOutCubic,
-                  switchOutCurve: Curves.easeInCubic,
-                  transitionBuilder: (child, anim) {
-                    final icon = child.key == const ValueKey('cal-icon');
-                    return FadeTransition(
-                      opacity: anim,
-                      child: icon
-                          // Leaving: moves down toward the row below.
-                          ? SlideTransition(
-                              position: Tween<Offset>(
-                                      begin: const Offset(0, 0.9),
-                                      end: Offset.zero)
-                                  .animate(anim),
-                              child: child)
-                          : ScaleTransition(
-                              scale: Tween<double>(begin: 0.85, end: 1)
-                                  .animate(anim),
-                              child: child),
-                    );
-                  },
-                  child: picked
-                      ? const SizedBox.shrink(key: ValueKey('cal-none'))
-                      : KeyedSubtree(
-                          key: const ValueKey('cal-icon'),
-                          child: _roundButton(
-                              'Pick a date',
-                              Icons.calendar_today_outlined,
-                              _openCalendar),
-                        ),
-                ),
-                const SizedBox(width: 2),
-                // Search
-                _roundButton('Search', Icons.search, _openSearch),
-                const SizedBox(width: 2),
-                // Settings
-                _roundButton('Settings', Icons.tune, _openSettings),
-              ],
-            ),
+                  fontSize: 18, fontWeight: FontWeight.w800, color: C.ink)),
+          const SizedBox(width: 10),
+          // The tags shrink a little on a narrow phone instead of overflowing.
+          Expanded(
+            child: _searching
+                ? const SizedBox(height: 44)
+                : Align(
+                    alignment: Alignment.centerLeft,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: _statusTags(),
+                    ),
+                  ),
+          ),
+          if (!_searching) ...[
+            _roundButton('Search', Icons.search, _openSearch),
+            _roundButton('Settings', Icons.tune, _openSettings),
+          ],
         ],
       ),
+    );
+  }
+
+  /// Today: All, Live, FT. Past days: All, FT. Future days: none.
+  Widget _statusTags() {
+    final today = _today();
+    if (_day.isAfter(today)) return const SizedBox.shrink();
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _pill('All', _Status.all),
+        if (_day == today) ...[
+          const SizedBox(width: 5),
+          _pill('Live', _Status.live, dot: true),
+        ],
+        const SizedBox(width: 5),
+        _pill('FT', _Status.ft),
+      ],
     );
   }
 
@@ -492,201 +482,9 @@ class _ScoresScreenState extends State<ScoresScreen> {
     if (d != null && mounted) _pickDay(d);
   }
 
-  /// The row under the title, all packed to the left. First the status tags
-  /// (today: All, Live, FT, HT. Past days: All, FT. Future days: none), then
-  /// the day buttons, then the calendar button last. On Today the calendar
-  /// stays in the header (the row is full); it drops down here on other days.
-  Widget _filterRow() {
-    final today = _today();
-    final isToday = _day == today;
-    final future = _day.isAfter(today);
-    final away = _daysFromToday(_day);
-    final prev = _shiftDay(_day, -1);
-    final next = _shiftDay(_day, 1);
-    // The app only goes 30 days back and 30 days ahead.
-    final canBack = _daysFromToday(prev) >= -30;
-    final canFwd = _daysFromToday(next) <= 30;
-
-    String name(DateTime d) =>
-        d == today ? 'Today' : _weekdays[d.weekday - 1];
-
-    final back = _dayButton(name(prev),
-        back: true,
-        strong: prev == today,
-        label: prev == today ? 'Go to today' : 'Go to ${_dayLabel(prev)}',
-        onTap: canBack ? () => _goDay(prev) : null);
-    final fwd = _dayButton(name(next),
-        strong: next == today,
-        label: next == today ? 'Go to today' : 'Go to ${_dayLabel(next)}',
-        onTap: canFwd ? () => _goDay(next) : null);
-    // Two or more days away: a Today button in the middle, to get home fast.
-    // It has no arrow, because it jumps back to today from either side.
-    final mid = away.abs() >= 2
-        ? _dayButton('Today',
-            strong: true,
-            chevron: false,
-            label: 'Go to today',
-            onTap: () => _goDay(today))
-        : null;
-
-    final items = <Widget>[
-      if (!future) ...[
-        _pill('All', _Status.all),
-        if (isToday) ...[
-          const SizedBox(width: 6),
-          _pill('Live', _Status.live, dot: true),
-        ],
-        const SizedBox(width: 6),
-        _pill('FT', _Status.ft),
-        if (isToday) ...[
-          const SizedBox(width: 6),
-          _pill('HT', _Status.ht),
-        ],
-        const SizedBox(width: 10),
-      ],
-      back,
-      const SizedBox(width: 6),
-      if (mid != null) ...[mid, const SizedBox(width: 6)],
-      fwd,
-      // Not today: the calendar button slides down into the row.
-      AnimatedSize(
-        duration: const Duration(milliseconds: 240),
-        curve: Curves.easeOutCubic,
-        alignment: Alignment.centerLeft,
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 240),
-          switchInCurve: Curves.easeOutCubic,
-          transitionBuilder: (child, anim) => FadeTransition(
-            opacity: anim,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                      begin: const Offset(0, -0.9), end: Offset.zero)
-                  .animate(anim),
-              child: child,
-            ),
-          ),
-          child: isToday
-              ? const SizedBox.shrink(key: ValueKey('row-cal-off'))
-              : Row(
-                  key: const ValueKey('row-cal-on'),
-                  mainAxisSize: MainAxisSize.min,
-                  children: [const SizedBox(width: 6), _calendarButton()],
-                ),
-        ),
-      ),
-    ];
-
-    // Everything sits at the left. On a narrow phone the whole row shrinks a
-    // little instead of running out of the screen.
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Row(mainAxisSize: MainAxisSize.min, children: items),
-        ),
-      ),
-    );
-  }
-
-  /// The calendar, as a small thin teal button with the date of the open day,
-  /// like "Wed 16 Dec". It only shows on days other than today.
-  Widget _calendarButton() {
-    return Semantics(
-      button: true,
-      label: 'Pick a date. Open day is ${_dayLabel(_day)}',
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: _openCalendar,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: C.primarySoft,
-              borderRadius: BorderRadius.circular(3),
-              border: Border.all(color: C.primary),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.calendar_today_outlined, size: 13, color: C.primary),
-                const SizedBox(width: 5),
-                Text(_dayLabel(_day),
-                    style: TextStyle(
-                        fontSize: 12,
-                        height: 1.2,
-                        fontWeight: FontWeight.w600,
-                        color: C.primary)),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   void _goDay(DateTime d) {
     HapticFeedback.selectionClick();
     _pickDay(d);
-  }
-
-  /// A day button, the same thin shape as the status tags. [back] puts the
-  /// arrow on the left, otherwise it is on the right. [strong] is the teal
-  /// "Today" look. A button with no [onTap] is greyed out.
-  Widget _dayButton(String text,
-      {required VoidCallback? onTap,
-      required String label,
-      bool back = false,
-      bool chevron = true,
-      bool strong = false}) {
-    final enabled = onTap != null;
-    final color = !enabled
-        ? C.muted.withValues(alpha: 0.4)
-        : (strong ? C.primary : C.ink);
-    final arrow = Icon(back ? Icons.chevron_left : Icons.chevron_right,
-        size: 15, color: color);
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      label: label,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Container(
-            padding: !chevron
-                ? const EdgeInsets.symmetric(horizontal: 8, vertical: 3)
-                : EdgeInsets.fromLTRB(back ? 3 : 8, 3, back ? 8 : 3, 3),
-            decoration: BoxDecoration(
-              color: strong && enabled ? C.primarySoft : Colors.transparent,
-              borderRadius: BorderRadius.circular(3),
-              border: Border.all(
-                  color: strong && enabled ? C.primary : C.border, width: 1),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (back && chevron) arrow,
-                Text(text,
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.2,
-                      fontWeight: FontWeight.w600,
-                      color: color,
-                    )),
-                if (!back && chevron) arrow,
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
   /// Thin rectangular status tag, tight around its text (small corners, no
@@ -1266,6 +1064,147 @@ class _ScoresScreenState extends State<ScoresScreen> {
             style: const TextStyle(fontWeight: FontWeight.w800),
           ),
           TextSpan(text: name.substring(i + q.length)),
+        ],
+      ),
+    );
+  }
+}
+
+/// The scrolling row of days (30 back to 30 ahead) with the calendar button
+/// fixed at the right. The open day is underlined and kept in the middle.
+class _DateStrip extends StatefulWidget {
+  final DateTime selected;
+  final ValueChanged<DateTime> onDay;
+  final VoidCallback onCalendar;
+
+  const _DateStrip({
+    required this.selected,
+    required this.onDay,
+    required this.onCalendar,
+  });
+
+  @override
+  State<_DateStrip> createState() => _DateStripState();
+}
+
+class _DateStripState extends State<_DateStrip> {
+  static const int _range = 30;
+  static const double _itemWidth = 86;
+
+  ScrollController? _scroll;
+  double _width = 0;
+
+  double _offsetFor(DateTime d) {
+    final index = _daysFromToday(d) + _range;
+    final max = (_range * 2 + 1) * _itemWidth - _width;
+    final centred = index * _itemWidth + _itemWidth / 2 - _width / 2;
+    return centred.clamp(0.0, max < 0 ? 0.0 : max).toDouble();
+  }
+
+  @override
+  void didUpdateWidget(_DateStrip old) {
+    super.didUpdateWidget(old);
+    final scroll = _scroll;
+    if (old.selected != widget.selected &&
+        scroll != null &&
+        scroll.hasClients) {
+      scroll.animateTo(_offsetFor(widget.selected),
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic);
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll?.dispose();
+    super.dispose();
+  }
+
+  String _name(DateTime d) {
+    switch (_daysFromToday(d)) {
+      case -1:
+        return 'Yesterday';
+      case 0:
+        return 'Today';
+      case 1:
+        return 'Tomorrow';
+      default:
+        return _dayLabel(d);
+    }
+  }
+
+  Widget _day(DateTime d) {
+    final on = d == widget.selected;
+    return Semantics(
+      button: true,
+      selected: on,
+      label: _name(d),
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => widget.onDay(d),
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(2, 6, 2, 5),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                      color: on ? C.primary : Colors.transparent, width: 2.5),
+                ),
+              ),
+              child: Text(_name(d),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+                    color: on ? C.ink : C.muted,
+                  )),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final today = _today();
+    return SizedBox(
+      height: 44,
+      child: Row(
+        children: [
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, box) {
+                _width = box.maxWidth;
+                _scroll ??= ScrollController(
+                    initialScrollOffset: _offsetFor(widget.selected));
+                return ListView.builder(
+                  controller: _scroll,
+                  scrollDirection: Axis.horizontal,
+                  itemExtent: _itemWidth,
+                  itemCount: _range * 2 + 1,
+                  itemBuilder: (context, i) =>
+                      _day(_shiftDay(today, i - _range)),
+                );
+              },
+            ),
+          ),
+          Semantics(
+            button: true,
+            label: 'Pick a date',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onCalendar,
+              child: SizedBox(
+                width: 48,
+                height: 44,
+                child: Icon(Icons.calendar_today_outlined,
+                    size: 20, color: C.ink),
+              ),
+            ),
+          ),
         ],
       ),
     );
