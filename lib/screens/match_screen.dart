@@ -417,16 +417,26 @@ class _MatchScreenState extends State<MatchScreen>
                         child: Align(
                           alignment: Alignment(
                               mix(0, home ? -1 : 1, early), 0),
-                          child: Text(team.name,
-                              textAlign: t < 0.5
-                                  ? TextAlign.center
-                                  : (home ? TextAlign.start : TextAlign.end),
-                              maxLines: t < 0.5 ? 2 : 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: C.ink)),
+                          // Smaller text for a long name, so a word is never
+                          // split across two lines.
+                          child: Builder(builder: (context) {
+                            final style = DefaultTextStyle.of(context)
+                                .style
+                                .merge(TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: C.ink));
+                            return Text(team.name,
+                                textAlign: t < 0.5
+                                    ? TextAlign.center
+                                    : (home ? TextAlign.start : TextAlign.end),
+                                maxLines: t < 0.5 ? 2 : 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: style.copyWith(
+                                    fontSize: _nameSize(
+                                        context, team.name, style, nameW,
+                                        wholeName: t >= 0.5)));
+                          }),
                         ),
                       ),
                     ),
@@ -488,6 +498,26 @@ class _MatchScreenState extends State<MatchScreen>
         ),
       ),
     );
+  }
+
+  /// The text size at which the longest word of [name] (or the whole name,
+  /// when it has one line) fits in [width]. Never above 14 or below 10.
+  double _nameSize(
+      BuildContext context, String name, TextStyle style, double width,
+      {required bool wholeName}) {
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    );
+    var widest = 0.0;
+    for (final part in wholeName ? [name] : name.split(RegExp(r'[\s-]+'))) {
+      painter.text = TextSpan(text: part, style: style);
+      painter.layout();
+      if (painter.width > widest) widest = painter.width;
+    }
+    painter.dispose();
+    if (widest <= width - 2) return 14;
+    return (14 * (width - 2) / widest).clamp(10.0, 14.0).toDouble();
   }
 
   Widget _topBar() {
