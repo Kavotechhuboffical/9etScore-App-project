@@ -438,16 +438,11 @@ class LineupsTab extends StatelessWidget {
     );
   }
 
-  /// The whole pitch fits on screen without scrolling: it takes the space
-  /// left under the formation line, never taller than its natural shape and
-  /// never so small that the players overlap. Substitutes sit below it.
+  /// Tall enough that the lines of players never overlap, so the page may
+  /// need a small scroll to show all of it.
   double _pitchHeight(BoxConstraints box) {
     final natural = (box.maxWidth - 32) / 0.62;
-    if (!box.hasBoundedHeight) return natural;
-    // 16 top padding, ~18 formation line, 8 gap, 12 breathing room.
-    final fit = box.maxHeight - 16 - 18 - 8 - 12;
-    if (fit >= natural) return natural;
-    return fit < 340 ? 340 : fit;
+    return natural < 660 ? 660 : natural;
   }
 
   String _title(String name, Lineup? l) {
