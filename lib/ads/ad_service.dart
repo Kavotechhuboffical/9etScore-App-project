@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../meta.dart';
 import 'ad_offer.dart';
 import 'ads_config.dart';
 
@@ -101,6 +102,7 @@ class AdService extends ChangeNotifier {
       // Ask for permission first where the law needs it.
       await _askConsent();
       await _readConsent();
+      unawaited(startMeta());
       if (!_canRequest) {
         _initFuture = null; // for example no network: try again later
         return;
