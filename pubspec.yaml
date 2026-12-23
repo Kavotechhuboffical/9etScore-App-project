@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   http: ^1.2.0
+  facebook_app_events: ^0.30.0
   shared_preferences: ^2.3.2
   cached_network_image: ^3.4.1
   flutter_cache_manager: ^3.4.1
