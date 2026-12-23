@@ -126,6 +126,10 @@ jobs:
         if: ${{ inputs.ads_off }}
         run: python3 tool/ads_off.py
 
+      # Meta SDK, so installs from our Meta ads are counted.
+      - name: Set up Meta
+        if: ${{ !inputs.ads_off }}
+        run: python3 tool/setup_meta.py
       # Splash colour (no white flash) and predictive back.
       - name: Native polish
         run: python3 tool/setup_polish.py
