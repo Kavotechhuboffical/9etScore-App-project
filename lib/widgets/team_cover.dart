@@ -78,10 +78,10 @@ class TeamCover extends StatelessWidget {
     return Positioned(
       left: left ? -76 : null,
       right: left ? null : -76,
-      top: 22,
+      top: 90,
       child: ExcludeSemantics(
         child: FadeTransition(
-          opacity: Tween<double>(begin: 0, end: 0.12).animate(move),
+          opacity: Tween<double>(begin: 0, end: 0.05).animate(move),
           child: SlideTransition(
             position:
                 Tween(begin: Offset(left ? -0.35 : 0.35, 0), end: Offset.zero)
