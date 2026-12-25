@@ -69,11 +69,13 @@ class _TeamScreenState extends State<TeamScreen>
       vsync: this, duration: const Duration(milliseconds: 800))
     ..forward();
   Color? _tint;
+  final ValueNotifier<double> _barFill = ValueNotifier(0);
   String? _tintFor;
 
   @override
   void dispose() {
     _intro.dispose();
+    _barFill.dispose();
     super.dispose();
   }
 
@@ -184,16 +186,38 @@ class _TeamScreenState extends State<TeamScreen>
         ),
         body: SafeArea(
           top: false,
-          child: Column(
+          child: Stack(
             children: [
-              // The cover colour runs up behind the status bar.
-              Container(
-                color: _top,
-                padding:
-                    EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
-                child: _topBar(),
+              // The page fills the whole screen, so the cover starts at the
+              // very top, behind the status bar and the back button.
+              Positioned.fill(
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: (n) {
+                    if (n.metrics.axis == Axis.vertical) {
+                      _barFill.value =
+                          (n.metrics.pixels / 60).clamp(0.0, 1.0).toDouble();
+                    }
+                    return false;
+                  },
+                  child: _body(),
+                ),
               ),
-              Expanded(child: _body()),
+              // Clear at first; it gets colour once the page is scrolled.
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: ValueListenableBuilder<double>(
+                  valueListenable: _barFill,
+                  builder: (context, fill, child) => Container(
+                    color: _top.withAlpha((fill * 255).round()),
+                    padding: EdgeInsets.only(
+                        top: MediaQuery.paddingOf(context).top),
+                    child: child,
+                  ),
+                  child: _topBar(),
+                ),
+              ),
             ],
           ),
         ),
@@ -311,7 +335,9 @@ class _TeamScreenState extends State<TeamScreen>
       logo: logo,
       intro: _intro,
       child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      // Room for the status bar and the back button, which sit on top.
+      padding: EdgeInsets.fromLTRB(
+          16, MediaQuery.paddingOf(context).top + 60, 16, 12),
       child: Column(
         children: [
           _glide(widget.heroTag, TeamLogo(logo, size: 64)),
