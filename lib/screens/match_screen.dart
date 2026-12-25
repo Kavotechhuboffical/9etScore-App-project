@@ -200,7 +200,9 @@ class _MatchScreenState extends State<MatchScreen>
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: overlayStyle(dark: C.dark),
+      // A clear status bar, so the cover shows behind it.
+      value: overlayStyle(dark: C.dark)
+          .copyWith(statusBarColor: Colors.transparent),
       child: Scaffold(
         backgroundColor: C.bg,
         // Banner under the match details. It takes no space until it loads.
@@ -218,11 +220,16 @@ class _MatchScreenState extends State<MatchScreen>
           ),
         ),
         body: SafeArea(
+          top: false,
           child: Column(
             children: [
               CustomPaint(
                 painter: MatchCoverPainter(dark: C.dark),
-                child: Column(children: [_topBar(), _header()]),
+                child: Padding(
+                  padding:
+                      EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+                  child: Column(children: [_topBar(), _header()]),
+                ),
               ),
               _tabBar(),
               if (_tab == 'Form' && _parts.isNotEmpty) _partBar(),
