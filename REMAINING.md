@@ -1,5 +1,36 @@
 # 9etScore - progress and remaining work
 
+## LATEST: 25 Dec 2026 (app changes and web admin plan). Read this first.
+App changes written: cover behind the match header and status bar, no second date under the kick off time, match
+tabs follow the finger, Scores jumps past empty days and fades them, followed team chips open the team page,
+"Following >" opens a page with "Next 3 days" and "All Following" (All Following first).
+Files: lib/screens/match_screen.dart, lib/screens/scores_screen.dart, lib/screens/favorites_screen.dart,
+lib/widgets/match_cover.dart (new). Send Claude any red build text.
+
+### Web admin (design approved, NOT built yet)
+A website where only the owner signs in and controls the app while people use it. Dark, professional, native
+Android look in 9etScore teal and gold. Keep it light on the server. A screen prototype was made (other account may
+not open it, so upload screenshots).
+
+Screens:
+1. Sign in: password and a 6 digit code from the phone.
+2. Overview: total installs, new today, ads on or off, latest version, unread feedback, last notification opens.
+3. Feedback: read and mark as read. Users may leave a WhatsApp number or email if they want a reply.
+4. Controls: ads on or off, minutes between full screen ads, force old versions to update. Confirm before saving.
+5. Send notification: title, message, preview, send to everyone.
+6. Results: Sent, Received and Opened for each notification.
+
+Rules:
+- No accounts, email or password from users. Count installs with a random ID made by the app.
+- No messaging one single person. Users send feedback instead.
+- Secret keys stay on the server. The server checks the admin sign in. The app must work if the server is down.
+- Security: build with Flutter obfuscate. Add Play Integrity after the app is on Google Play.
+- Privacy policy and Play Console Data safety must mention the random ID, notification reports and feedback contacts.
+
+Claude's suggestions for the build (check first): reuse notify-worker (it already has a D1 database, FCM sending and
+the "system" topic for messages to everyone). Received counts may be lower than real on phones that stop background
+work. Ask the owner before each big step.
+
 ## LATEST: 22 Dec 2026 (lineup positions and overlap). Read this first.
 Avatar build worked on his phone. FIXED, not built yet: lineup lines now come from player positions (ESPN place
 numbers are not in line order), pitch is at least 660 tall (owner agreed to scroll). Next: look at TheSportsDB photos.
