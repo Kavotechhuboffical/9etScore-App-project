@@ -8,6 +8,7 @@ import '../services.dart';
 import '../theme.dart';
 import '../widgets/match_tile.dart';
 import '../widgets/skeleton.dart';
+import 'team_screen.dart';
 
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _months = [
@@ -27,11 +28,20 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   List<MatchItem>? _all; // null until the first load
   bool _failed = false;
   int _req = 0;
+  // The same matches, for the Following page to listen to.
+  final ValueNotifier<List<MatchItem>?> _shared = ValueNotifier(null);
+  bool _opening = false;
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _shared.dispose();
+    super.dispose();
   }
 
   List<DateTime> get _days {
@@ -56,6 +66,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       if (!mounted || req != _req) return;
       if (found) {
         setState(() => _all = saved);
+        _shared.value = saved;
         quiet = true;
       }
     }
@@ -81,6 +92,126 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         _failed = true;
       }
     });
+    _shared.value = _all;
+  }
+
+  /// The league of a followed team: from its matches, then from the tables.
+  Future<String> _leagueOf(String id) async {
+    for (final m in _all ?? const <MatchItem>[]) {
+      if (m.home.id == id || m.away.id == id) return m.leagueCode;
+    }
+    final codes = [
+      for (final l in popularCompetitions)
+        if (RegExp(r'\.[12]$').hasMatch(l.code)) l.code,
+    ];
+    for (final code in codes) {
+      final rows = await api.cachedStandings(code);
+      if (rows != null && rows.any((r) => r.team.id == id)) return code;
+    }
+    final found = await Future.wait(codes.map((code) async {
+      try {
+        final rows = await api.standingsByCode(code);
+        return rows.any((r) => r.team.id == id) ? code : null;
+      } catch (_) {
+        return null;
+      }
+    })).timeout(const Duration(seconds: 6), onTimeout: () => <String?>[]);
+    // The team page still loads its results without a known league.
+    return found.firstWhere((c) => c != null, orElse: () => null) ?? 'all';
+  }
+
+  Future<void> _openTeam(BuildContext context, Team team) async {
+    if (_opening) return;
+    _opening = true;
+    final code = await _leagueOf(team.id);
+    _opening = false;
+    if (context.mounted) openTeam(context, team, code);
+  }
+
+  Team _teamOf(String id, String name) => Team(
+      id, name, 'https://a.espncdn.com/i/teamlogos/soccer/500/$id.png');
+
+  List<MatchItem> _mine(List<MatchItem> all) => all
+      .where((m) =>
+          favorites.isFavorite(m.home.id) || favorites.isFavorite(m.away.id))
+      .toList()
+    ..sort((a, b) => a.kickoff.compareTo(b.kickoff));
+
+  void _openFollowing() {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => DefaultTabController(
+        length: 2,
+        initialIndex: 1,
+        child: Scaffold(
+          backgroundColor: C.bg,
+          appBar: AppBar(
+            backgroundColor: C.bg,
+            foregroundColor: C.ink,
+            scrolledUnderElevation: 0,
+            title: const Text('Following'),
+            bottom: TabBar(
+              labelColor: C.primary,
+              unselectedLabelColor: C.muted,
+              indicatorColor: C.primary,
+              indicatorSize: TabBarIndicatorSize.tab,
+              dividerColor: C.border,
+              tabs: const [Tab(text: 'Next 3 days'), Tab(text: 'All Following')],
+            ),
+          ),
+          body: ListenableBuilder(
+            listenable: Listenable.merge([favorites, _shared]),
+            builder: (context, _) =>
+                TabBarView(children: [_soonTab(), _allTab(context)]),
+          ),
+        ),
+      ),
+    ));
+  }
+
+  Widget _soonTab() {
+    final all = _shared.value;
+    if (all == null) return const MatchListSkeleton();
+    final mine = _mine(all);
+    if (mine.isEmpty) {
+      return const Center(
+        child: EmptyState(
+            icon: Icons.star_outline,
+            title: 'No matches soon',
+            line: 'Nothing coming up for your teams.'),
+      );
+    }
+    return ListView(
+      children: [for (final m in mine) MatchTile(m, caption: _when(m))],
+    );
+  }
+
+  Widget _allTab(BuildContext context) {
+    final teams = favorites.teams.entries.toList()
+      ..sort((a, b) => a.value.compareTo(b.value));
+    if (teams.isEmpty) return SingleChildScrollView(child: _empty());
+    return ListView.separated(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      itemCount: teams.length,
+      separatorBuilder: (_, __) =>
+          Divider(height: 1, indent: 72, color: C.border),
+      itemBuilder: (context, i) {
+        final team = _teamOf(teams[i].key, teams[i].value);
+        return ListTile(
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          leading: TeamLogo(team.logo, size: 40),
+          title: Text(team.name,
+              style: TextStyle(
+                  fontSize: 15, fontWeight: FontWeight.w600, color: C.ink)),
+          trailing: IconButton(
+            tooltip: 'Unfollow ${team.name}',
+            onPressed: () => favorites.toggle(team),
+            icon: Icon(Icons.star, color: C.gold),
+          ),
+          onTap: () => _openTeam(context, team),
+        );
+      },
+    );
   }
 
   String _when(MatchItem m) {
@@ -156,7 +287,19 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
           ..sort((a, b) => a.kickoff.compareTo(b.kickoff)));
 
     return [
-      _section('Following'),
+      InkWell(
+        onTap: _openFollowing,
+        child: Row(
+          children: [
+            Expanded(child: _section('Following')),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(0, 12, 12, 4),
+              child: Icon(Icons.chevron_right,
+                  color: C.muted, semanticLabel: 'See all following'),
+            ),
+          ],
+        ),
+      ),
       Padding(
         padding: const EdgeInsets.only(top: 4, bottom: 12),
         // One row that scrolls sideways, so many followed teams never push
@@ -170,7 +313,10 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
               for (final e in teams.entries)
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
-                  child: Container(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: () => _openTeam(context, _teamOf(e.key, e.value)),
+                    child: Container(
                 height: 40,
                 padding: const EdgeInsets.only(left: 8, right: 4),
                 decoration: BoxDecoration(
@@ -199,6 +345,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                   ],
                   ),
                 ),
+                  ),
                 ),
             ],
           ),
