@@ -108,6 +108,8 @@ class _ScoresScreenState extends State<ScoresScreen> {
   String? _error;
   int _req = 0;
   int _autoRetries = 0;
+  // Days the server said have no matches. Their buttons are faded.
+  final Set<DateTime> _emptyDays = {};
   Timer? _timer;
 
   // Search
@@ -191,6 +193,11 @@ class _ScoresScreenState extends State<ScoresScreen> {
       });
       // Keeps the home-screen widget fresh (throttled, quiet).
       unawaited(syncHomeWidget());
+      if (list.isEmpty) {
+        unawaited(_skipEmptyDay(req));
+      } else {
+        _emptyDays.remove(_day);
+      }
       // A goal by a followed team while the app is open shows a banner.
       if (_day == _today()) {
         goalWatch.observe(list, favorites.teams.keys.toSet());
@@ -210,6 +217,26 @@ class _ScoresScreenState extends State<ScoresScreen> {
         if (_matches.isEmpty) _error = busyMessage;
         _old = _matches.isNotEmpty;
       });
+    }
+  }
+
+  /// The day has no matches: move to the nearest day that has some, going
+  /// the same way the person was going.
+  Future<void> _skipEmptyDay(int req) async {
+    final from = _day;
+    setState(() => _emptyDays.add(from));
+    for (var i = 1; i <= 7; i++) {
+      final d = _shiftDay(from, i * _dir);
+      List<MatchItem> list;
+      try {
+        list = await api.fixturesByDate(d);
+      } catch (_) {
+        return;
+      }
+      // The person picked something else while we were looking.
+      if (!mounted || req != _req || _searching) return;
+      if (list.isNotEmpty) return _pickDay(d);
+      setState(() => _emptyDays.add(d));
     }
   }
 
@@ -381,6 +408,7 @@ class _ScoresScreenState extends State<ScoresScreen> {
           else
             _DateStrip(
               selected: _day,
+              empty: _emptyDays,
               onDay: _goDay,
               onCalendar: _openCalendar,
             ),
@@ -1213,11 +1241,13 @@ class _ScoresScreenState extends State<ScoresScreen> {
 /// in the second place (by default: Yesterday, Today, Tomorrow, the day after).
 class _DateStrip extends StatefulWidget {
   final DateTime selected;
+  final Set<DateTime> empty;
   final ValueChanged<DateTime> onDay;
   final VoidCallback onCalendar;
 
   const _DateStrip({
     required this.selected,
+    required this.empty,
     required this.onDay,
     required this.onCalendar,
   });
@@ -1277,14 +1307,16 @@ class _DateStripState extends State<_DateStrip> {
 
   Widget _day(DateTime d) {
     final on = d == widget.selected;
+    final off = !on && widget.empty.contains(d);
     return Semantics(
       button: true,
       selected: on,
+      enabled: !off,
       label: _name(d),
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => widget.onDay(d),
+        onTap: off ? null : () => widget.onDay(d),
         child: Center(
           child: FittedBox(
             fit: BoxFit.scaleDown,
@@ -1300,7 +1332,9 @@ class _DateStripState extends State<_DateStrip> {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: on ? FontWeight.w700 : FontWeight.w500,
-                    color: on ? C.ink : C.muted,
+                    color: on
+                        ? C.ink
+                        : (off ? C.muted.withAlpha(90) : C.muted),
                   )),
             ),
           ),

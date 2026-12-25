@@ -11,6 +11,7 @@ import '../push_sync.dart';
 import '../services.dart';
 import 'team_screen.dart';
 import '../theme.dart';
+import '../widgets/match_cover.dart';
 import '../widgets/extras.dart';
 import '../widgets/goal_score.dart';
 import '../widgets/live_pulse.dart';
@@ -68,7 +69,8 @@ class _MatchScreenState extends State<MatchScreen>
 
   /// Which part of the Form tab is open, and which way the last move went.
   int _part = 0;
-  int _dir = 1;
+  final PageController _pages = PageController();
+  int _slotCount = 0;
   final Object _heroScope = Object();
 
   @override
@@ -87,6 +89,7 @@ class _MatchScreenState extends State<MatchScreen>
   void dispose() {
     _timer?.cancel();
     _shrink.dispose();
+    _pages.dispose();
     super.dispose();
   }
 
@@ -217,29 +220,16 @@ class _MatchScreenState extends State<MatchScreen>
         body: SafeArea(
           child: Column(
             children: [
-              _topBar(),
-              _header(),
+              CustomPaint(
+                painter: MatchCoverPainter(dark: C.dark),
+                child: Column(children: [_topBar(), _header()]),
+              ),
               _tabBar(),
+              if (_tab == 'Form' && _parts.isNotEmpty) _partBar(),
               Expanded(
                 child: NotificationListener<ScrollNotification>(
                   onNotification: _onScroll,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    onHorizontalDragEnd: _onSwipe,
-                    child: ClipRect(
-                      // The new page glides in from the side you swiped to.
-                      child: TweenAnimationBuilder<double>(
-                        key: ValueKey('$_tab $_part'),
-                        tween: Tween(begin: 1, end: 0),
-                        duration: const Duration(milliseconds: 220),
-                        curve: Curves.easeOutCubic,
-                        builder: (context, v, child) => FractionalTranslation(
-                            translation: Offset(v * 0.25 * _dir, 0),
-                            child: child),
-                        child: _page(),
-                      ),
-                    ),
-                  ),
+                  child: _pager(),
                 ),
               ),
             ],
@@ -249,10 +239,48 @@ class _MatchScreenState extends State<MatchScreen>
     );
   }
 
+  /// Every page in order. The Form tab has one page for each of its parts.
+  List<(String, int)> get _slots => [
+        for (final name in _tabs)
+          if (name == 'Form' && _parts.isNotEmpty)
+            for (var i = 0; i < _parts.length; i++) (name, i)
+          else
+            (name, 0),
+      ];
+
+  int _slotOf(String name, int part) {
+    final i = _slots.indexOf((name, part));
+    return i < 0 ? 0 : i;
+  }
+
+  /// The page moves with the finger and stays where it is held.
+  Widget _pager() {
+    final slots = _slots;
+    // A tab can appear after the details load, which moves the others along.
+    if (_slotCount != slots.length) {
+      _slotCount = slots.length;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _pages.hasClients) {
+          _pages.jumpToPage(_slotOf(_tab, _part));
+        }
+      });
+    }
+    return PageView.builder(
+      controller: _pages,
+      itemCount: slots.length,
+      onPageChanged: (i) {
+        final (name, part) = _slots[i];
+        if (name == _tab && part == _part) return;
+        _show(name, part);
+      },
+      itemBuilder: (_, i) => _body(slots[i].$1, slots[i].$2),
+    );
+  }
+
   /// The header shrinks little by little as the page is scrolled up, and
   /// grows again on the way down.
   bool _onScroll(ScrollNotification n) {
-    if (n.metrics.axis != Axis.vertical || n.depth != 0) return false;
+    if (n.metrics.axis != Axis.vertical || n.depth != 1) return false;
     if (n is ScrollUpdateNotification) {
       // Short pages keep the big header, so the page can never jump.
       final room = n.metrics.maxScrollExtent + _shrink.value * 80;
@@ -268,34 +296,30 @@ class _MatchScreenState extends State<MatchScreen>
     final to = _tabs.indexOf(name);
     final next = part ?? (name == 'Form' && to < from ? _parts.length - 1 : 0);
     if (name == _tab && next == _part) return;
+    final old = _slotOf(_tab, _part);
+    _show(name, next);
+    if (!_pages.hasClients) return;
+    final target = _slotOf(name, next);
+    if ((target - old).abs() == 1) {
+      _pages.animateToPage(target,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOutCubic);
+    } else {
+      _pages.jumpToPage(target);
+    }
+  }
+
+  void _show(String name, int part) {
     HapticFeedback.selectionClick();
     setState(() {
-      _dir = to > from || (to == from && next > _part) ? 1 : -1;
       _tab = name;
-      _part = next;
+      _part = part;
       if (name == 'Table' && !_tableStarted) {
         _tableStarted = true;
         _loadTable();
       }
     });
     _shrink.animateTo(0, curve: Curves.easeOut);
-  }
-
-  /// Swipe left for the next page, right for the one before. Inside Form it
-  /// goes through the three parts first.
-  void _onSwipe(DragEndDetails d) {
-    final v = d.primaryVelocity ?? 0;
-    if (v.abs() < 250) return;
-    final step = v < 0 ? 1 : -1;
-    if (_tab == 'Form') {
-      final part = _part + step;
-      if (part >= 0 && part < _parts.length) {
-        _select('Form', part: part);
-        return;
-      }
-    }
-    final i = _tabs.indexOf(_tab) + step;
-    if (i >= 0 && i < _tabs.length) _select(_tabs[i]);
   }
 
   /// The parts of the Form tab: home team, away team, meetings.
@@ -356,11 +380,6 @@ class _MatchScreenState extends State<MatchScreen>
         ),
       ],
     );
-  }
-
-  Widget _page() {
-    if (_tab != 'Form' || _parts.isEmpty) return _body();
-    return Column(children: [_partBar(), Expanded(child: _body())]);
   }
 
   /// One header that slides from the big shape to the small one.
@@ -472,7 +491,9 @@ class _MatchScreenState extends State<MatchScreen>
                         status: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              LivePulse(
+                              // The date is already under the league name.
+                              if (_m.state != 'pre')
+                                LivePulse(
                                 active: _m.isLive && !_m.isHalfTime,
                                 child: Text(_statusText,
                                     maxLines: 1,
@@ -665,9 +686,9 @@ class _MatchScreenState extends State<MatchScreen>
     );
   }
 
-  Widget _body() {
+  Widget _body(String name, int part) {
     // The table has its own feed, so it works even without match details.
-    if (_tab == 'Table') {
+    if (name == 'Table') {
       return HapticRefresh(
         onRefresh: () => _loadTable(force: true),
         child: TableTab(
@@ -688,13 +709,13 @@ class _MatchScreenState extends State<MatchScreen>
           onRetry: () => _load(force: true));
     }
     final Widget tab;
-    switch (_tab) {
+    switch (name) {
       case 'Lineups':
         tab = LineupsTab(match: _m, detail: d);
       case 'Form':
         // Form can vanish after a refresh: fall back to the summary.
         tab = d.hasFormTab
-            ? FormTab(match: _m, detail: d, part: _part)
+            ? FormTab(match: _m, detail: d, part: part)
             : SummaryTab(match: _m, detail: d);
       case 'Stats':
         tab = StatsTab(match: _m, detail: d);
