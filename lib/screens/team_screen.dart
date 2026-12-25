@@ -69,13 +69,13 @@ class _TeamScreenState extends State<TeamScreen>
       vsync: this, duration: const Duration(milliseconds: 800))
     ..forward();
   Color? _tint;
-  final ValueNotifier<double> _barFill = ValueNotifier(0);
+  final ValueNotifier<double> _scrolled = ValueNotifier(0);
   String? _tintFor;
 
   @override
   void dispose() {
     _intro.dispose();
-    _barFill.dispose();
+    _scrolled.dispose();
     super.dispose();
   }
 
@@ -194,8 +194,7 @@ class _TeamScreenState extends State<TeamScreen>
                 child: NotificationListener<ScrollNotification>(
                   onNotification: (n) {
                     if (n.metrics.axis == Axis.vertical) {
-                      _barFill.value =
-                          (n.metrics.pixels / 60).clamp(0.0, 1.0).toDouble();
+                      _scrolled.value = n.metrics.pixels;
                     }
                     return false;
                   },
@@ -208,14 +207,14 @@ class _TeamScreenState extends State<TeamScreen>
                 left: 0,
                 right: 0,
                 child: ValueListenableBuilder<double>(
-                  valueListenable: _barFill,
-                  builder: (context, fill, child) => Container(
-                    color: _top.withAlpha((fill * 255).round()),
+                  valueListenable: _scrolled,
+                  builder: (context, px, _) => Container(
+                    color: _top.withAlpha(((px / 60).clamp(0.0, 1.0) * 255).round()),
                     padding: EdgeInsets.only(
                         top: MediaQuery.paddingOf(context).top),
-                    child: child,
+                    // The small badge comes in as the big one leaves.
+                    child: _topBar(((px - 70) / 50).clamp(0.0, 1.0).toDouble()),
                   ),
-                  child: _topBar(),
                 ),
               ),
             ],
@@ -225,7 +224,7 @@ class _TeamScreenState extends State<TeamScreen>
     );
   }
 
-  Widget _topBar() {
+  Widget _topBar(double shown) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
       child: Row(
@@ -235,7 +234,7 @@ class _TeamScreenState extends State<TeamScreen>
             onPressed: () => Navigator.of(context).maybePop(),
             icon: Icon(Icons.arrow_back, color: C.ink),
           ),
-          const Spacer(),
+          Expanded(child: _barTitle(shown)),
           ListenableBuilder(
             listenable: favorites,
             builder: (context, _) {
@@ -248,6 +247,44 @@ class _TeamScreenState extends State<TeamScreen>
             },
           ),
         ],
+      ),
+    );
+  }
+
+  /// Small badge and name in the middle of the top bar. They rise and grow
+  /// with the finger.
+  Widget _barTitle(double t) {
+    final name = widget.team.name.isNotEmpty
+        ? widget.team.name
+        : (_data?.name ?? '');
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        excluding: t == 0,
+        child: Opacity(
+          opacity: t,
+          child: Transform.translate(
+            offset: Offset(0, 16 * (1 - t)),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Transform.scale(
+                  scale: 0.7 + 0.3 * t,
+                  child: TeamLogo(widget.team.logo ?? _data?.logo, size: 30),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: C.ink)),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
