@@ -11,6 +11,7 @@ import '../widgets/extras.dart';
 import '../widgets/ad_banner.dart';
 import '../widgets/match_tile.dart';
 import '../widgets/skeleton.dart';
+import '../widgets/team_cover.dart';
 import 'competition_screen.dart';
 import 'squad_screen.dart';
 
@@ -62,7 +63,32 @@ class TeamScreen extends StatefulWidget {
   State<TeamScreen> createState() => _TeamScreenState();
 }
 
-class _TeamScreenState extends State<TeamScreen> {
+class _TeamScreenState extends State<TeamScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _intro = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 800))
+    ..forward();
+  Color? _tint;
+  String? _tintFor;
+
+  @override
+  void dispose() {
+    _intro.dispose();
+    super.dispose();
+  }
+
+  void _findTint(String? logo) {
+    if (logo == null || logo == _tintFor) return;
+    _tintFor = logo;
+    badgeColour(logo).then((c) {
+      if (mounted && c != null) setState(() => _tint = c);
+    });
+  }
+
+  /// The club colour mixed softly into the page colour.
+  Color get _top =>
+      Color.alphaBlend((_tint ?? C.primary).withAlpha(C.dark ? 80 : 40), C.bg);
+
   TeamSchedule? _data;
   StandingRow? _row;
   bool _loading = true;
@@ -157,9 +183,16 @@ class _TeamScreenState extends State<TeamScreen> {
           ),
         ),
         body: SafeArea(
+          top: false,
           child: Column(
             children: [
-              _topBar(),
+              // The cover colour runs up behind the status bar.
+              Container(
+                color: _top,
+                padding:
+                    EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+                child: _topBar(),
+              ),
               Expanded(child: _body()),
             ],
           ),
@@ -270,7 +303,14 @@ class _TeamScreenState extends State<TeamScreen> {
       }
     }
     final r = _row;
-    return Padding(
+    _findTint(logo);
+    return TeamCover(
+      top: _top,
+      bottom: C.bg,
+      dot: _tint ?? C.primary,
+      logo: logo,
+      intro: _intro,
+      child: Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
       child: Column(
         children: [
@@ -324,6 +364,7 @@ class _TeamScreenState extends State<TeamScreen> {
             ),
           ],
         ],
+      ),
       ),
     );
   }

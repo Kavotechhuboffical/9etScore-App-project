@@ -291,11 +291,21 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         onTap: _openFollowing,
         child: Row(
           children: [
-            Expanded(child: _section('Following')),
+            // The arrow sits right after the word.
             Padding(
-              padding: const EdgeInsets.fromLTRB(0, 12, 12, 4),
+              padding: const EdgeInsets.fromLTRB(16, 12, 0, 4),
+              child: Text('Following',
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: C.muted)),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(2, 12, 0, 4),
               child: Icon(Icons.chevron_right,
-                  color: C.muted, semanticLabel: 'See all following'),
+                  size: 18,
+                  color: C.muted,
+                  semanticLabel: 'See all following'),
             ),
           ],
         ),
