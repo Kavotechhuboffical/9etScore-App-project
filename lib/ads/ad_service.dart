@@ -7,6 +7,7 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../meta.dart';
+import '../remote.dart';
 import 'ad_offer.dart';
 import 'ads_config.dart';
 
@@ -14,7 +15,10 @@ import 'ads_config.dart';
 /// "no ads for 30 minutes" reward. Listen to it to hide ads while the
 /// reward runs.
 class AdService extends ChangeNotifier {
-  AdService._();
+  AdService._() {
+    // The owner switched ads on or off: banners react at once.
+    appConfig.addListener(notifyListeners);
+  }
   static final AdService instance = AdService._();
 
   static const _kAdFreeUntil = 'ad_free_until';
@@ -65,12 +69,18 @@ class AdService extends ChangeNotifier {
 
   static int _now() => DateTime.now().millisecondsSinceEpoch;
 
-  /// True while the reward is running: banners stay hidden.
-  bool get adFree => _now() < _adFreeUntil;
+  bool get _rewardRunning => _now() < _adFreeUntil;
+
+  /// True while the reward is running, or while the owner has ads switched
+  /// off: banners stay hidden.
+  bool get adFree => !appConfig.value.adsOn || _rewardRunning;
+
+  /// The owner's minimum time between two full screen ads.
+  Duration get _gap => Duration(minutes: appConfig.value.gapMinutes);
 
   /// Minutes left on the reward, rounded up (0 when none is running).
   int get adFreeMinutesLeft =>
-      adFree ? ((_adFreeUntil - _now()) / 60000).ceil() : 0;
+      _rewardRunning ? ((_adFreeUntil - _now()) / 60000).ceil() : 0;
 
   /// Reads a reward that was still running when the app closed.
   /// Called from main() before the first screen.
@@ -218,7 +228,7 @@ class AdService extends ChangeNotifier {
 
   /// Call at a natural pause (going back, switching tab). Shows an
   /// interstitial when [kInterstitialEvery] screens have been opened, the
-  /// last full screen ad was at least [kInterstitialGap] ago and the app has
+  /// last full screen ad was at least the owner's gap ago and the app has
   /// been installed for [kNoInterstitialAfterInstall]. If the ad is not ready
   /// yet it is tried again at the next pause.
   void maybeShowInterstitial() {
@@ -228,7 +238,7 @@ class AdService extends ChangeNotifier {
         _now() - _firstRun < kNoInterstitialAfterInstall.inMilliseconds) {
       return;
     }
-    if (DateTime.now().difference(_lastFullscreenEnd) < kInterstitialGap) {
+    if (DateTime.now().difference(_lastFullscreenEnd) < _gap) {
       return;
     }
     // An old interstitial may no longer show properly: drop it and load a
@@ -377,6 +387,7 @@ class AdService extends ChangeNotifier {
   /// is ready (it then loads one for next time).
   bool _showAppOpenNow() {
     if (adFree || _showing || _justOpenedFromNotification) return false;
+    if (DateTime.now().difference(_lastFullscreenEnd) < _gap) return false;
     // Not again within kAppOpenGap of the last app open ad.
     if (DateTime.now().difference(_lastAppOpenShown) < kAppOpenGap) {
       return false;
@@ -506,7 +517,7 @@ class AdService extends ChangeNotifier {
 
   Future<void> _grantAdFree() async {
     // Watching again while a reward runs adds to the time left.
-    final start = adFree ? _adFreeUntil : _now();
+    final start = _rewardRunning ? _adFreeUntil : _now();
     _adFreeUntil = start + kAdFreeFor.inMilliseconds;
     _scheduleEnd();
     notifyListeners();
@@ -519,7 +530,7 @@ class AdService extends ChangeNotifier {
   /// Tells the banners when the reward is over so they come back.
   void _scheduleEnd() {
     _adFreeTimer?.cancel();
-    if (!adFree) return;
+    if (!_rewardRunning) return;
     _adFreeTimer = Timer(
       Duration(milliseconds: _adFreeUntil - _now() + 500),
       notifyListeners,

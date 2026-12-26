@@ -34,9 +34,6 @@ String get kInterstitialUnitId =>
 /// An interstitial shows on every Nth screen the person opens.
 const int kInterstitialEvery = 4;
 
-/// At least this long between two full screen ads (interstitial or app open).
-const Duration kInterstitialGap = Duration(seconds: 60);
-
 /// The app open ad shows at most once in this long, however often the app is
 /// opened or left (the person is not hit by it again and again).
 const Duration kAppOpenGap = Duration(minutes: 30);
