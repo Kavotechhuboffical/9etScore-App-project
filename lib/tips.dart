@@ -100,6 +100,10 @@ class TipItem {
   });
 
   bool get isStrong => strength == 'strong';
+  bool get isRisky => strength == 'risky';
+
+  /// The word shown beside a tip.
+  String get strengthName => isRisky ? 'Risky' : (isStrong ? 'Strong' : 'Good');
   bool get hasScore => scoreHome != null && scoreAway != null;
   bool get isPending => status == 'pending';
   bool get isSettled => status == 'won' || status == 'lost';
@@ -565,7 +569,8 @@ class TipStats {
 
 /// Counts the settled tips of one tier ('safe' or 'bold').
 TipStats tipStats(List<TipItem> tips, String tier) {
-  final mine = tips.where((t) => t.tier == tier).toList()
+  // Risky tips are left out of the record.
+  final mine = tips.where((t) => t.tier == tier && !t.isRisky).toList()
     ..sort((a, b) => b.kick.compareTo(a.kick));
   var won = 0, lost = 0, voided = 0;
   final settled = <TipItem>[];
