@@ -201,8 +201,10 @@ class _MatchScreenState extends State<MatchScreen>
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       // A clear status bar, so the cover shows behind it.
-      value: overlayStyle(dark: C.dark)
-          .copyWith(statusBarColor: Colors.transparent),
+      // White status bar icons over the night cover, the rest as usual.
+      value: overlayStyle(dark: C.dark).copyWith(
+          statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.dark),
       child: Scaffold(
         backgroundColor: C.bg,
         // Banner under the match details. It takes no space until it loads.
@@ -224,7 +226,7 @@ class _MatchScreenState extends State<MatchScreen>
           child: Column(
             children: [
               CustomPaint(
-                painter: MatchCoverPainter(dark: C.dark),
+                painter: const MatchCoverPainter(),
                 child: Padding(
                   padding:
                       EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
@@ -451,7 +453,7 @@ class _MatchScreenState extends State<MatchScreen>
                                 .merge(TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w600,
-                                    color: C.ink));
+                                    color: coverInk));
                             return Text(team.name,
                                 textAlign: t < 0.5
                                     ? TextAlign.center
@@ -493,7 +495,7 @@ class _MatchScreenState extends State<MatchScreen>
                           fontSize: mix(started ? 38 : 28, 20),
                           fontWeight: FontWeight.w700,
                           height: 1.1,
-                          color: C.ink,
+                          color: coverInk,
                         ),
                         status: Column(
                             mainAxisSize: MainAxisSize.min,
@@ -510,7 +512,7 @@ class _MatchScreenState extends State<MatchScreen>
                                       letterSpacing: mix(1.2, 1),
                                       color: _m.isLive && !_m.isHalfTime
                                           ? C.danger
-                                          : C.muted,
+                                          : coverMuted,
                                     )),
                               ),
                               if (_m.state == 'pre' && t < 0.3)
@@ -556,7 +558,7 @@ class _MatchScreenState extends State<MatchScreen>
           IconButton(
             tooltip: 'Back',
             onPressed: () => Navigator.of(context).maybePop(),
-            icon: Icon(Icons.arrow_back, color: C.ink),
+            icon: const Icon(Icons.arrow_back, color: coverInk),
           ),
           Expanded(
             child: Column(
@@ -568,10 +570,10 @@ class _MatchScreenState extends State<MatchScreen>
                       style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
-                          color: C.ink)),
+                          color: coverInk)),
                 ),
                 Text(_dateText,
-                    style: TextStyle(fontSize: 12, color: C.muted)),
+                    style: TextStyle(fontSize: 12, color: coverMuted)),
               ],
             ),
           ),
@@ -585,7 +587,7 @@ class _MatchScreenState extends State<MatchScreen>
                   onPressed: () => toggleMatchBell(_m.id),
                   icon: Icon(
                       on ? Icons.notifications : Icons.notifications_none,
-                      color: on ? C.gold : C.ink),
+                      color: on ? C.gold : coverInk),
                 );
               },
             ),
@@ -593,7 +595,7 @@ class _MatchScreenState extends State<MatchScreen>
           PopupMenuButton<String>(
             tooltip: 'More',
             color: C.surface,
-            icon: Icon(Icons.more_vert, color: C.ink),
+            icon: const Icon(Icons.more_vert, color: coverInk),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
               side: BorderSide(color: C.border),
