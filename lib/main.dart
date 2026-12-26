@@ -14,6 +14,7 @@ import 'store.dart';
 import 'push.dart';
 import 'push_open.dart';
 import 'push_sync.dart';
+import 'remote.dart';
 import 'reminders.dart';
 import 'screens/highlights_screen.dart';
 import 'screens/onboarding_screen.dart';
@@ -30,6 +31,7 @@ import 'widget_sync.dart';
 import 'widgets/ad_banner.dart';
 import 'widgets/goal_banner.dart';
 import 'widgets/extras.dart';
+import 'widgets/update_required.dart';
 import 'package:quick_actions/quick_actions.dart';
 
 Future<void> main() async {
@@ -41,7 +43,9 @@ Future<void> main() async {
     settings.load(),
     api.init(),
     AdService.instance.load(),
+    loadAppConfig(),
   ]);
+  unawaited(refreshApp());
   // Push notifications (Firebase). Quiet: a failure never stops the app.
   unawaited(initPush());
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -123,7 +127,14 @@ class _GetScoreAppState extends State<GetScoreApp> with WidgetsBindingObserver {
             child: DefaultTextStyle.merge(
               style: const TextStyle(
                   fontFeatures: [FontFeature.tabularFigures()]),
-              child: child ?? const SizedBox.shrink(),
+              child: ValueListenableBuilder<AppConfig>(
+                valueListenable: appConfig,
+                builder: (context, config, _) => Stack(children: [
+                  child ?? const SizedBox.shrink(),
+                  if (config.blocks(kBuildNumber))
+                    const Positioned.fill(child: UpdateRequired()),
+                ]),
+              ),
             ),
           ),
           navigatorKey: appNavigatorKey,
@@ -201,6 +212,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       unawaited(syncReminders());
       pushResync();
+      unawaited(refreshApp());
     }
   }
 

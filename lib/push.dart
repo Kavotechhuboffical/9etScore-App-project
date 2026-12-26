@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'remote.dart';
+
 /// Push notifications through Firebase (FCM). The SERVER builds and sends the
 /// finished notifications (title, text, picture); the phone only has to be
 /// subscribed to the right topics. Nothing here ever throws or shows an error.
@@ -37,6 +39,7 @@ const String tipsAlertKey = 'tips';
 Future<void> pushBackgroundHandler(RemoteMessage message) async {
   try {
     await Firebase.initializeApp();
+    await reportPush(message.data, 'received');
   } catch (_) {}
 }
 

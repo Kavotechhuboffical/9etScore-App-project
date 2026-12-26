@@ -7,6 +7,7 @@ import 'ads/ad_offer.dart';
 import 'ads/ad_service.dart';
 import 'models.dart';
 import 'push.dart';
+import 'remote.dart';
 import 'screens/match_screen.dart';
 import 'services.dart';
 import 'tips.dart';
@@ -31,6 +32,9 @@ Future<void> startPushOpen() async {
   _started = true;
   try {
     await initPush();
+    // Arrived while the app is open.
+    FirebaseMessaging.onMessage
+        .listen((m) => unawaited(reportPush(m.data, 'received')));
     FirebaseMessaging.onMessageOpenedApp.listen((m) => _open(m.data));
     final first = await FirebaseMessaging.instance.getInitialMessage();
     if (first != null) unawaited(_open(first.data));
@@ -38,6 +42,7 @@ Future<void> startPushOpen() async {
 }
 
 Future<void> _open(Map<String, dynamic> data) async {
+  unawaited(reportPush(data, 'opened'));
   // A Tips alert opens the Tips tab (and that tip's analysis), not the match.
   if ('${data['type'] ?? ''}' == 'tips') {
     await _openTips(data);
