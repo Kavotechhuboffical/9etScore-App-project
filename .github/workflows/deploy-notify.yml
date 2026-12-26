@@ -55,8 +55,10 @@ jobs:
         env:
           FCM_SERVICE_ACCOUNT: ${{ secrets.FCM_SERVICE_ACCOUNT }}
           NOTIFY_ADMIN_KEY: ${{ secrets.NOTIFY_ADMIN_KEY }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          ADMIN_TOTP_SECRET: ${{ secrets.ADMIN_TOTP_SECRET }}
         run: |
           set -euo pipefail
-          jq -n --arg sa "${FCM_SERVICE_ACCOUNT}" --arg key "${NOTIFY_ADMIN_KEY}" \
-            '{FCM_SERVICE_ACCOUNT: $sa, ADMIN_KEY: $key}' \
+          jq -n --arg sa "${FCM_SERVICE_ACCOUNT}" --arg key "${NOTIFY_ADMIN_KEY}" --arg pw "${ADMIN_PASSWORD}" --arg totp "${ADMIN_TOTP_SECRET}" \
+            '{FCM_SERVICE_ACCOUNT: $sa, ADMIN_KEY: $key, ADMIN_PASSWORD: $pw, ADMIN_TOTP_SECRET: $totp}' \
             | npx --yes wrangler@4 secret bulk
