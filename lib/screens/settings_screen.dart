@@ -8,6 +8,7 @@ import '../store.dart';
 import '../ads/ad_service.dart';
 import '../ads/ads_config.dart';
 import '../config.dart';
+import '../remote.dart';
 import '../services.dart';
 import '../theme.dart';
 import '../widgets/app_toggle.dart';
@@ -101,6 +102,7 @@ class SettingsScreen extends StatelessWidget {
                           subtitle: _clockName(settings.timeFormat),
                           onTap: () => _pickClock(context),
                         ),
+                        if (appConfig.value.adsOn)
                         _item(
                           icon: Icons.smart_display_outlined,
                           title: 'Remove ads',
