@@ -4,6 +4,8 @@
 WRITTEN, not built or tried on a phone: install count, ads on/off and minutes between full screen ads, force update,
 received and opened counts. New: notify-worker/app.js, lib/remote.dart, lib/widgets/update_required.dart.
 Server tests pass. Turn force update on only after the app is on Google Play.
+Then added: Mark as read for feedback, Force update on/off switch (notify Worker only). About page shows the build number.
+Then added: tapping the owner's notification can open a tab, Google Play or a web link (outside the app, the owner asked for this).
 
 ## LATEST: 25 Dec 2026 (app changes and web admin plan). Read this first.
 App changes written: cover behind the match header and status bar, no second date under the kick off time, match
