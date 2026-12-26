@@ -1,5 +1,10 @@
 # 9etScore - progress and remaining work
 
+## LATEST: 26 Dec 2026 (web admin step 2). Read this first.
+WRITTEN, not built or tried on a phone: install count, ads on/off and minutes between full screen ads, force update,
+received and opened counts. New: notify-worker/app.js, lib/remote.dart, lib/widgets/update_required.dart.
+Server tests pass. Turn force update on only after the app is on Google Play.
+
 ## LATEST: 25 Dec 2026 (app changes and web admin plan). Read this first.
 App changes written: cover behind the match header and status bar, no second date under the kick off time, match
 tabs follow the finger, Scores jumps past empty days and fades them, followed team chips open the team page,
