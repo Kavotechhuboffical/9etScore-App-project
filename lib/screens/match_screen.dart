@@ -201,10 +201,7 @@ class _MatchScreenState extends State<MatchScreen>
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       // A clear status bar, so the cover shows behind it.
-      // White status bar icons over the night cover, the rest as usual.
-      value: overlayStyle(dark: C.dark).copyWith(
-          statusBarIconBrightness: Brightness.light,
-          statusBarBrightness: Brightness.dark),
+      value: overlayStyle(dark: C.dark),
       child: Scaffold(
         backgroundColor: C.bg,
         // Banner under the match details. It takes no space until it loads.
@@ -226,7 +223,7 @@ class _MatchScreenState extends State<MatchScreen>
           child: Column(
             children: [
               CustomPaint(
-                painter: const MatchCoverPainter(),
+                painter: MatchCoverPainter(dark: C.dark),
                 child: Padding(
                   padding:
                       EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
@@ -558,7 +555,7 @@ class _MatchScreenState extends State<MatchScreen>
           IconButton(
             tooltip: 'Back',
             onPressed: () => Navigator.of(context).maybePop(),
-            icon: const Icon(Icons.arrow_back, color: coverInk),
+            icon: Icon(Icons.arrow_back, color: coverInk),
           ),
           Expanded(
             child: Column(
@@ -595,7 +592,7 @@ class _MatchScreenState extends State<MatchScreen>
           PopupMenuButton<String>(
             tooltip: 'More',
             color: C.surface,
-            icon: const Icon(Icons.more_vert, color: coverInk),
+            icon: Icon(Icons.more_vert, color: coverInk),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
               side: BorderSide(color: C.border),
