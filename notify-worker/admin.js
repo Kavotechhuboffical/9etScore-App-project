@@ -1,0 +1,103 @@
+// The owner's web admin at /admin. Sign in needs the password and a phone code.
+const json = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+const enc = new TextEncoder();
+const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+
+async function hmac(keyBytes, data, hash) {
+  const key = await crypto.subtle.importKey('raw', keyBytes, { name: 'HMAC', hash }, false, ['sign']);
+  return crypto.subtle.sign('HMAC', key, data);
+}
+
+function base32(s) {
+  let bits = '';
+  for (const c of s.toUpperCase().replace(/[^A-Z2-7]/g, '')) bits += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0');
+  return Uint8Array.from(bits.match(/.{8}/g) || [], (b) => parseInt(b, 2));
+}
+
+// The 6 digit code an authenticator app shows (changes every 30 seconds).
+export async function totp(secret, now) {
+  const msg = new DataView(new ArrayBuffer(8));
+  msg.setUint32(4, Math.floor(now / 30000));
+  const h = new Uint8Array(await hmac(base32(secret), msg.buffer, 'SHA-1'));
+  const o = h[19] & 15;
+  const n = ((h[o] & 127) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3];
+  return String(n % 1000000).padStart(6, '0');
+}
+
+const ready = (env) => (env.ADMIN_PASSWORD || '').length >= 10 && base32(env.ADMIN_TOTP_SECRET || '').length >= 10;
+const sign = async (env, exp) => hex(await hmac(enc.encode(`${env.ADMIN_PASSWORD}|${env.ADMIN_TOTP_SECRET}`), enc.encode(String(exp)), 'SHA-256'));
+
+async function signedIn(env, request) {
+  const [exp, mac] = (request.headers.get('authorization') || '').replace('Bearer ', '').split('.');
+  return Number(exp) > Date.now() && mac === (await sign(env, exp));
+}
+
+async function login(env, request) {
+  const ip = request.headers.get('cf-connecting-ip') || 'unknown';
+  const now = Date.now();
+  const f = await env.DB.prepare('SELECT COUNT(*) AS all_n, SUM(ip = ?1) AS mine FROM admin_fails WHERE at > ?2').bind(ip, now - 900000).first();
+  if ((f?.mine || 0) >= 5 || (f?.all_n || 0) >= 30) return json({ error: 'Too many tries. Wait 15 minutes.' }, 429);
+  const b = await request.json().catch(() => ({}));
+  const codes = await Promise.all([-30000, 0, 30000].map((d) => totp(env.ADMIN_TOTP_SECRET, now + d)));
+  const same = async (x) => hex(await crypto.subtle.digest('SHA-256', enc.encode(x)));
+  if ((await same(String(b.password || ''))) !== (await same(env.ADMIN_PASSWORD)) || !codes.includes(String(b.code || '').trim())) {
+    await env.DB.prepare('INSERT INTO admin_fails (ip, at) VALUES (?1, ?2)').bind(ip, now).run();
+    return json({ error: 'Wrong password or code.' }, 401);
+  }
+  const exp = now + 2 * 3600000;
+  return json({ token: `${exp}.${await sign(env, exp)}` });
+}
+
+export async function admin(env, request, send) {
+  const path = new URL(request.url).pathname;
+  if (path === '/admin') {
+    return new Response(PAGE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY' } });
+  }
+  if (!ready(env)) return json({ error: 'Add ADMIN_PASSWORD and ADMIN_TOTP_SECRET, then deploy again.' }, 503);
+  if (path === '/admin/api/login' && request.method === 'POST') return login(env, request);
+  if (!(await signedIn(env, request))) return json({ error: 'Please sign in again.' }, 401);
+  if (path === '/admin/api/data') {
+    const fb = await env.DB.prepare('SELECT id, at, message, contact, version FROM feedback ORDER BY id DESC LIMIT 100').all();
+    const sent = await env.DB.prepare('SELECT at, title, body, ok FROM admin_sent ORDER BY id DESC LIMIT 20').all();
+    return json({ feedback: fb.results, sent: sent.results });
+  }
+  if (path === '/admin/api/send' && request.method === 'POST') {
+    const b = await request.json().catch(() => ({}));
+    const title = String(b.title || '').trim().slice(0, 60);
+    const body = String(b.body || '').trim().slice(0, 180);
+    if (!title || !body) return json({ error: 'Write a title and a message.' }, 400);
+    const r = await send(env, { type: 'system', topic: 'system', title, body });
+    await env.DB.prepare('INSERT INTO admin_sent (at, title, body, ok) VALUES (?1, ?2, ?3, ?4)').bind(Date.now(), title, body, r.ok ? 1 : 0).run();
+    return r.ok ? json({ ok: true }) : json({ error: 'Google did not accept it. ' + (r.error || r.text || '') }, 502);
+  }
+  return json({ error: 'not found' }, 404);
+}
+
+const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>9etScore Admin</title><style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#0B0F14;color:#EEF2F6;font:16px Roboto,system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:20px 20px 96px}h1{font-size:22px;font-weight:500}p,small{color:#A9B4C2}
+input,textarea{width:100%;margin:6px 0 14px;padding:16px;border:0;border-bottom:2px solid #4FD8C4;border-radius:8px 8px 0 0;background:#151B22;color:inherit;font:inherit}
+button{font:500 15px inherit;border:0;cursor:pointer}.go{width:100%;min-height:48px;border-radius:24px;background:#4FD8C4;color:#00201C}
+.card{background:#151B22;border-radius:12px;padding:16px;margin:10px 0;overflow-wrap:anywhere}.big{font-size:40px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#151B22}nav button{flex:1;min-height:64px;background:none;color:#A9B4C2}nav button.on{color:#4FD8C4}[hidden]{display:none!important}
+</style></head><body><main>
+<section id="in"><h1>9etScore Admin</h1><p>Sign in to manage your app</p><label>Password<input id="pw" type="password" autocomplete="current-password"></label><label>6 digit code<input id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label><button class="go" id="login">Sign in</button></section>
+<section id="home" hidden><h1>Overview</h1><div class="card"><small>Feedback received</small><div class="big" id="nfb">0</div></div><div class="card"><small>Last notification</small><div id="last">None yet</div></div></section>
+<section id="fb" hidden><h1>Feedback</h1><div id="list"></div></section>
+<section id="msg" hidden><h1>Send notification</h1><label>Title<input id="title" maxlength="60"></label><label>Message<textarea id="body" rows="3" maxlength="180"></textarea></label><button class="go" id="send">Send to everyone</button><h1>Sent before</h1><div id="sent"></div></section>
+<p id="note" role="status"></p></main>
+<nav id="nav" hidden><button data-t="home">Home</button><button data-t="fb">Feedback</button><button data-t="msg">Message</button></nav>
+<script>
+const $=(i)=>document.getElementById(i);let token=sessionStorage.getItem('t')||'';
+const note=(t)=>{$('note').textContent=t};
+function show(t){for(const s of ['in','home','fb','msg'])$(s).hidden=s!==t;$('nav').hidden=t==='in';for(const b of $('nav').children)b.className=b.dataset.t===t?'on':''}
+async function api(p,body){const r=await fetch('/admin/api/'+p,{method:body?'POST':'GET',headers:{authorization:'Bearer '+token},body:body&&JSON.stringify(body)});const d=await r.json();if(!r.ok){if(r.status===401&&p!=='login')show('in');throw new Error(d.error)}return d}
+function card(box,lines){const c=document.createElement('div');c.className='card';lines.forEach((t,i)=>{const e=document.createElement(i?'small':'div');e.style.display='block';e.textContent=t;c.append(e)});box.append(c)}
+async function load(){const d=await api('data');$('nfb').textContent=d.feedback.length;$('last').textContent=d.sent[0]?d.sent[0].title:'None yet';$('list').textContent='';$('sent').textContent='';
+for(const f of d.feedback)card($('list'),[f.message,new Date(f.at).toLocaleString()+(f.contact?' · '+f.contact:'')+(f.version?' · v'+f.version:'')]);
+for(const s of d.sent)card($('sent'),[s.title,s.body,new Date(s.at).toLocaleString()+(s.ok?'':' · failed')])}
+$('login').onclick=async()=>{try{note('');token=(await api('login',{password:$('pw').value,code:$('code').value})).token;sessionStorage.setItem('t',token);$('pw').value=$('code').value='';await load();show('home')}catch(e){note(e.message)}};
+$('send').onclick=async()=>{const title=$('title').value.trim(),body=$('body').value.trim();if(!title||!body)return note('Write a title and a message.');if(!confirm('Send this to everyone now?'))return;$('send').disabled=true;try{await api('send',{title,body});note('Sent.');$('title').value=$('body').value='';await load()}catch(e){note(e.message)}$('send').disabled=false};
+for(const b of $('nav').children)b.onclick=()=>{note('');show(b.dataset.t);load().catch((e)=>note(e.message))};
+if(token)load().then(()=>show('home')).catch(()=>show('in'));
+</script></body></html>`;

@@ -20,6 +20,7 @@
 //                              Off: /tips says enabled:false with no tips (the app hides the Tips tab), and no new tips or pushes are made.
 //   /tips/run?key=KEY&dry=1&debug=1   the same, and explains why the first matches did or did not pass
 
+import { admin } from './admin.js';
 import { tipsTick, d1Store, tipsJson, resetEmptyDay } from './tips.js';
 
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
@@ -555,6 +556,9 @@ export default {
           headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=60', ...CORS },
         });
       } catch (e) { return json({ ok: false }, 500); }
+    }
+    if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) {
+      try { return await admin(env, request, sendFcm); } catch (e) { return json({ error: 'Server error. Try again.' }, 500); }
     }
     const authed = env.ADMIN_KEY && url.searchParams.get('key') === env.ADMIN_KEY;
     if (!authed) return json({ error: 'key missing or wrong' }, 401);

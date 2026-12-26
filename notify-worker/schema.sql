@@ -95,3 +95,7 @@ CREATE TABLE IF NOT EXISTS big_tips (
   created INTEGER NOT NULL,
   settled INTEGER
 );
+
+-- Web admin: wrong sign in tries, and messages the owner sent.
+CREATE TABLE IF NOT EXISTS admin_fails (ip TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS admin_sent (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, ok INTEGER NOT NULL);
