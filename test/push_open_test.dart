@@ -11,4 +11,12 @@ void main() {
     expect(matchIdOf({'matchId': ''}), isNull);
     expect(matchIdOf({'matchId': 'test'}), isNull);
   });
+
+  test('a tap on the owner message opens only safe places', () {
+    expect(pushTargetOf({'open': 'tables'}), 'tables');
+    expect(pushTargetOf({'open': 'play'}), 'play');
+    expect(pushTargetOf({'open': 'link', 'url': 'https://x.com/a'}), 'https://x.com/a');
+    expect(pushTargetOf({'open': 'link', 'url': 'intent://x'}), null);
+    expect(pushTargetOf({}), null);
+  });
 }
