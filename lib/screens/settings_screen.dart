@@ -169,7 +169,7 @@ class SettingsScreen extends StatelessWidget {
                               const InfoPage(
                                   title: 'About 9etScore',
                                   message:
-                                      '9etScore gives you live football scores, tables, fixtures and highlights, and lets you follow your favourite teams.\n\nVersion $appVersion\nBuilt by Kavo Tech Hub')),
+                                      '9etScore gives you live football scores, tables, fixtures and highlights, and lets you follow your favourite teams.\n\n$versionText\nBuilt by Kavo Tech Hub')),
                         ),
                       ],
                     ),
