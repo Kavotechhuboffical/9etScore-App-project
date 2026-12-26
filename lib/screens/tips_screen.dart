@@ -818,12 +818,13 @@ class _TipRow extends StatelessWidget {
                                       color: C.ink)),
                               TextSpan(
                                   text:
-                                      tip.market == 'none' ? '' : '  ${tip.isStrong ? 'Strong' : 'Good'}',
+                                      tip.market == 'none' ? '' : '  ${tip.strengthName}',
                                   style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
-                                      color:
-                                          tip.isStrong ? _kGold : C.muted)),
+                                      color: tip.isRisky
+                                          ? C.danger
+                                          : (tip.isStrong ? _kGold : C.muted))),
                             ]),
                           ),
                         ),
@@ -1054,7 +1055,7 @@ class TipAnalysisScreen extends StatelessWidget {
                         color: C.ink)),
                 const SizedBox(height: 2),
                 Text(
-                    tip.market == 'none' ? 'No tip for this match' : 'Passed ${tip.passed} of ${tip.total} checks · ${tip.isStrong ? 'Strong' : 'Good'}',
+                    tip.market == 'none' ? 'No tip for this match' : (tip.isRisky ? 'Risky · hard to call' : 'Passed ${tip.passed} of ${tip.total} checks · ${tip.strengthName}'),
                     style: TextStyle(fontSize: 13, color: C.muted)),
                 const SizedBox(height: 6),
                 _LockLine(tip),
@@ -1324,7 +1325,11 @@ class _TipRecordScreenState extends State<TipRecordScreen> {
     final tier = const ['safe', 'bold', 'big'][_tab];
     final st = tipStats(d.tips, tier);
     final listed = d.tips
-        .where((t) => t.tier == tier && !t.isPending && t.market != 'none')
+        .where((t) =>
+            t.tier == tier &&
+            !t.isPending &&
+            !t.isRisky &&
+            t.market != 'none')
         .toList()
       ..sort((a, b) => b.kick.compareTo(a.kick));
 
