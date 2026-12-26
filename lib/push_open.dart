@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'ads/ad_offer.dart';
 import 'ads/ad_service.dart';
@@ -10,6 +11,7 @@ import 'push.dart';
 import 'remote.dart';
 import 'screens/match_screen.dart';
 import 'services.dart';
+import 'store.dart';
 import 'tips.dart';
 
 /// The match id from a push message's data, or null when there is none
@@ -18,6 +20,22 @@ String? matchIdOf(Map<String, dynamic> data) {
   final id = '${data['matchId'] ?? ''}'.trim();
   if (id.isEmpty || id == 'test') return null;
   return id;
+}
+
+/// The bottom bar pages a message from the owner may open.
+const _pushTabs = {'scores', 'tables', 'tips', 'highlights', 'favorites'};
+
+/// What a tap on the owner's message opens: a tab name, 'play', a web link
+/// (https only) or null, which just opens the app.
+String? pushTargetOf(Map<String, dynamic> data) {
+  final open = '${data['open'] ?? ''}';
+  if (_pushTabs.contains(open) || open == 'play') return open;
+  if (open != 'link') return null;
+  final url = '${data['url'] ?? ''}';
+  final uri = Uri.tryParse(url);
+  return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty
+      ? url
+      : null;
 }
 
 bool _started = false;
@@ -43,6 +61,11 @@ Future<void> startPushOpen() async {
 
 Future<void> _open(Map<String, dynamic> data) async {
   unawaited(reportPush(data, 'opened'));
+  final target = pushTargetOf(data);
+  if (target != null) {
+    await _openTarget(target);
+    return;
+  }
   // A Tips alert opens the Tips tab (and that tip's analysis), not the match.
   if ('${data['type'] ?? ''}' == 'tips') {
     await _openTips(data);
@@ -69,6 +92,24 @@ Future<void> _open(Map<String, dynamic> data) async {
     final nav = appNavigatorKey.currentState;
     if (nav == null) return;
     await nav.push(MaterialPageRoute<void>(builder: (_) => MatchScreen(match)));
+  } catch (_) {}
+}
+
+Future<void> _openTarget(String target) async {
+  try {
+    AdService.instance.openedFromNotification();
+    for (var i = 0; i < 40 && appNavigatorKey.currentState == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+    if (_pushTabs.contains(target)) {
+      appNavigatorKey.currentState?.popUntil((r) => r.isFirst);
+      tipsTabRequest.value = target;
+    } else if (target == 'play') {
+      await openStore();
+    } else {
+      // The owner's own link (news or a promotion), in the phone's browser.
+      await launchUrl(Uri.parse(target), mode: LaunchMode.externalApplication);
+    }
   } catch (_) {}
 }
 

@@ -310,7 +310,7 @@ class _HomeShellState extends State<HomeShell> {
     final pending = tipsTabRequest.value;
     if (pending != null) {
       tipsTabRequest.value = null;
-      if (pending == 'tips' && _showTips) _tab = 'tips';
+      if (pending != 'tips' || _showTips) _tab = pending;
     }
   }
 
@@ -365,9 +365,9 @@ class _HomeShellState extends State<HomeShell> {
     final want = tipsTabRequest.value;
     if (want == null || !mounted) return;
     tipsTabRequest.value = null;
-    if (want == 'tips' && _showTips) {
+    if (want != 'tips' || _showTips) {
       setState(() {
-        _tab = 'tips';
+        _tab = want;
         _barVisible = true;
       });
     }
