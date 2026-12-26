@@ -29,6 +29,7 @@ jobs:
           node notify-worker/tips.test.mjs
           node notify-worker/early.test.mjs
           node notify-worker/big.test.mjs
+          node notify-worker/app.test.mjs
 
       - name: Find or create the database
         run: |
