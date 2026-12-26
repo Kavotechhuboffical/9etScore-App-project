@@ -15,6 +15,11 @@ import 'config.dart';
 /// Set by the build workflow. 0 (not set) is never blocked.
 const int kBuildNumber = int.fromEnvironment('BUILD_NUMBER');
 
+/// Shown on the About page: the version, then the build number under it.
+const String versionText = kBuildNumber > 0
+    ? 'Version $appVersion\nBuild $kBuildNumber'
+    : 'Version $appVersion';
+
 class AppConfig {
   final bool adsOn;
   final int gapMinutes;
