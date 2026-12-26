@@ -355,7 +355,7 @@ export function buildMessage(a) {
   const noTag = a.type === 'goal' || a.type === 'red_card' || a.type === 'yellow_card';
   const message = {
     notification: { title: a.title, body: a.body || '', ...(a.image ? { image: a.image } : {}) },
-    data: { type: String(a.type), matchId: String(a.matchId || ''), leagueCode: String(a.league || ''), ...(a.nid ? { nid: String(a.nid) } : {}) },
+    data: { type: String(a.type), matchId: String(a.matchId || ''), leagueCode: String(a.league || ''), ...(a.nid ? { nid: String(a.nid) } : {}), ...(a.open ? { open: String(a.open) } : {}), ...(a.url ? { url: String(a.url) } : {}) },
     android: {
       priority: 'HIGH',
       notification: {

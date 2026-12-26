@@ -48,6 +48,26 @@ assert.equal(d.sent[0].ok, 1);
 assert.equal(d.sent[0].received, 1);
 assert.equal(d.sent[0].opened, 1);
 
+// What a tap opens.
+assert.equal((await call('/admin/api/send', { title: 'a', body: 'b', open: 'nowhere' }, token)).status, 400);
+assert.equal((await call('/admin/api/send', { title: 'a', body: 'b', open: 'link', url: 'http://x.com' }, token)).status, 400);
+await call('/admin/api/send', { title: 'a', body: 'b', open: 'link', url: 'https://example.com/promo' }, token);
+const { buildMessage } = await import('./worker.js');
+assert.equal(buildMessage(pushed).message.data.open, 'link');
+assert.equal(buildMessage(pushed).message.data.url, 'https://example.com/promo');
+await call('/admin/api/send', { title: 'a', body: 'b', open: 'tables', url: 'https://ignored.com' }, token);
+assert.equal(pushed.url, '');
+
+// Feedback: unread is counted until it is marked as read.
+db.exec("INSERT INTO feedback (at, message) VALUES (1, 'first'), (2, 'second')");
+assert.equal((await call('/admin/api/data', null, token)).unread, 2);
+assert.equal((await call('/admin/api/read', { id: 2 })).status, 401);
+await call('/admin/api/read', { id: 2 }, token);
+await call('/admin/api/read', { id: 2 }, token);
+const after = await call('/admin/api/data', null, token);
+assert.equal(after.unread, 1);
+assert.deepEqual(after.feedback.map((f) => [f.id, f.seen]), [[1, 0], [2, 1]]);
+
 // The page's own script must be valid JavaScript.
 const html = await (await admin(env, req('/admin'), send)).text();
 new Function(html.split('<script>')[1].split('</script>')[0]);

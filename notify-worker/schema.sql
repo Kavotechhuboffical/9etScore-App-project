@@ -106,3 +106,6 @@ CREATE TABLE IF NOT EXISTS installs (id TEXT PRIMARY KEY, first_at INTEGER NOT N
 CREATE INDEX IF NOT EXISTS installs_first ON installs (first_at);
 CREATE TABLE IF NOT EXISTS app_config (id INTEGER PRIMARY KEY, ads_on INTEGER NOT NULL, gap_minutes INTEGER NOT NULL, min_build INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS app_reports (nid INTEGER NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY (nid, kind, id));
+
+-- Feedback the owner has marked as read.
+CREATE TABLE IF NOT EXISTS feedback_read (id INTEGER PRIMARY KEY);
