@@ -228,8 +228,11 @@ class SummaryTab extends StatelessWidget {
       case EventKind.sub:
         icon = Icon(Icons.swap_vert, size: 18, color: C.muted);
         title = 'Substitution';
-        sub = e.text.isNotEmpty
-            ? e.text
+        // The feed can end its line with the word already shown as the title.
+        final line =
+            e.text.replaceFirst(RegExp(r'\s*Substitution\.?$'), '').trim();
+        sub = line.isNotEmpty
+            ? line
             : [_teamName(e.teamId), e.player]
                 .where((s) => s.isNotEmpty)
                 .join(' · ');
