@@ -1,44 +1,43 @@
 import 'package:flutter/material.dart';
 
-import '../theme.dart';
+/// Words on the cover. It is a night scene in light and dark mode alike.
+const Color coverInk = Colors.white;
+const Color coverMuted = Color(0xFFD5DEEA);
 
-/// Our own cover behind the match header: a soft colour wash and pitch lines.
+/// Stadium lights: a night sky, two floodlights and a teal glow on the pitch.
 /// It is drawn in code, so it adds no picture to the app.
 class MatchCoverPainter extends CustomPainter {
-  final bool dark;
-  const MatchCoverPainter({required this.dark});
+  const MatchCoverPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
-    final box = Offset.zero & size;
+    final w = size.width, h = size.height;
     canvas.save();
-    canvas.clipRect(box);
-    canvas.drawRect(
-        box,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              C.primary.withAlpha(dark ? 80 : 45),
-              C.primary.withAlpha(8),
-              C.gold.withAlpha(dark ? 60 : 40),
-            ],
-          ).createShader(box));
-    final line = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5
-      ..color = C.primary.withAlpha(dark ? 60 : 40);
-    final mid = size.center(Offset.zero);
-    final h = size.height;
-    canvas.drawLine(Offset(mid.dx, 0), Offset(mid.dx, h), line);
-    canvas.drawCircle(mid, h * 0.36, line);
-    for (final x in [0.0, size.width - 46]) {
-      canvas.drawRect(Rect.fromLTWH(x, h * 0.2, 46, h * 0.6), line);
+    canvas.clipRect(Offset.zero & size);
+    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF071226));
+    final beam = Paint()..color = const Color(0x219CC4FF);
+    canvas.drawPath(
+        Path()..addPolygon([Offset(w * .08, 0), Offset(-w * .10, h), Offset(w * .44, h)], true),
+        beam);
+    canvas.drawPath(
+        Path()..addPolygon([Offset(w * .92, 0), Offset(w * .56, h), Offset(w * 1.10, h)], true),
+        beam);
+    for (final x in [w * .08, w * .92]) {
+      final lamp = Rect.fromCircle(center: Offset(x, 4), radius: 48);
+      canvas.drawCircle(
+          lamp.center,
+          48,
+          Paint()
+            ..shader = const RadialGradient(
+                    colors: [Color(0x99BFD9FF), Color(0x00BFD9FF)])
+                .createShader(lamp));
     }
+    final glow = Rect.fromCenter(
+        center: Offset(w / 2, h), width: w * 1.3, height: h * .36);
+    canvas.drawOval(glow, Paint()..color = const Color(0x3819A796));
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(MatchCoverPainter old) => old.dark != dark;
+  bool shouldRepaint(MatchCoverPainter old) => false;
 }
