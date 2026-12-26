@@ -7,7 +7,10 @@ tabs follow the finger, Scores jumps past empty days and fades them, followed te
 Files: lib/screens/match_screen.dart, lib/screens/scores_screen.dart, lib/screens/favorites_screen.dart,
 lib/widgets/match_cover.dart (new). Send Claude any red build text.
 
-### Web admin (design approved, NOT built yet)
+### Web admin STEP 1 BUILT (26 Dec): notify-worker/admin.js at /admin (sign in, feedback, send to all).
+STEP 2 NOT built: install count, ads on/off and timing, force update, received and opened results (need app code).
+
+### Web admin plan
 A website where only the owner signs in and controls the app while people use it. Dark, professional, native
 Android look in 9etScore teal and gold. Keep it light on the server. A screen prototype was made (other account may
 not open it, so upload screenshots).
