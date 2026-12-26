@@ -844,7 +844,8 @@ export async function tipsJson(store, now) {
     try { return JSON.parse(s); } catch (_) { return null; }
   };
   const tips = rows.map((r) => {
-    if (r.status === 'won' || r.status === 'lost') record[r.tier][r.status]++;
+    // Risky tips show their result but stay out of the 30 days record.
+    if (r.strength !== 'risky' && (r.status === 'won' || r.status === 'lost')) record[r.tier][r.status]++;
     const recentRow = r.kick >= now - 2 * DAY_MS;
     return {
       id: r.id,

@@ -56,7 +56,7 @@ export function pickBig(m, est, hf, af, ms, timed) {
   list.sort((a, b) => b.lift - a.lift);
   const best = list[0];
   if (timed && (!best || timed.chance / 100 / TIMED[timed.market].base > best.lift)) return { ...timed, tier: 'big' };
-  if (!best) return none('No market is clear enough for this match.');
+  if (!best) return risky(m, est, ms);
   const strong = best.p >= best.bar + 0.05 && ms.length >= 3;
   return {
     market: best.market, tier: 'big', label: best.label, strength: strong ? 'strong' : 'good',
@@ -65,12 +65,30 @@ export function pickBig(m, est, hf, af, ms, timed) {
   };
 }
 
+// Hard to call: still give the best choice, marked Risky. Model chance and past meetings count equally.
+function risky(m, est, ms) {
+  const picks = [['b_dc_h', `${m.home.name} or draw`], ['b_dc_a', `${m.away.name} or draw`], ['b_either', `${m.home.name} or ${m.away.name} to win`]]
+    .map(([market, label]) => {
+      const win = BIG_MARKETS[market];
+      const p = chanceOf(win, est);
+      const hit = ms.filter((x) => win(x.hg, x.ag)).length;
+      return { market, label, p, hit, score: ms.length < 3 ? p : (p + hit / ms.length) / 2 };
+    }).sort((a, b) => b.score - a.score);
+  const best = picks[0];
+  const text = ms.length < 3 ? 'This match is hard to call. This is the best choice from recent games.'
+    : `This match is hard to call. This choice came true in ${best.hit} of the last ${ms.length} meetings.`;
+  return {
+    market: best.market, tier: 'big', label: best.label, strength: 'risky', passed: 0, total: 0,
+    chance: Math.round(best.p * 100), lift: 0, reasons: [{ ok: false, title: 'Risky match', text }],
+  };
+}
+
 function none(text) {
   return { market: 'none', tier: 'big', label: 'No tip, too risky', strength: 'none', passed: 0, total: 0, chance: 0, reasons: [{ ok: false, title: 'Better to skip', text }] };
 }
 
 export function chooseBig(rows) {
-  const rank = (r) => (r.b.market === 'none' ? 0 : 100 + r.b.chance);
+  const rank = (r) => (r.b.market === 'none' ? 0 : (r.b.strength === 'risky' ? 100 : 200) + r.b.chance);
   let timed = 0;
   return rows.filter((r) => r.b).sort((a, b) => rank(b) - rank(a) || a.kick - b.kick)
     .filter((r) => !TIMED[r.b.market] || timed++ < 2).slice(0, BIG_MAX);
