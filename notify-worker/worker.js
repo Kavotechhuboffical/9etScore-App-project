@@ -11,6 +11,7 @@
 //
 // Web address (same name as the relay's workers.dev address):
 //   /                          health check
+//   /config /ping /report      used by the app (public, see app.js)
 //   /run?key=KEY&dry=1         one pass, shows what WOULD be sent (nothing sent or saved)
 //   /test?key=KEY&topic=test   sends one test notification to a topic
 //   /tips                      today's and recent Tips with their record and lock times (public, read by the app)
@@ -21,6 +22,7 @@
 //   /tips/run?key=KEY&dry=1&debug=1   the same, and explains why the first matches did or did not pass
 
 import { admin } from './admin.js';
+import { appRoutes } from './app.js';
 import { tipsTick, d1Store, tipsJson, resetEmptyDay } from './tips.js';
 
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
@@ -353,7 +355,7 @@ export function buildMessage(a) {
   const noTag = a.type === 'goal' || a.type === 'red_card' || a.type === 'yellow_card';
   const message = {
     notification: { title: a.title, body: a.body || '', ...(a.image ? { image: a.image } : {}) },
-    data: { type: String(a.type), matchId: String(a.matchId || ''), leagueCode: String(a.league || '') },
+    data: { type: String(a.type), matchId: String(a.matchId || ''), leagueCode: String(a.league || ''), ...(a.nid ? { nid: String(a.nid) } : {}) },
     android: {
       priority: 'HIGH',
       notification: {
@@ -559,6 +561,12 @@ export default {
     }
     if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) {
       try { return await admin(env, request, sendFcm); } catch (e) { return json({ error: 'Server error. Try again.' }, 500); }
+    }
+    if (['/config', '/ping', '/report'].includes(url.pathname)) {
+      try {
+        const res = await appRoutes(env, request);
+        if (res) return res;
+      } catch (e) { return json({ ok: false }, 500); }
     }
     const authed = env.ADMIN_KEY && url.searchParams.get('key') === env.ADMIN_KEY;
     if (!authed) return json({ error: 'key missing or wrong' }, 401);

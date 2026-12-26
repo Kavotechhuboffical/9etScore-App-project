@@ -99,3 +99,10 @@ CREATE TABLE IF NOT EXISTS big_tips (
 -- Web admin: wrong sign in tries, and messages the owner sent.
 CREATE TABLE IF NOT EXISTS admin_fails (ip TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS admin_sent (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, ok INTEGER NOT NULL);
+
+-- Web admin step 2: one row per installed app (random ID made by the app),
+-- the owner's controls, and who received or opened each notification.
+CREATE TABLE IF NOT EXISTS installs (id TEXT PRIMARY KEY, first_at INTEGER NOT NULL, last_at INTEGER NOT NULL, build INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS installs_first ON installs (first_at);
+CREATE TABLE IF NOT EXISTS app_config (id INTEGER PRIMARY KEY, ads_on INTEGER NOT NULL, gap_minutes INTEGER NOT NULL, min_build INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS app_reports (nid INTEGER NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY (nid, kind, id));
