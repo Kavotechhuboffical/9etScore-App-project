@@ -568,9 +568,9 @@ class TipStats {
 }
 
 /// Counts the settled tips of one tier ('safe' or 'bold').
-TipStats tipStats(List<TipItem> tips, String tier) {
-  // Risky tips are left out of the record.
-  final mine = tips.where((t) => t.tier == tier && !t.isRisky).toList()
+TipStats tipStats(List<TipItem> tips, String tier, {bool risky = false}) {
+  // Risky tips have a record of their own, apart from the main one.
+  final mine = tips.where((t) => t.tier == tier && t.isRisky == risky).toList()
     ..sort((a, b) => b.kick.compareTo(a.kick));
   var won = 0, lost = 0, voided = 0;
   final settled = <TipItem>[];
