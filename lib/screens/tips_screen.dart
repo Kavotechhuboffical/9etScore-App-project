@@ -1225,6 +1225,7 @@ class TipRecordScreen extends StatefulWidget {
 
 class _TipRecordScreenState extends State<TipRecordScreen> {
   late int _tab = widget.initialTab; // 0 Safe, 1 Bold, 2 Big Teams
+  bool _risky = false; // Big Teams only: show the Risky record
 
   @override
   Widget build(BuildContext context) {
@@ -1246,11 +1247,23 @@ class _TipRecordScreenState extends State<TipRecordScreen> {
                       icon: Icon(Icons.arrow_back, color: C.ink),
                     ),
                     Expanded(
+                      child: Row(children: [
+                    Flexible(
                       child: Text('Track record',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                              fontSize: 20,
+                              fontSize: 17,
                               fontWeight: FontWeight.w700,
                               color: C.ink)),
+                    ),
+                    // Only Big Teams has Risky tips.
+                    if (_tab == 2) ...[
+                      const SizedBox(width: 8),
+                      _recordChoice('Main', false),
+                      _recordChoice('Risky', true),
+                    ],
+                      ]),
                     ),
                     IconButton(
                       tooltip: 'About this record',
@@ -1269,6 +1282,29 @@ class _TipRecordScreenState extends State<TipRecordScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// The picked word is green and bolder.
+  Widget _recordChoice(String label, bool risky) {
+    final on = _risky == risky;
+    return Semantics(
+      selected: on,
+      child: TextButton(
+        style: TextButton.styleFrom(
+            minimumSize: const Size(44, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 7)),
+        onPressed: () {
+          if (on) return;
+          HapticFeedback.selectionClick();
+          setState(() => _risky = risky);
+        },
+        child: Text(label,
+            style: TextStyle(
+                fontSize: 15,
+                fontWeight: on ? FontWeight.w800 : FontWeight.w500,
+                color: on ? C.primary : C.muted)),
       ),
     );
   }
@@ -1323,12 +1359,13 @@ class _TipRecordScreenState extends State<TipRecordScreen> {
     final hasBig = d.tips.any((t) => t.tier == 'big');
     if (_tab == 2 && !hasBig) _tab = 0;
     final tier = const ['safe', 'bold', 'big'][_tab];
-    final st = tipStats(d.tips, tier);
+    final risky = _tab == 2 && _risky;
+    final st = tipStats(d.tips, tier, risky: risky);
     final listed = d.tips
         .where((t) =>
             t.tier == tier &&
             !t.isPending &&
-            !t.isRisky &&
+            t.isRisky == risky &&
             t.market != 'none')
         .toList()
       ..sort((a, b) => b.kick.compareTo(a.kick));
@@ -1339,7 +1376,7 @@ class _TipRecordScreenState extends State<TipRecordScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverPersistentHeader(
-              pinned: true, delegate: _RecordHeader(_tabs(hasBig), st)),
+              pinned: true, delegate: _RecordHeader(_tabs(hasBig), st, risky)),
           SliverList(
             delegate: SliverChildListDelegate([
               if (listed.isNotEmpty) ...[
@@ -1360,7 +1397,8 @@ class _TipRecordScreenState extends State<TipRecordScreen> {
 class _RecordHeader extends SliverPersistentHeaderDelegate {
   final Widget tabs;
   final TipStats st;
-  _RecordHeader(this.tabs, this.st);
+  final bool risky;
+  _RecordHeader(this.tabs, this.st, this.risky);
 
   @override
   double get minExtent => 100;
@@ -1449,7 +1487,7 @@ class _RecordHeader extends SliverPersistentHeaderDelegate {
                     child: Opacity(
                       opacity: fade,
                       child: Text(
-                          'won, ${st.won} of ${st.played} finished tips in the last 30 days',
+                          'won, ${st.won} of ${st.played} finished ${risky ? 'risky ' : ''}tips in the last 30 days',
                           style: TextStyle(fontSize: 13, color: C.muted)),
                     ),
                   ),
