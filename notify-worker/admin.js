@@ -110,30 +110,39 @@ export async function admin(env, request, send) {
 }
 
 const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>9etScore Admin</title><style>
-:root{color-scheme:dark;--a:#4FD8C4;--s:#151B22;--l:#252E39;--m:#A9B4C2;--g:#E8BC62}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:#0B0F14;color:#EEF2F6;font:16px Roboto,system-ui,sans-serif}
+:root{color-scheme:dark;--a:#4FD8C4;--s:#151B22;--l:#252E39;--m:#A9B4C2;--g:#E8BC62;--bg:#0B0F14;--ink:#EEF2F6;--on:#00201C;--pill:#1F4E48;--off:#4A5565}
+:root[data-theme=light]{color-scheme:light;--a:#0E7A73;--s:#FFFFFF;--l:#E2E6EE;--m:#4B5768;--g:#855A08;--bg:#F5F6FB;--ink:#14213D;--on:#FFFFFF;--pill:#CDEDE8;--off:#8A94A6}
+#theme{position:fixed;top:14px;right:max(12px,calc(50% - 228px));z-index:3;width:44px;height:44px;border-radius:22px;background:var(--s);color:var(--ink);display:flex;align-items:center;justify-content:center}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px Roboto,system-ui,sans-serif}
 main{max-width:480px;margin:auto;padding:0 20px 112px}
-h1{position:sticky;top:0;z-index:2;background:#0B0F14;margin:0 0 8px;padding:20px 0 14px;font-size:22px;font-weight:500}
+h1{position:sticky;top:0;z-index:2;background:var(--bg);margin:0 0 8px;padding:20px 0 14px;font-size:22px;font-weight:500}
 h2{font-size:14px;font-weight:500;color:var(--m);margin:24px 0 8px}p,small{color:var(--m)}small{display:block;font-size:13px;margin-top:2px}
 label{display:block;font-size:13px;color:var(--m)}
-input,textarea,select{width:100%;margin:4px 0 16px;padding:16px;border:0;border-bottom:2px solid var(--a);border-radius:8px 8px 0 0;background:var(--s);color:#EEF2F6;font:16px Roboto,system-ui,sans-serif}
+input,textarea,select{width:100%;margin:4px 0 16px;padding:16px;border:0;border-bottom:2px solid var(--a);border-radius:8px 8px 0 0;background:var(--s);color:var(--ink);font:16px Roboto,system-ui,sans-serif}
 button{font:500 15px Roboto,system-ui,sans-serif;border:0;cursor:pointer}button:disabled{opacity:.5}
-.go{width:100%;min-height:48px;margin-top:8px;border-radius:24px;background:var(--a);color:#00201C}
+.go{width:100%;min-height:48px;margin-top:8px;border-radius:24px;background:var(--a);color:var(--on)}
 .link{display:block;background:none;color:var(--a);min-height:48px;padding:0}
 .card{background:var(--s);border-radius:16px;padding:18px;margin:10px 0;overflow-wrap:anywhere}
 .big{font-size:56px;font-weight:500;line-height:1.15}#today{color:var(--g);font-weight:500}
 .row{display:flex;align-items:center;gap:16px;min-height:68px;padding:10px 0;border-bottom:1px solid var(--l)}.grow{flex:1;min-width:0;overflow-wrap:anywhere}
 svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.row>svg{color:var(--a)}
-input[type=checkbox]{appearance:none;flex:none;width:52px;height:32px;margin:0;padding:0;border:0;border-radius:16px;background:#4A5565;position:relative;cursor:pointer}
+input[type=checkbox]{appearance:none;flex:none;width:52px;height:32px;margin:0;padding:0;border:0;border-radius:16px;background:var(--off);position:relative;cursor:pointer}
 input[type=checkbox]:before{content:"";position:absolute;width:24px;height:24px;top:4px;left:4px;border-radius:12px;background:#fff;transition:left .15s}
-input[type=checkbox]:checked{background:var(--a)}input[type=checkbox]:checked:before{left:24px;background:#00201C}
+input[type=checkbox]:checked{background:var(--a)}input[type=checkbox]:checked:before{left:24px;background:var(--on)}
 .stats{display:flex;margin-top:14px}.stats div{flex:1;font-size:26px;font-weight:500}.stats small{font-weight:400}.stats div+div{color:var(--a)}
-.read{margin-top:12px;min-height:40px;padding:0 20px;border-radius:20px;background:var(--a);color:#00201C}.seen{opacity:.55}
+.read{margin-top:12px;min-height:40px;padding:0 20px;border-radius:20px;background:var(--a);color:var(--on)}.seen{opacity:.55}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--s);padding:10px 0 calc(12px + env(safe-area-inset-bottom))}
 nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;color:var(--m);font-size:12px}
-nav span{display:flex;align-items:center;justify-content:center;width:64px;height:32px;border-radius:16px}nav .on{color:#EEF2F6}nav .on span{background:#1F4E48}
+nav span{display:flex;align-items:center;justify-content:center;width:64px;height:32px;border-radius:16px}nav .on{color:var(--ink)}nav .on span{background:var(--pill)}
 #in{padding-top:14vh}[hidden]{display:none!important}#note{color:var(--g);text-align:center}
-</style></head><body><main>
+</style><script>
+// Follows the browser until the button is used; then the choice is remembered.
+var mq=matchMedia('(prefers-color-scheme: light)');
+function saved(){try{return localStorage.getItem('theme')}catch(e){return null}}
+function paint(t){t=t||saved()||(mq.matches?'light':'dark');document.documentElement.dataset.theme=t;var b=document.getElementById('theme');if(b)b.textContent=t==='light'?'☾':'☀'}
+paint();mq.addEventListener('change',function(){paint()});
+</script></head><body><button id="theme" aria-label="Change light or dark mode"></button><main>
 <section id="in"><h1>9etScore Admin</h1><p>Sign in to manage your app</p><label>Password<input id="pw" type="password" autocomplete="current-password"></label><label>6 digit code from your phone<input id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label><button class="go" id="login">Sign in</button></section>
 <section id="home" hidden><h1>Overview</h1><div class="card"><small>Total installs</small><div class="big" id="total">0</div><small id="today"></small></div><div class="row"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4v6M8 14v6"/></svg><div class="grow"><div>Ads</div><small id="adstate"></small></div></div><div class="row"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg><div class="grow"><div>Latest version</div><small id="latest"></small></div></div><div class="row"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><div class="grow"><div>New feedback</div><small id="nfb"></small></div></div><div class="row"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17v-6a6 6 0 0112 0v6l2 1H4zM10 21h4"/></svg><div class="grow"><div>Last notification</div><small id="last"></small></div></div><button class="link" data-go="res">View results</button></section>
 <section id="fb" hidden><h1>Feedback</h1><div id="list"></div></section>
@@ -162,5 +171,6 @@ $('send').onclick=async()=>{const title=$('title').value.trim(),body=$('body').v
 $('force').onchange=()=>{$('forcebox').hidden=!$('force').checked};
 $('save').onclick=async()=>{const adsOn=$('ads').checked,gapMinutes=Number($('gap').value),minBuild=$('force').checked?Number($('min').value):0;if($('force').checked&&!(minBuild>0))return note('Open the new app on a phone first, then turn force update on.');if(!confirm('Change the app for everyone?\\nAds: '+(adsOn?'on':'off')+'\\nMinutes between ads: '+gapMinutes+'\\nForce update: '+(minBuild?'on, below build '+minBuild:'off')))return;$('save').disabled=true;try{await api('config',{adsOn,gapMinutes,minBuild});await load();note('Saved. Phones pick it up when they next open the app.')}catch(e){note(e.message)}$('save').disabled=false};
 for(const b of $('nav').children)b.onclick=()=>{note('');show(b.dataset.t);load().catch((e)=>note(e.message))};
+paint();$('theme').onclick=()=>{const t=document.documentElement.dataset.theme==='light'?'dark':'light';try{localStorage.setItem('theme',t)}catch(e){}paint(t)};
 if(token)load().then(()=>show('home')).catch(()=>show('in'));
 </script></body></html>`;
