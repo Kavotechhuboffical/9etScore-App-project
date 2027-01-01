@@ -13,7 +13,7 @@ main{max-width:960px;margin:20px auto;display:grid;grid-template-columns:220px 1
 .box{background:var(--s);border:1px solid var(--b);border-radius:12px;overflow:hidden}
 button{font:inherit;color:inherit;background:var(--s);border:1px solid var(--b);border-radius:20px;min-height:40px;padding:0 16px;cursor:pointer;white-space:nowrap}
 button.on{background:var(--p);color:var(--on)}
-.bar{display:flex;gap:8px;padding:10px 16px;overflow-x:auto}
+.bar{display:flex;gap:8px;padding:10px 16px;overflow-x:auto;scrollbar-width:none}
 aside button{display:block;width:100%;border:0;border-radius:0;text-align:left;min-height:46px}
 .band{background:var(--band);color:var(--m);font-weight:700;font-size:13px;padding:8px 16px}
 .row{display:flex;align-items:center;padding:10px 16px;border-bottom:1px solid var(--b)}
@@ -27,7 +27,15 @@ nav{position:fixed;bottom:0;left:0;right:0;background:var(--s);border-top:1px so
 <header><b>9etScore</b><nav><a href="#scores" id="nScores">Scores</a><a href="#tips" id="nTips">Tips</a></nav><a class="get" href="index.html">Get the app</a></header>
 <main><aside class="box" id="side"></aside><section class="box"><div class="bar" id="days"></div><div class="bar" id="filters"></div><div id="list"></div></section></main>
 <script>
+const RELAY='https://9etscore-relay.godstimesampsonsunju.workers.dev/site/apis/site/v2/sports/soccer/';
 const ESPN='https://site.api.espn.com/apis/site/v2/sports/soccer/';
+// Ask the 9etScore relay first, then ESPN directly, the same as the app does.
+async function feed(path){
+  for(const base of [RELAY,ESPN]){
+    try{const r=await fetch(base+path,{signal:AbortSignal.timeout(12000)});if(r.ok)return await r.json()}catch(e){}
+  }
+  throw new Error('no data');
+}
 const TIPS='https://9etscore-notify.godstimesampsonsunju.workers.dev/tips';
 const L={'eng.1':'Premier League','esp.1':'La Liga','ita.1':'Serie A','ger.1':'Bundesliga','uefa.champions':'Champions League','nga.1':'NPFL'};
 let day=0,league='',status='All',tier='safe',run=0;
@@ -47,7 +55,7 @@ function team(c,started){
 async function scores(mine){
   const want=dateOf(day),range=ymd(dateOf(day-1))+'-'+ymd(dateOf(day+1));
   const codes=league?[league]:Object.keys(L);
-  const res=await Promise.allSettled(codes.map(c=>fetch(ESPN+c+'/scoreboard?limit=200&dates='+range).then(r=>{if(!r.ok)throw 0;return r.json()})));
+  const res=await Promise.allSettled(codes.map(c=>feed(c+'/scoreboard?limit=200&dates='+range)));
   if(mine!==run)return;
   let html='';
   res.forEach((r,i)=>{
