@@ -54,13 +54,28 @@ function team(c,started){
 }
 async function scores(mine){
   const date=ymd(dateOf(day));
-  const codes=league?[league]:Object.keys(L);
+  const codes=league?[league]:['all'];
   const res=await Promise.allSettled(codes.map(c=>feed(c+'/scoreboard?dates='+date)));
   if(mine!==run)return;
   let html='';
-  res.forEach((r,i)=>{
-    if(r.status!=='fulfilled')return;
-    const rows=(r.value.events||[]).filter(e=>{
+  // Put each match under its competition. The "all" feed mixes every league.
+  const groups=new Map();
+  const d=res[0].status==='fulfilled'?res[0].value:{};
+  const names={};for(const l of d.leagues||[])names[l.id]=l.name;
+  const pretty=x=>String(x||'').replace(/^\d{4}(-\d{2})?-/,'').replace(/-/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+  for(const e of d.events||[]){
+    const id=(/l:(\d+)/.exec(e.uid||'')||[])[1];
+    const name=league?L[league]:names[id]||pretty(e.season&&e.season.slug)||'Other matches';
+    const key=league||id||name;
+    if(!groups.has(key))groups.set(key,{name,events:[]});
+    groups.get(key).events.push(e);
+  }
+  // The popular leagues come first, then the rest by name.
+  const top=Object.values(L).concat('English Premier League','Spanish LALIGA','Italian Serie A','German Bundesliga','UEFA Champions League');
+  const rank=g=>top.includes(g.name)?0:1;
+  [...groups.values()].sort((x,y)=>rank(x)-rank(y)||x.name.localeCompare(y.name)).forEach(g=>{
+
+    const rows=g.events.sort((x,y)=>new Date(x.date)-new Date(y.date)).filter(e=>{
       const s=e.status.type.state;
       return (status==='All'||(status==='Live'&&s==='in')||(status==='FT'&&s==='post'));
     }).map(e=>{
@@ -69,10 +84,10 @@ async function scores(mine){
       const started=t.state==='in'||(t.state==='post'&&t.completed);
       return `<div class="row"><div class="time">${esc(when)}</div><div class="teams">${team(cs.find(c=>c.homeAway==='home'),started)}${team(cs.find(c=>c.homeAway==='away'),started)}</div></div>`;
     });
-    if(rows.length)html+=`<div class="band">${L[codes[i]]}</div>`+rows.join('');
+    if(rows.length)html+=`<div class="band">${esc(g.name)}</div>`+rows.join('');
   });
-  const failed=codes.filter((c,i)=>res[i].status!=='fulfilled').map(c=>L[c]);
-  if(failed.length)html+=`<div class="note">Could not load: ${failed.join(', ')}. We will try again in a minute.</div>`;
+  const failed=res[0].status!=='fulfilled';
+  if(failed)html='<div class="note">Could not load matches. We will try again in a minute.</div>';
   $('list').innerHTML=html||'<div class="note">No matches to show here. Try another day.</div>';
 }
 async function tips(mine){
