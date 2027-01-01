@@ -357,11 +357,13 @@ function optionsFor(m, hf, af, ms) {
 // Bold one; then the market the numbers like MOST compared with an average match (p / base) wins. That
 // is what turns a clearly stronger side into "X to win" instead of a goals tip, and a goals-heavy match
 // with no clear side into Over / Both teams to score.
-function pick(m, est, options, hf, af) {
+function pick(m, est, options, hf, af, ms) {
   const found = [];
   for (const o of options) {
     // Both team checks must pass. The meetings check can make it stronger.
     if (!o.checks[0].ok || !o.checks[1].ok) continue;
+    // Over 1.5 also needs proof from the meetings: 5 on record and every one with 2 or more goals.
+    if (o.market === 'over15' && !(ms.length >= 5 && ms.every((x) => x.hg + x.ag >= 2))) continue;
     const t = tierOf(o.spec, o.p);
     if (!t) continue;
     const passedEvidence = o.checks.filter((c) => c.ok).length;
@@ -401,7 +403,7 @@ export function analyse(m, summary) {
   if (hf.length < 5 || af.length < 5) return null;
   const ms = meetingsOf(summary, m.home.id, m.away.id);
   const { est, options } = optionsFor(m, hf, af, ms);
-  return pick(m, est, options, hf, af);
+  return pick(m, est, options, hf, af, ms);
 }
 
 // Goal timelines of past matches, from the cache first. `budget.left` counts outside calls.
@@ -472,7 +474,7 @@ export function explain(m, summary) {
       if (!best || w > best.w) best = { w, text: `${o.label}: ${o.checks[0].w} and ${o.checks[1].w} (need both to pass)` };
     }
     out.closest = best && best.text;
-    const c = pick(m, est, options, hf, af);
+    const c = pick(m, est, options, hf, af, ms);
     out.passes = !!c;
     if (c) out.picked = `${c.label} (${c.tier}, ${c.strength}, about ${c.chance} percent)`;
   } else {

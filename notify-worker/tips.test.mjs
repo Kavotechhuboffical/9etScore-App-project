@@ -53,6 +53,16 @@ const T = Date.parse('2026-12-09T15:00:00Z');
   assert.deepEqual(c.goals.home, [5, 4, 5, 4, 5]);
 }
 
+// ---- Over 1.5 needs 5 meetings, all with 2+ goals ----
+{
+  const busy = [[3, 2], [2, 2], [4, 1], [3, 1], [2, 3]];
+  const good = [[3, 1], [2, 2], [3, 2], [1, 3], [2, 2]];
+  for (const meetings of [[...good.slice(0, 4), [0, 0]], [...good.slice(0, 4), [1, 0]], good.slice(0, 4), []]) {
+    const c = analyse(match('n', T), summary(busy, busy, meetings));
+    assert.notEqual(c && c.market, 'over15');
+  }
+}
+
 // ---- no meeting data: "good" with 2 team checks plus the numbers ----
 {
   const busy = [[3, 2], [2, 2], [4, 1], [3, 1], [2, 3]];
