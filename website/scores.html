@@ -53,16 +53,16 @@ function team(c,started){
   return `<div class="team">${logo}<span>${esc(c.team.displayName)}</span><b>${started?esc(c.score):''}</b></div>`;
 }
 async function scores(mine){
-  const want=dateOf(day),range=ymd(dateOf(day-1))+'-'+ymd(dateOf(day+1));
+  const date=ymd(dateOf(day));
   const codes=league?[league]:Object.keys(L);
-  const res=await Promise.allSettled(codes.map(c=>feed(c+'/scoreboard?limit=200&dates='+range)));
+  const res=await Promise.allSettled(codes.map(c=>feed(c+'/scoreboard?dates='+date)));
   if(mine!==run)return;
   let html='';
   res.forEach((r,i)=>{
     if(r.status!=='fulfilled')return;
     const rows=(r.value.events||[]).filter(e=>{
       const s=e.status.type.state;
-      return new Date(e.date).toDateString()===want.toDateString()&&(status==='All'||(status==='Live'&&s==='in')||(status==='FT'&&s==='post'));
+      return (status==='All'||(status==='Live'&&s==='in')||(status==='FT'&&s==='post'));
     }).map(e=>{
       const t=e.status.type,cs=e.competitions[0].competitors;
       const when=t.state==='pre'&&t.name==='STATUS_SCHEDULED'?hm(e.date):t.state==='in'?(t.name==='STATUS_HALFTIME'?'HT':e.status.displayClock):t.shortDetail;
@@ -71,8 +71,8 @@ async function scores(mine){
     });
     if(rows.length)html+=`<div class="band">${L[codes[i]]}</div>`+rows.join('');
   });
-  const failed=res.filter(r=>r.status!=='fulfilled').length;
-  if(failed)html+='<div class="note">Some matches could not load. We will try again in a minute.</div>';
+  const failed=codes.filter((c,i)=>res[i].status!=='fulfilled').map(c=>L[c]);
+  if(failed.length)html+=`<div class="note">Could not load: ${failed.join(', ')}. We will try again in a minute.</div>`;
   $('list').innerHTML=html||'<div class="note">No matches to show here. Try another day.</div>';
 }
 async function tips(mine){
